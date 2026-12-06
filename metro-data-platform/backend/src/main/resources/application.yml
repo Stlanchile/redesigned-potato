@@ -1,0 +1,46 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: metro-data-center-backend
+
+# ================= 外部依赖连接占位配置(接入时取消注释) =================
+#
+# PostgreSQL —— 设备档案 / 巡检任务 / 缺陷 / 工单 / 审计等业务数据
+# spring:
+#   datasource:
+#     url: jdbc:postgresql://127.0.0.1:5432/metro_data_center
+#     username: metro
+#     password: change_me
+#     driver-class-name: org.postgresql.Driver
+#
+# TDengine —— 遥测时序数据(位姿/电池/温度/信号)
+# metro:
+#   tdengine:
+#     url: jdbc:TAOS-WS://127.0.0.1:6041/metro_telemetry
+#     username: root
+#     password: taosdata
+#
+# MinIO —— 媒体证据对象存储(巡检图片/视频)
+# metro:
+#   minio:
+#     endpoint: http://127.0.0.1:9000
+#     access-key: minioadmin
+#     secret-key: minioadmin
+#     bucket: metro-media
+#
+# Milvus —— 知识库向量存储(RAG 检索)
+# metro:
+#   milvus:
+#     host: 127.0.0.1
+#     port: 19530
+#     collection: knowledge_chunks
+#
+# MQTT —— 机器人/设备上行数据接入
+# metro:
+#   mqtt:
+#     broker: tcp://127.0.0.1:1883
+#     client-id: metro-data-center
+#     username: metro
+#     password: change_me
