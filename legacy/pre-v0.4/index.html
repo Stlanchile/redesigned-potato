@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>系统仪表盘</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      color: #172033;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    header, main { padding: 24px; }
+    header { border-bottom: 1px solid #e2e8f0; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 1.35rem; }
+    h2 { font-size: 1.1rem; margin-bottom: 16px; }
+    h3 { font-size: 0.95rem; }
+    .dashboard {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .panel {
+      padding: 20px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .chart-panel { display: flex; flex-direction: column; }
+    .charts {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(180px, 1fr);
+      gap: 12px;
+    }
+    .chart {
+      display: grid;
+      align-content: space-between;
+      padding: 16px;
+      border: 1px dashed #a8b4c4;
+      border-radius: 8px;
+    }
+    .chart:last-child { grid-column: 2; }
+    .placeholder { color: #526174; font-size: 0.875rem; }
+    .realtime { min-height: 180px; }
+    @media (max-width: 760px) {
+      .dashboard { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      header, main { padding: 16px; }
+      .charts { grid-template-columns: 1fr; }
+      .chart:last-child { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>系统仪表盘</h1></header>
+  <main class="dashboard">
+    <section class="panel chart-panel" aria-labelledby="charts-heading">
+      <h2 id="charts-heading">图表</h2>
+      <div class="charts">
+        <div class="chart"><h3>活动趋势</h3><p class="placeholder">图表占位</p></div>
+        <div class="chart"><h3>吞吐量</h3><p class="placeholder">图表占位</p></div>
+        <div class="chart"><h3>延迟</h3><p class="placeholder">图表占位</p></div>
+      </div>
+    </section>
+    <aside class="panel realtime" aria-labelledby="realtime-heading">
+      <h2 id="realtime-heading">实时系统</h2>
+    </aside>
+  </main>
+</body>
+</html>

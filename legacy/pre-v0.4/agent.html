@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 场景</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      color: #172033;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    header, main { padding: 24px; }
+    header { border-bottom: 1px solid #e2e8f0; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 1.35rem; }
+    h2 { font-size: 1.1rem; margin-bottom: 16px; }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    section {
+      padding: 20px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+    .placeholder {
+      display: grid;
+      place-items: center;
+      min-height: 180px;
+      padding: 16px;
+      border: 1px dashed #a8b4c4;
+      border-radius: 8px;
+      text-align: center;
+    }
+    p { color: #526174; }
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      header, main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Agent 场景</h1></header>
+  <main>
+    <section aria-labelledby="images-heading">
+      <h2 id="images-heading">机器人上传图片</h2>
+      <div class="placeholder"><p>等待机器人上传图片</p></div>
+    </section>
+    <section aria-labelledby="workflow-heading">
+      <h2 id="workflow-heading">Agent 执行过程</h2>
+      <p>等待 Agent 上报执行步骤和决策摘要</p>
+    </section>
+  </main>
+</body>
+</html>
