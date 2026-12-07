@@ -80,6 +80,12 @@ python server.py
 - 3D 使用内嵌的 Three.js（MIT 许可），断网可运行。浏览器未启用 WebGL2 时会显示简化预览，仍可点选部件和查看证据图。
 - 现场图和复检图由内置 ImageGen 生成。生成提示要求按同点位、同机位配对，参考竞赛 PPT 里的附属通道、衬砌表观和配电柜，分别模拟墙脚积水与清理、细裂缝与带尺度复测、柜组红灯与复核后绿灯。图片中避免人员、标识和可读编号，页面标注为 AI 模拟素材。
 
+| 点位 | 模拟异常图 | 模拟复检图 |
+|---|---|---|
+| P02 衬砌 | [细裂缝](assets/demo-evidence/crack-before.jpg) | [带尺复测](assets/demo-evidence/crack-after.jpg) |
+| P03 排水 | [墙脚积水](assets/demo-evidence/water-before.jpg) | [清理后复拍](assets/demo-evidence/water-after.jpg) |
+| P04 机电 | [柜组红灯](assets/demo-evidence/cabinet-before.jpg) | [复核后绿灯](assets/demo-evidence/cabinet-after.jpg) |
+
 ## 8. 验证范围
 
 - 已在 Edge 文件模式验证日期切换、3D 定位、原有 14 步分析、派工建议与 Tab 采纳、照片回执、经验审核、下一轮复用和刷新后的存储恢复。
