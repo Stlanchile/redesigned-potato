@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>路域智巡 · 隧道巡检与联动 V0.5.3</title>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>路域智巡 · 隧道巡检与联动 V0.5.4</title>
 <style>
 :root{--bg:#f1f5f9;--surface:#fff;--navy:#112d49;--ink:#18314a;--muted:#657d92;--line:#e2eaf1;--blue:#2366c7;--teal:#078e92;--green:#14865f;--orange:#bd6719;--shadow:0 3px 15px rgba(30,67,103,.055);--r:14px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;font-size:14px;line-height:1.55}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #49bbd6;outline-offset:3px}button:disabled{cursor:not-allowed;opacity:.5}button,.interactive{transition:background .16s,border-color .16s,box-shadow .16s,transform .16s}button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}button:hover:not(:disabled){background:#f0f6fb;border-color:#a5c2da}button.primary{background:var(--blue);border-color:var(--blue);color:white;font-weight:650}button.primary:hover:not(:disabled){background:#1956ad}button.teal{background:#088a8a;border-color:#088a8a;color:#fff;font-weight:650}button.teal:hover:not(:disabled){background:#087879}button.ghost{background:transparent;border-color:transparent;padding:6px 8px}button.small{font-size:12px;padding:6px 10px}button.active{color:var(--blue);border-color:#c5daf4;background:#eaf3ff;font-weight:650}button.icon-only{padding:7px;min-width:32px}.icon{width:18px;height:18px;flex:none;vertical-align:middle}.icon.sm{width:14px;height:14px}.icon.lg{width:24px;height:24px}.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;letter-spacing:-.02em}.num{font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.small-text{font-size:12px}.quiet{color:#8a9aac}.no-wrap{white-space:nowrap}.flex{display:flex;align-items:center;gap:10px}.spacer{flex:1}.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:650;border-radius:5px;padding:3px 8px;line-height:1.5;white-space:nowrap}.tag.demo{background:#e8eff6;color:#54718b}.tag.pending{color:#a35a19;background:#fff1dd}.tag.processing{color:#2366c7;background:#e7f1ff}.tag.closed{color:#137454;background:#e4f6ee}.tag.warn{color:#ae4b38;background:#fff0ec}.tag.teal{color:#087d80;background:#dff5f2}.dot{width:7px;height:7px;background:currentColor;border-radius:50%;display:inline-block;flex:none}.dot.live{box-shadow:0 0 0 4px #58d5b426;color:#4bd6ac}.live-dot{color:#099e82;box-shadow:0 0 0 4px #0dbe8f19}.topbar{height:66px;display:flex;align-items:center;gap:30px;padding:0 28px;background:#112b47;color:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid #34536e;box-shadow:0 2px 8px #142a4218}.brand{display:flex;align-items:center;gap:12px;min-width:252px}.brand-logo{height:37px;width:37px;border-radius:10px;background:linear-gradient(145deg,#28c4b8,#247dca);display:grid;place-items:center;box-shadow:0 0 15px #26b2c529}.brand-logo svg{width:25px;height:25px}.brand strong{font-size:20px;letter-spacing:1.5px;line-height:1.1;display:block}.brand small{display:block;font-size:10px;letter-spacing:.8px;color:#a9c3dc;margin-top:4px}.nav{display:flex;align-self:stretch;gap:5px}.nav button{position:relative;color:#afc4d8;border:0;border-radius:0;background:transparent;padding:0 18px;font-size:14px;font-weight:600}.nav button:hover:not(:disabled){background:#23415b}.nav button.selected{color:#fff;background:#1c3a55}.nav button.selected:after{content:"";position:absolute;bottom:0;left:16px;right:16px;height:3px;border-radius:3px 3px 0 0;background:#3cd0c8}.top-meta{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px;color:#bfd2e3}.top-meta .demo-pill{padding:5px 10px;background:#ffffff13;border:1px solid #ffffff26;border-radius:6px;color:#c7e4ef}.top-meta .mode{display:flex;align-items:center;gap:8px;white-space:nowrap}.top-meta .clock{font-variant-numeric:tabular-nums;white-space:nowrap}.page{max-width:1920px;margin:0 auto;padding:23px 28px 24px}.page-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:17px}.eyebrow{font-size:10.5px;letter-spacing:1.6px;color:#708ba3;font-weight:700;margin-bottom:3px}.page-heading h1{font-size:25px;line-height:1.35;letter-spacing:-.4px;margin:0;font-weight:760}.page-heading p{font-size:12px;color:var(--muted);margin:5px 0 0}.heading-actions{display:flex;align-items:center;gap:9px}.badge-status{display:flex;align-items:center;gap:8px;color:#648397;font-size:12px;padding-right:6px}.dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}.column{display:flex;flex-direction:column;gap:14px;min-width:0}.panel{background:white;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0;overflow:hidden}.panel-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 17px 11px}.panel-h h2,.panel-h h3{margin:0;font-size:16px;font-weight:700;line-height:1.3}.panel-h h3{font-size:14px}.panel-h .subtitle{color:var(--muted);font-size:11px;margin-top:4px}.title-icon{display:flex;align-items:center;gap:8px}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:1px;min-height:23px}.section-title h2{margin:0;font-size:15px;font-weight:720}.section-title .label{color:var(--muted);font-size:12px}.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.kpi{padding:13px 12px 12px;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow);position:relative;min-width:0}.kpi-label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11.5px;white-space:nowrap}.kpi-icon{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:var(--tone-bg);color:var(--tone)}.kpi-icon .icon{width:14px;height:14px}.kpi-value{font-size:30px;line-height:1.15;font-weight:760;margin:9px 0 5px;letter-spacing:-1px;color:var(--tone);font-variant-numeric:tabular-nums}.kpi-foot{font-size:10px;color:#7890a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chart-panel{padding-bottom:8px}.chart-legend{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--muted);padding:0 18px 3px}.legend-line{display:inline-block;width:14px;height:3px;border-radius:3px;background:#3477d2;margin-right:5px;vertical-align:middle}.legend-line.green{background:#18afaa}.seg{display:flex;background:#f1f5f9;border:1px solid #e5edf4;padding:3px;border-radius:7px;gap:2px}.seg button{font-size:11px;padding:4px 8px;border:0;color:#6b8197;background:transparent;line-height:1.5}.seg button.active{background:#fff;color:#2366c7;box-shadow:0 1px 4px #213f6015}.linechart{padding:0 12px 1px;display:block;width:100%;height:auto;max-height:216px}.chart-note{padding:0 17px 6px;color:#8595a4;font-size:10.5px}.split-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}.subpanel{padding-bottom:12px}.donut-area{display:flex;align-items:center;gap:13px;padding:2px 14px 4px;min-height:134px}.donut{width:108px;aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;flex:none;background:#e4eaf0}.donut:after{content:"";position:absolute;inset:15px;background:#fff;border-radius:50%}.donut-center{position:relative;z-index:1;text-align:center}.donut-center b{font-size:25px;line-height:1.1;display:block;font-variant-numeric:tabular-nums}.donut-center small{font-size:10px;color:var(--muted)}.legend-list{flex:1;min-width:0;display:grid;gap:9px}.legend-row{display:flex;align-items:center;gap:7px;color:#597187;font-size:11px}.legend-row span:nth-child(2){flex:1;white-space:nowrap}.legend-row b{color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}.legend-dot{width:8px;height:8px;flex:none;border-radius:3px}.resource{padding:2px 14px 0;display:grid;gap:11px}.resource-top{display:flex;gap:9px;align-items:center}.robot-icon{width:41px;height:41px;border-radius:10px;background:#e8f5f5;color:#09858c;display:grid;place-items:center}.robot-icon svg{width:26px;height:26px}.resource-top b{display:block;font-size:13px}.resource-top small{font-size:10.5px;color:var(--muted)}.resource-metrics{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}.resource-metrics b{display:block;color:var(--ink);font-size:15px;margin-top:2px}.progressbar{height:6px;overflow:hidden;border-radius:5px;background:#e6edf4}.progressbar span{display:block;height:100%;border-radius:5px;background:#16aaa0}.agents-panel{padding:13px 14px 14px}.agents-panel .panel-h{padding:0 3px 11px}.agent-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.agent-mini{border:1px solid var(--ac-line);background:var(--ac-bg);border-radius:9px;padding:10px 9px;min-width:0}.agent-mini-top{display:flex;gap:6px;align-items:center;color:var(--ac);font-weight:700;font-size:12px;white-space:nowrap}.agent-mini-top .icon{width:15px;height:15px}.agent-mini p{margin:6px 0 0;color:#647e92;font-size:10.5px}.agent-mini .ready{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--ac);margin-top:8px}.agent-perception{--ac:#008d91;--ac-bg:#edf9f8;--ac-line:#cfece8}.agent-decision{--ac:#2868cf;--ac-bg:#eff5ff;--ac-line:#d7e6fb}.agent-reflection{--ac:#7656b5;--ac-bg:#f5f1fc;--ac-line:#e5daf7}.feed-panel{padding:0 15px 15px}.feed-panel .panel-h{padding:15px 1px 11px}.feed-header-tools{display:flex;align-items:center;gap:7px}.feed-tabs{display:flex;gap:5px;padding:0 0 11px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow:auto}.feed-tabs button{font-size:11.5px;padding:6px 9px;border:0;color:#708599;background:transparent}.feed-tabs button.active{background:#eaf3ff;color:#2467bd;font-weight:700}.feed-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.event-card{display:block;background:#fff;border:1px solid #dce5ed;border-radius:10px;overflow:hidden;cursor:pointer;text-align:left;transition:.18s;min-width:0;color:inherit;position:relative}.event-card:hover{border-color:#5998da;box-shadow:0 4px 14px #20496d12;transform:translateY(-1px)}.event-card.featured{grid-column:1/-1}.event-image{position:relative;aspect-ratio:16/9;background:#203544;overflow:hidden}.featured .event-image{aspect-ratio:2.85/1}.event-image img{display:block;width:100%;height:100%;object-fit:cover}.featured .event-image img{object-position:50% 43%}.image-label{position:absolute;top:10px;left:10px;background:#102b40d9;color:#e6f2fb;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:4px;font-size:10px;backdrop-filter:blur(5px)}.image-label .dot{color:#51d5be}.img-time{position:absolute;bottom:8px;right:10px;background:#132837bd;color:#fff;border-radius:3px;font-size:10px;padding:2px 6px;font-family:ui-monospace,monospace}.img-sample{position:absolute;bottom:8px;left:10px;color:#fff;font-size:10px;background:#132837b5;padding:2px 6px;border-radius:3px}.image-status{position:absolute;top:10px;right:10px}.detection-box{position:absolute;left:48%;top:12%;width:15%;height:64%;border:2px solid #ffb44f;border-radius:3px;box-shadow:0 0 10px #ffb44f25;pointer-events:none}.detection-box b{position:absolute;left:-2px;top:-2px;transform:translateY(-100%);font-size:10px;white-space:nowrap;background:#ffb44f;color:#35240e;padding:2px 5px;border-radius:2px 2px 0 0}.detection-box.cabinet{left:62%;top:23%;width:6%;height:13%}.detection-box.water{left:45%;top:1%;width:22%;height:45%}.event-info{padding:12px 11px}.featured .event-info{padding:13px 14px}.event-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.event-title b{font-size:14px;line-height:1.35;font-weight:730;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.featured .event-title b{font-size:16px}.event-info p{margin:5px 0 7px;color:#657d90;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.event-foot{display:flex;align-items:center;gap:8px;color:#7890a4;font-size:10.5px}.event-foot .arrow-link{margin-left:auto;color:#2366c7;font-size:11px;font-weight:650;display:flex;gap:3px;align-items:center;white-space:nowrap}.feed-footer{display:flex;justify-content:space-between;align-items:center;color:#8093a4;font-size:11px;padding-top:11px}.empty{padding:55px 20px;text-align:center;color:var(--muted);border:1px dashed #d6e1e9;border-radius:10px;grid-column:1/-1}.empty .icon{width:30px;height:30px;color:#91a8bc;margin-bottom:8px}.footer{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10.5px;color:#8194a6;padding:15px 1px 0}.footer a{color:#567d9c;text-decoration:none}
@@ -974,17 +974,80 @@ button.toast-action-btn {
 @media(max-width:690px){.rw5-layout{grid-template-columns:minmax(0,1fr)}.rw5-heading{align-items:flex-start;flex-wrap:wrap}.rw5-model{aspect-ratio:1.56}.rw5-evidence{grid-template-columns:repeat(2,minmax(0,1fr))}.rw5-steps span{padding:6px 4px;text-align:center}}
 
 .jk-page{max-width:1580px;margin:0 auto}
-.jk-page .rw5-heading{align-items:center}
+.jk-page .rw5-heading{align-items:center;margin:3px 0 10px}
+.jk-page .rw5-heading h1{font-size:clamp(25px,2.35vw,34px)}
 .jk-header-links{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .jk-header-links a{color:#255e88;font-size:12px;font-weight:700}
-.jk-status-strip{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:1px;background:#dce6ec;border:1px solid #dce6ec;border-radius:12px;overflow:hidden;margin:0 0 15px}
-.jk-status-strip div{display:grid;gap:4px;padding:11px 15px;background:#fff}
+.jk-status-strip{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:1px;background:#dce6ec;border:1px solid #dce6ec;border-radius:12px;overflow:hidden;margin:0 0 10px}
+.jk-status-strip div{display:grid;gap:2px;padding:7px 12px;background:#fff}
 .jk-status-strip span,.jk-node-panel small{color:#536e80;font-size:12px}
 .jk-status-strip b{color:#14364c;font-size:14px}
-.jk-layout{position:relative;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(380px,1fr);align-items:start;gap:24px}
+.jk-layout{position:relative;display:grid;grid-template-columns:minmax(0,1.28fr) minmax(380px,1fr);align-items:start;gap:14px 24px}
 .jk-flow-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 .jk-card-head b,.jk-map-head h2,.jk-agents-head h2,.jk-filters button,.jk-asset-stack button,.jk-work-title b,.jk-shot-head b{display:inline-flex;align-items:center;gap:6px}
 .jk-map-head h2,.jk-agents-head h2{display:flex}
+.jk-layout>.jk-map-card{grid-column:1/-1}
+.jk-scene-stack{min-width:0;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(142px,1fr);gap:8px;align-items:stretch}
+.jk-map-card .jk-control-line{margin:8px 0}
+.jk-map-controls{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.jk-map-card .jk-road-wrap{min-width:740px;padding:10px 12px}
+.jk-linear{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:0 9px}
+.jk-linear-label{display:flex;align-items:center;gap:5px;color:#c3dae7;font-size:11px;white-space:nowrap}
+.jk-linear-label .icon{width:13px;height:13px;flex:none}
+.jk-chain{display:flex;justify-content:space-between;gap:8px;color:#9cbcca;font-size:11px;font-variant-numeric:tabular-nums}
+.jk-map-card .jk-linear .rw-road-segment{min-height:41px;padding:4px 2px;grid-template-rows:auto auto;gap:2px}
+.jk-map-card .jk-linear .rw-road-segment strong{font-size:12px}
+.jk-map-card .jk-linear .rw-road-segment>span{font-size:10px}
+.jk-track{position:relative;height:24px;border-top:1px solid #234459}
+.jk-track-line{position:absolute;left:0;right:0;top:11px;height:2px;background:var(--track-color);opacity:.55}
+.jk-track[data-track=incident] .jk-track-line,.jk-track[data-track=network] .jk-track-line{height:0;border-top:2px dashed var(--track-color);background:none}
+.jk-track[data-offline=true] .jk-track-line{border-top-color:#758897;opacity:.6}
+.jk-track[data-offline=true] .jk-track-line::before{content:'';position:absolute;width:2.3%;top:-2px;height:2px;background:#81f5c6}
+.jk-track-note{position:absolute;top:4px;left:40%;font-size:11px;color:#d6e2ec;background:#17384a;padding:0 7px}
+.jk-track-node{position:absolute;display:grid;place-items:center;left:clamp(11px,var(--slot),calc(100% - 11px));top:50%;transform:translate(-50%,-50%);width:21px;height:20px;padding:0;border:1px solid var(--track-color);border-radius:5px;background:#17394b;color:var(--track-color);z-index:1;scroll-margin-block-start:76px}
+.jk-track-node .icon{width:13px;height:13px}
+.jk-track-node:hover,.jk-track-node:focus-visible,.jk-track-node[aria-pressed=true]{background:#ecfaff;color:#15455e;z-index:3}
+.jk-track-node[data-state=alert]{background:#8a4d32;border-color:#ffbd8b;color:#fff5dc}
+.jk-track-node[data-state=ready]{background:#206551;border-color:#97efc8;color:#e4fff3}
+.jk-track-node[aria-pressed=true]{outline:2px solid #effcff;outline-offset:1px}
+.jk-rover-marker{position:absolute;top:50%;left:clamp(13px,var(--slot),calc(100% - 13px));transform:translate(-50%,-50%);display:grid;place-items:center;width:25px;height:22px;border-radius:5px;background:#f7be76;color:#263647;z-index:2;transition:left .9s ease;pointer-events:none}
+.jk-rover-marker .icon{width:15px;height:15px}
+.jk-linear-aside{padding:4px 0}
+.jk-linear .jk-bands{margin:3px 0 4px}
+.jk-map-card .jk-sign{margin:7px 0 0;padding:7px 9px;display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px}
+.jk-map-card .jk-sign small{margin:0}
+.jk-map-card .jk-sign b{font-size:13px}
+.jk-map-card .jk-node-panel{margin-top:6px;padding:7px 9px}
+.jk-map-card .jk-node-panel p{font-size:12px;margin-top:2px}
+.jk-scene-stack .jk-shot{margin-top:0}
+.jk-sources{display:grid;grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:7px}
+.jk-photo{display:grid;grid-template: minmax(0,1fr) auto / minmax(0,1fr);align-items:stretch;justify-items:stretch;justify-content:stretch;width:100%;min-width:0;padding:0;overflow:hidden;background:#173243;border:1px solid #294b5d;border-radius:8px;text-align:left;color:#ecfaff}
+.jk-photo[aria-current=true]{border-color:#49c1bb;outline:1px solid #49c1bb}
+.jk-photo-frame{position:relative;display:block;min-height:94px;overflow:hidden;background:#173243}
+.jk-photo-frame img{position:absolute;top:0;width:200%;max-width:none;height:100%;object-fit:cover;left:0}
+.jk-photo-frame[data-side=right] img{left:-100%}
+.jk-photo-frame[data-side=single] img{width:100%}
+.jk-photo>span:last-child{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 8px;background:#173243;color:#e6f4fc;font-size:11px}
+.jk-photo small{color:#a7ccdc}
+.jk-photo-dialog{width:min(620px,calc(100vw - 20px));max-width:100%}
+.jk-photo-dialog .jk-photo-frame{height:min(57vh,480px);margin-top:7px;border-radius:7px}
+.jk-photo-dialog .jk-photo-frame img{object-fit:cover}
+.jk-offline-panel{grid-column:1/-1;padding:9px;background:#112d41;border-radius:8px;color:#d8eff8}
+.jk-offline-panel[hidden]{display:none}
+.jk-transfer-route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.jk-transfer-route span{display:grid;gap:4px;justify-items:center;text-align:center;color:#9eb9c8;font-size:10px}
+.jk-transfer-route .icon{width:15px;height:15px;color:inherit}
+.jk-transfer-route [data-state=active]{color:#ffe29e}
+.jk-transfer-route [data-state=done]{color:#8ff1bb}
+.jk-transfer-summary{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-top:9px;font-size:11px}
+.jk-transfer-summary strong{color:#bae8f6}
+.jk-cache{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:6px}
+.jk-cache span{display:inline-flex;align-items:center;gap:3px;padding:4px 6px;border-radius:5px;background:#23475b;font-size:11px}
+.jk-cache .icon{width:12px;height:12px}
+.jk-agent[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.jk-rover-marker{transition:none}}
+@media(max-width:980px){.jk-layout .jk-agents{grid-row:auto}}
+@media(max-width:600px){.jk-scene-stack{grid-template-columns:1fr}.jk-sources{grid-template-columns:1fr 1fr;grid-template-rows:auto}}
 .jk-card-head .icon,.jk-map-head .icon,.jk-agents-head .icon,.jk-work-title .icon,.jk-shot-head .icon{width:16px;height:16px;flex:none}
 .jk-filters .icon,.jk-asset-stack .icon,.jk-kit .icon{width:13px;height:13px;flex:none}
 .jk-map-card,.jk-agents{padding:16px;min-width:0}
@@ -1002,20 +1065,8 @@ button.toast-action-btn {
 .jk-band{padding:5px 8px;color:#fff2e1;background:#7a4a32;border-radius:5px;font-size:11px;line-height:1.35}
 .jk-band[data-tone=route]{background:#126555;color:#eafff7}
 .jk-band[data-tone=pending]{background:#334f65;color:#e5f0fa}
-.jk-assets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:5px}
-.jk-assets small{grid-column:1/-1;color:#b3ccd8;font-size:11px;padding-top:5px;border-top:1px solid #466377}
-.jk-asset-stack{display:grid;align-content:start;gap:4px;min-width:0}
-.jk-asset-stack button{justify-content:center}
-.jk-assets button{min-width:0;border:1px solid #476a7c;border-radius:5px;background:#234357;color:#eef7fc;font-size:11px;padding:5px 3px;white-space:normal;text-align:center}
-.jk-assets button[data-state=alert]{border-color:#ffb381;color:#ffe0c8;background:#603d31}
-.jk-assets button[data-state=ready]{border-color:#7dd0bb;color:#defaf0;background:#1a544c}
-.jk-assets button[aria-pressed=true]{outline:2px solid #d1eafe;outline-offset:0}
 .jk-node-panel{margin-top:11px;padding:12px;background:#f4f8fa;border-radius:8px;color:#213f55}
 .jk-node-panel p{margin:6px 0 0;font-size:13px;line-height:1.5}
-.jk-asset-drawer{margin-top:10px;padding:8px 10px;background:#143142;color:#c4dce8;border-radius:8px}
-.jk-asset-drawer summary{font-size:12px;cursor:pointer;color:#ebf7fb}
-.jk-asset-scroll{overflow:auto;margin-top:6px}
-.jk-asset-scroll>div{min-width:510px}
 .jk-shot{border-radius:11px;overflow:hidden;background:#142c40;color:#edf7fa;margin-top:10px}
 .jk-shot-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;min-height:37px}
 .jk-shot-head span{font-size:11px;color:#abd0e0}
@@ -1261,7 +1312,7 @@ function workOrderStrip(){const m=allMessages(),n=k=>m.filter(x=>x.kind==='order
 function setRouteHash(page,id){const h=page==='home'?'':page+(id?'/'+encodeURIComponent(id):'');const target=h?'#'+h:'';if(location.hash!==target){try{history.pushState(null,'',target||location.pathname+location.search)}catch{location.hash=h}}lastRoute=location.hash}
 function navigate(page,id){if(page==='event'){activeId=id;tab='trace';annotation=true}if(page==='knowledge'){selectedKnowledge=id||selectedKnowledge;kbCategory=kbState='all';kbQuery=''}if(page==='messages'){selectedMessage=id||selectedMessage;msgStatus=msgKind='all';msgQuery=''}workspace=page;setRouteHash(page,id);render();window.scrollTo(0,0)}
 function applyRoute(force=false){if(force!==true&&lastRoute===location.hash)return;lastRoute=location.hash;const [page,raw]=location.hash.slice(1).split('/');let id;try{id=raw?decodeURIComponent(raw):null}catch{id=null}workspace='home';if(page==='event'&&events.some(e=>e.id===id)){workspace='event';activeId=id;tab='trace';annotation=true}else if(page==='knowledge'){workspace='knowledge';selectedKnowledge=id;kbCategory=kbState='all';kbQuery=''}else if(page==='messages'){workspace='messages';selectedMessage=id;msgStatus=msgKind='all';msgQuery=''}for(const e of events){if(e.stage>=2&&!Array.isArray(e.knowledgeRefs))e.knowledgeRefs=eligibleKnowledge(e).map(k=>({...k}));orderFor(e)}save();render()}
-function workspaceFooter(label){return `<footer class="workspace-footer"><span>路域智巡 · ${label} · V0.5.3</span><span>本地原型 · 所有业务消息、案例、知识及智能体响应仅用于演示</span></footer>`}
+function workspaceFooter(label){return `<footer class="workspace-footer"><span>路域智巡 · ${label} · V0.5.4</span><span>本地原型 · 所有业务消息、案例、知识及智能体响应仅用于演示</span></footer>`}
 function workspaceEmpty(ico,title,sub){return `<div class="workspace-empty">${icon(ico)}<b>${esc(title)}</b><span>${esc(sub)}</span></div>`}
 function messagePage(){const rows=allMessages(),count=k=>rows.filter(x=>x.kind==='order'&&x.status===k).length,noticeCount=rows.filter(x=>x.kind==='notice'&&x.status==='sent').length;return `<div class="page-heading"><div><div class="eyebrow">OPERATIONS CENTER / 03 · DISPATCH</div><h1>消息中心</h1><p>决策智能体工单与联动通知 · 任务下发、签收、反馈、验收统一留痕</p></div><div class="heading-actions"><span class="tag demo">仅模拟投递</span><button data-action="home">${icon('dashboard','sm')}返回指挥中心</button></div></div><div class="workspace-kpis">${kpi('待审批',count('draft'),'shield','#2869bf','#e8f1fd','待人工授权 · 尚未发送')}${kpi('待签收 / 执行中',count('sent')+count('progress'),'clock','#bd6719','#fff0dd',`待签收 ${count('sent')} · 执行中 ${count('progress')}`)}${kpi('待验收',count('review'),'file','#7656b5','#f1eafa','回执已登记 · 等待人工复核')}${kpi('已闭环',count('closed'),'check','#21835b','#e8f6ed',`工单完成 · 另有 ${noticeCount} 条未签收通知`)}</div><div class="workspace-layout"><section class="panel workspace-panel"><div class="panel-h"><div><h2>${icon('file','sm')} 总工单与消息台账</h2><div class="subtitle">所有记录发送方：决策智能体 · 每个事件一个主工单</div></div><span class="tag teal">${rows.length} 条记录</span></div><div class="toolbar"><input class="search-input" id="msg-query" placeholder="搜索接收人、任务内容、工单编号…" value="${esc(msgQuery)}" aria-label="搜索消息"><select id="msg-kind" class="select-input" aria-label="消息类型">${[['all','全部类型'],['order','任务工单'],['notice','联动通知']].map(([k,v])=>`<option value="${k}" ${msgKind===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="workspace-tabs">${[['all','全部'],...Object.entries(MESSAGE_STATES)].map(([k,v])=>`<button class="${msgStatus===k?'active':''}" data-action="msg-status" data-key="${k}">${v} ${rows.filter(m=>k==='all'||m.status===k).length}</button>`).join('')}</div><div id="msg-results">${messageResults()}</div><div class="panel-footer-note">任务工单与联动通知为本地演示记录；待审批草案不会标记为已发送。</div></section><aside id="msg-detail">${messageDetail()}</aside></div>${workspaceFooter('工单与联动消息')}`}
 function matchingMessages(){const q=msgQuery.trim().toLowerCase();return allMessages().filter(m=>(msgKind==='all'||m.kind===msgKind)&&(msgStatus==='all'||m.status===msgStatus)&&[m.id,m.title,m.content,recipient(m.recipient).name,recipient(m.recipient).area,m.eventId].join(' ').toLowerCase().includes(q))}
@@ -5929,6 +5980,7 @@ void main() {
   // Scene coordinates are metres relative to the selected inspection segment.
   function createWebGLScene(canvas, markerLayer, onSelect, onPosition, sceneKind = '') {
     const vehicleFire=sceneKind==='fire';
+    const construction=sceneKind==='offline';
     const T = RoadwatchThree;
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'low-power'});
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, canvas.hasAttribute('data-jk-live')?1.15:1.75));
@@ -5987,9 +6039,9 @@ void main() {
       materials.add(material);
       return material;
     }
-    const concrete = paint(0xffffff, {map: texture([160, 159, 152], 29, false), side: T.DoubleSide});
-    const wallConcrete = paint(0xffffff, {map: texture([160, 159, 150], 36, true), side: T.DoubleSide});
-    const asphaltMap = texture([68, 72, 73], 19, false, .4);
+    const concrete = paint(0xffffff, {map: texture(construction?[120,113,102]:[160,159,152], construction?64:29, construction,construction?12:4), side: T.DoubleSide});
+    const wallConcrete = paint(0xffffff, {map: texture(construction?[112,106,93]:[160,159,150], construction?65:36, true,construction?13:4), side: T.DoubleSide});
+    const asphaltMap = texture(construction?[108,93,74]:[68,72,73], construction?49:19, false, construction?6:.4);
     asphaltMap.repeat.set(4, 35);
     const asphalt = paint(0xffffff, {map: asphaltMap});
     const foundation = paint(0x364550);
@@ -6066,11 +6118,11 @@ void main() {
         box(parent,wallConcrete,side*6.48,.70,z+size/2,.14,1.4,size-.017);
       }
       box(parent, foundation, side * 6.57, .25, middle, .25, .52, length + .35);
-      for (let z = Math.ceil(start / 4) * 4; z < end; z += 4) {
+      for (let z = Math.ceil(start / 4) * 4; !construction&&z < end; z += 4) {
         mesh(ringArc(a, b, 4.92, z - .025, z + .025, -.017), seam, parent);
         box(parent, seam, side * 6.398, .73, z, .026, 1.4, .039);
       }
-      for (let i = 0; i < pipes.length; i++) {
+      for (let i = 0; !construction&&i < pipes.length; i++) {
         const y = 1.79 + i * .34, x = side * (6.2 - .06 * i);
         tube(parent, pipes[i], x, y, middle, .083 - i * .006, length);
         for (let z = start + 2.5; z < end; z += 3.8) {
@@ -6118,7 +6170,64 @@ void main() {
     const effectMatrix = new T.Matrix4();
     const sprays = [], fanRotors=[], guideArrows=[];
     let water, boardCtx, facilities = {}, lastBoard = '', wetness = 0, lightLevel=0, lastTick = 0;
-    let incidentModel, roomTrace, portalTrace, traceAt=0, guideAt=0;
+    let incidentModel, roomTrace, portalTrace, traceAt=0, guideAt=0, constructionRover, constructionPool;
+    function buildRover(parent,x,z){
+      const rover=new T.Group();
+      rover.position.set(x,0,z);
+      parent.add(rover);
+      const shellMat=paint(0xe1a14f), tyre=paint(0x263136), head=paint(0xeaf8ff,{emissive:0x75cafb,emissiveIntensity:1.3});
+      box(rover,tyre,0,.43,0,1.15,.35,1.62);
+      box(rover,shellMat,0,.62,0,1.12,.24,1.55);
+      box(rover,steel,0,1.01,.13,.095,.63,.10);
+      box(rover,tyre,0,1.35,.16,.36,.22,.25);
+      box(rover,head,0,1.36,.30,.13,.11,.038);
+      for(const side of [-1,1]){
+        box(rover,head,side*.32,.55,.80,.18,.11,.044);
+        for(const axle of [-.55,.55]){
+          const wheel=mesh(new T.CylinderGeometry(.30,.30,.17,12),tyre,rover,side*.62,.30,axle);
+          wheel.rotation.z=Math.PI/2;
+        }
+      }
+      return rover;
+    }
+    function buildConstruction(start,end){
+      const spanLength=end-start, middle=(start+end)*.5;
+      const duct=paint(0xbf7138,{roughness:.94}), ductBand=paint(0x89562f), cable=paint(0x302b24);
+      const trench=paint(0x4f473e), supply=paint(0x397358), surveyLight=paint(0xd4dee2,{emissive:0xace4ff,emissiveIntensity:1.1});
+      const pooled=paint(0x5a6e62,{roughness:.22,metalness:.26,transparent:true,opacity:.90});
+      const rough=paint(0x746656,{flatShading:true,roughness:.95});
+      tube(room,duct,3.70,4.35,middle,.63,spanLength);
+      tube(room,cable,-5.6,3.22,middle,.041,spanLength);
+      tube(room,supply,5.44,.29,middle,.058,spanLength);
+      box(room,trench,-4.86,.033,middle,1.10,.077,spanLength);
+      constructionPool=box(room,pooled,-4.85,.084,36,1.0,.014,17.3);
+      const stone=new T.SphereGeometry(.27,5,3);
+      for(let z=Math.ceil(start/3)*3;z<end;z+=3){
+        tube(room,ductBand,3.70,4.35,z,.66,.038);
+        const rubble=mesh(stone,rough,room,5+(Math.sin(z)*.8),.06,z);
+        rubble.scale.set(1.4,.62,1.22);
+        rubble.rotation.y=z;
+      }
+      for(let z=Math.ceil(start/12)*12;z<end-1;z+=12){
+        box(room,steel,-5.67,3.94,z,.20,.24,.41);
+        box(room,surveyLight,-5.56,3.90,z,.04,.14,.26);
+        box(room,cable,3.70,5.42,z,.057,1.2,.058);
+      }
+      buildRover(portal,-1.25,-origin-6.9);
+      constructionRover=buildRover(room,-2.75,-3);
+    }
+    function renderConstruction(now,dt){
+      if(!constructionRover)return false;
+      const step=facilities.offlineStep??0;
+      const target=[-4,1,13,33,9,-4,-4,-4,-4,-4,-4,-4][step];
+      const previous=constructionRover.position.z;
+      constructionRover.position.z=reduced?target:previous+(target-previous)*Math.min(.22,dt*5);
+      constructionRover.rotation.y=step===4?Math.PI:0;
+      constructionRover.visible=step>=1&&step<=4;
+      constructionPool.visible=step>=3;
+      if(constructionPool.visible&&!reduced)constructionPool.material.opacity=.85+.06*Math.sin(now*.0018);
+      return !reduced&&view!=='portal'&&(Math.abs(previous-target)>.018||constructionPool.visible);
+    }
     function buildDispatchTrace(parent) {
       const group=new T.Group();
       parent.add(group);
@@ -6357,7 +6466,7 @@ void main() {
       const z=-origin;
       box(portal,foundation,8,-.65,z-6,42,1.1,59);
       box(portal,asphalt,8,-.07,z-6,33.4,.15,59);
-      for(const centre of [0,16]) {
+      for(const centre of construction?[0]:[0,16]) {
         const bore=new T.Group();
         bore.position.set(centre,0,z);
         portal.add(bore);
@@ -6373,18 +6482,20 @@ void main() {
         for(let i=1;i<=32;i++){const a=i*Math.PI/32;aperture.lineTo(6.44*Math.cos(a),1.42+4.88*Math.sin(a))}
         aperture.closePath();head.holes.push(aperture);
         mesh(new T.ShapeGeometry(head),concrete,bore,0,0,-.12);
-        for(let r=0;r<5;r++) {
+        for(let r=0;r<(construction?2:5);r++) {
           const mountZ=2.4+r*4;
           for(const x of [-3.15,0,3.15])box(bore,lamp,x,5.13,mountZ,.24,.08,.72);
         }
-        for(const x of [-5.02,5.02])box(bore,stripe,x,.022,-6,.10,.011,56);
-        for(const x of [-1.66,1.66])for(let sz=-32;sz<22;sz+=5)box(bore,stripe,x,.024,sz,.12,.011,2.65);
+        if(!construction){
+          for(const x of [-5.02,5.02])box(bore,stripe,x,.022,-6,.10,.011,56);
+          for(const x of [-1.66,1.66])for(let sz=-32;sz<22;sz+=5)box(bore,stripe,x,.024,sz,.12,.011,2.65);
+        }
         for(const x of [-5.55,5.55]) {
           box(bore,curb,x,.16,-8,.46,.31,28);
           for(let sz=-20;sz<3;sz+=4)box(bore,hazard,x,.32,sz,.47,.027,.75);
         }
-        const name=sceneKind?'吉坑隧道':'团山隧道';
-        roadBoard(bore,0,7.43,-.27,7.7,1.30,'#224638',[centre?name+' · 对向洞':name,sceneKind?'G15 沈海高速':'东湖通道'],'#eef2e8');
+        const name=construction?'施工洞口':sceneKind?'吉坑隧道':'团山隧道';
+        roadBoard(bore,0,7.43,-.27,7.7,1.30,'#224638',[centre?name+' · 对向洞':name,construction?'作业通道':sceneKind?'G15 沈海高速':'东湖通道'],'#eef2e8');
       }
       const cutSlope=new T.BufferGeometry();
       cutSlope.setAttribute('position',new T.Float32BufferAttribute([
@@ -6397,6 +6508,12 @@ void main() {
       for(const x of [-13,29]) {
         const flank = box(portal,skyMaterial,x,1.4,z+4,8,2.7,26);
         flank.rotation.z=(x<0?-.29:.29);
+      }
+      if(construction){
+        box(portal,steel,6.5,.84,z-5,.70,1.64,1.1);
+        box(portal,lampGreen,6.5,1.27,z-5.59,.28,.16,.038);
+        roadBoard(portal,5.25,2.55,z-5.84,2.8,.54,'#21384b',['洞外同步点'],'#a6e9da');
+        return;
       }
       for(const x of [-6.25,6.25])box(portal,steel,x,3.95,z-8,.26,7.9,.28);
       box(portal,steel,0,7.9,z-8,12.65,.24,.37);
@@ -6512,7 +6629,8 @@ void main() {
         lastBoard=board;
       }
       const traceMoving=renderDispatchTrace(now);
-      return traceMoving || animateIncident || !reduced && view!=='portal' && (enabled||wetness>0||lightLevel>0&&lightLevel<1||airing||broadcasting);
+      const constructionMoving=renderConstruction(now,dt);
+      return constructionMoving || traceMoving || animateIncident || !reduced && view!=='portal' && (enabled||wetness>0||lightLevel>0&&lightLevel<1||airing||broadcasting);
     }
 
     const markerMaterial = paint(0xffffff, {transparent: true, opacity: .92, depthWrite: false, emissiveIntensity: .55});
@@ -6524,14 +6642,18 @@ void main() {
       box(room, foundation, 0, -.42, middle, 13.85, .72, length + .7);
       box(room, asphalt, 0, -.05, middle, 10.0, .15, length);
       buildPortal();
-      buildSafety();
-      buildIncident();
+      if(construction)buildConstruction(start,end);
+      else{
+        buildSafety();
+        buildIncident();
+      }
       if(sceneKind){
         roomTrace=buildDispatchTrace(room);
         portalTrace=buildDispatchTrace(portal);
       }
       for (const side of [-1, 1]) {
         shell(side < 0 ? leftShell : rightShell, side, start, end);
+        if(construction)continue;
         box(room, curb, side * 5.69, .025, middle, 1.39, .22, length);
         box(room, black, side * 5.59, .143, middle, .60, .024, length);
         box(room, steel, side * 5.27, .152, middle, .055, .028, length);
@@ -6545,7 +6667,7 @@ void main() {
         room.add(grating);
         box(room, stripe, side * 4.72, .036, middle, .115, .013, length);
       }
-      for (let z = Math.ceil(start / 6) * 6; z < end - 1; z += 6) {
+      for (let z = Math.ceil(start / 6) * 6; !construction&&z < end - 1; z += 6) {
         for(const laneEdge of [-1.61,1.61]) box(room,stripe,laneEdge,.036,z,.125,.012,2.55);
         for (const side of [-1, 1]) {
           box(room, hazard, side * 5.01, .145, z, .13, .013, .73);
@@ -6653,8 +6775,9 @@ void main() {
     }
     function updateTargets() {
       if(view==='portal') {
-        desired.set(7+Math.sin(yaw)*distance,2.1+Math.sin(tilt)*distance,-origin-12-Math.cos(yaw)*distance*.42);
-        look.set(7,3.6,-origin-2);
+        const centre=construction?0:7;
+        desired.set(centre+Math.sin(yaw)*distance,2.1+Math.sin(tilt)*distance,-origin-12-Math.cos(yaw)*distance*.42);
+        look.set(centre,3.6,-origin-2);
       } else if (view === 'orbit') {
         desired.set(anchor.x + Math.sin(yaw) * Math.cos(tilt) * distance, anchor.y + Math.sin(tilt) * distance,
           anchor.z - Math.cos(yaw) * Math.cos(tilt) * distance);
@@ -7958,6 +8081,7 @@ void main() {
     armDispatchTimer();
   }
   const jkRoles={
+    edge:{name:'机器人端采集',waiting:'任务包就绪'},
     sense:{name:'感知智能体',waiting:'持续监听视频、报警与设备状态。'},
     decide:{name:'决策智能体',waiting:'等待事件定位，准备匹配运营火灾预案。'},
     execute:{name:'执行协调智能体',waiting:'等待授权结果，核对控制器与接收岗位。'},
@@ -8008,14 +8132,43 @@ void main() {
     {role:'verify',call:'独立回路回读 + 灯组状态',text:'应急回路与灯组均反馈已点亮。常规照明回路继续检修，并单独跟踪是否恢复。',reply:'应急照明已确认点亮',nodes:['light','room'],status:'应急照明已确认'},
     {role:'decide',call:'维修回执与下次巡检',text:'收到维修人员确认和常规灯组恢复回读。将故障区段和独立电源状态纳入下次巡检。',reply:'主照明恢复 · 待办已归档',nodes:['light','room'],status:'常规照明已恢复'}
   ];
-  const jkRoleIcons={sense:'scan',decide:'brain',execute:'execute',verify:'check'};
+  const jkRoleIcons={edge:'robot',sense:'scan',decide:'brain',execute:'execute',verify:'check'};
   const jkLayerIcons={incident:'alert',traffic:'map',escape:'shield',air:'pulse',utility:'layers',network:'camera'};
   const jkNodeIcons={truck:'alert',bus:'event',sign:'terminal',gate:'shield',road:'map',guide:'chevron',door:'shield',light:'pulse',speaker:'execute',probe:'scan',fan:'pulse',room:'layers',pipe:'layers',spray:'shield',cable:'pulse',cam:'camera',link:'terminal'};
+  const jkOfflineBeats=[
+    {role:'edge',call:'领取任务',text:'获取巡检路线，检查本机存储和电量。',reply:'任务包已载入',nodes:['sync','portal'],status:'洞口准备'},
+    {role:'edge',call:'网络断开',text:'入洞后无链路。机器人继续按本地任务记录。',reply:'本机记录 · 中台待收',nodes:['portal','lamp1'],status:'已入洞 · 无网'},
+    {role:'edge',call:'沿线取证',text:'相机、里程与环境读数写入任务缓存。',reply:'本机采集运行中',nodes:['duct1','power2'],status:'离线巡检'},
+    {role:'edge',call:'记录积水点位',text:'在 K1+460 记录视频、现场照片和环境读数。',reply:'3 条证据已落盘',nodes:['pool','drain3'],status:'积水点位 · 本机留存'},
+    {role:'edge',call:'原路返航',text:'带着缓存返回。洞内仍无上传链路。',reply:'3 条证据待上传',nodes:['power2','portal'],status:'离线返航'},
+    {role:'edge',call:'出洞重连',text:'机器人越过洞门，在洞外同步点恢复连接。',reply:'已联网 · 中台尚未收件',nodes:['sync','portal'],status:'洞外网络恢复'},
+    {role:'edge',call:'补传任务批次',text:'按采集顺序上传三个记录，保留原时间和里程。',reply:'批次已发出 · 等待接收确认',nodes:['sync'],status:'补传中'},
+    {role:'edge',call:'中台签收',text:'批次完整性校验通过，三个记录进入中台待处理队列。',reply:'3 条证据已签收',nodes:['sync'],status:'中台已接收'},
+    {role:'sense',call:'历史样本定位',text:'识别 K1+460 排水沟积水。画面是 18 分钟前的情况。',reply:'历史积水证据已定位',nodes:['pool','drain3'],status:'中台感知已落图'},
+    {role:'decide',call:'施工排水预案',text:'建议让现场值班先确认当前水位和排水沟状态。',reply:'生成复核方案',nodes:['pool','pump2'],status:'等待现场复核'},
+    {role:'execute',call:'发送复查工单',text:'将里程、证据和复拍要求下发给施工值班班组。',reply:'复查工单已发',nodes:['pool','sync'],status:'工单已发 · 待签收'},
+    {role:'verify',call:'签收与下次任务',text:'班组签收。将同点位复拍列入下一次巡检。',reply:'已签收 · 水位仍待复查',nodes:['pool','face'],status:'已纳入下次巡检'}
+  ];
+  const jkOfflineQueue=[
+    {id:'VID-1460',type:'视频',time:'09:42:16',icon:'play'},
+    {id:'IMG-1460',type:'照片',time:'09:42:19',icon:'camera'},
+    {id:'ENV-1460',type:'环境记录',time:'09:42:22',icon:'pulse'}
+  ];
+  function jkOfflineData(index){
+    return {
+      metres:[0,70,620,1460,760,0,0,0,0,0,0,0][index]||0,
+      online:index===0||index>=5,
+      queued:index>=3?jkOfflineQueue:[],
+      received:index>=7,
+      message:index>=7?'10:00:19 签收':index>=6?'补传中':index>=5?'待上传':index>=3?'本机封存':'等待采集'
+    };
+  }
   const jkPlans={
     entry:{id:'RW-FIRE-01',name:'运营隧道车辆火灾先期处置',needs:['fireLocated'],recommendation:'先期封控申请 · 保留救援接近通路'},
     evacuation:{id:'RW-FIRE-02',name:'分区疏散与消防工况',needs:['fireLocated','passageVerified'],recommendation:'仅下发已核验引导段；排烟按本地消防预案'},
     lighting:{id:'RW-LIGHT-01',name:'常规照明故障切换',needs:['normalFault','backupReady'],recommendation:'预授权 A04 独立应急回路切换'},
-    restore:{id:'RW-REC-01',name:'复核与恢复放行',needs:['releaseVerified'],recommendation:'登记复通或维修回读，写入下次巡检'}
+    restore:{id:'RW-REC-01',name:'复核与恢复放行',needs:['releaseVerified'],recommendation:'登记复通或维修回读，写入下次巡检'},
+    drainage:{id:'RW-CON-01',name:'施工段排水异常复核',needs:['offlineReceived','historicalEvidence'],recommendation:'现场核查水位与排水沟，同点位复拍'}
   };
   const jkTools={
     feed:{name:'多源取证接口',kind:'数据接入',icon:'camera',input:'洞内 CCTV、火灾报警、控制网关',result:'视频与告警时间轴已对齐'},
@@ -8033,7 +8186,17 @@ void main() {
     lightFeed:{name:'机电遥测接口',kind:'数据接入',icon:'pulse',input:'A04 照度、主回路与应急电源遥测',result:'常规灯组在线，独立应急电源待机'},
     lightPlan:{name:'预案决策库',kind:'本地规则匹配',icon:'file',input:'常规回路故障 + 独立应急电源可用',plan:'lighting'},
     restorePlan:{name:'预案决策库',kind:'本地规则匹配',icon:'file',input:'现场复核 + 有权岗位恢复确认',plan:'restore'},
-    archive:{name:'巡检任务库',kind:'本地演练记录',icon:'event',input:'设备回读、搜救或维修复核记录',result:'已生成下次检查项'}
+    archive:{name:'巡检任务库',kind:'本地演练记录',icon:'event',input:'设备回读、搜救或维修复核记录',result:'已生成下次检查项'},
+    mission:{name:'任务包',kind:'机器人端',icon:'event',input:'巡检区段、返航点',result:'路线和返航点已载入'},
+    linkWatch:{name:'链路监测',kind:'机器人端',icon:'pulse',input:'机器人回传链路',result:'洞内链路断开'},
+    onboard:{name:'本机记录器',kind:'机器人端',icon:'camera',input:'相机、里程、环境数据',result:'随任务写入本地缓存'},
+    lockBatch:{name:'批次封存',kind:'机器人端',icon:'file',input:'K1+460 三份记录',result:'保留原始时间与里程'},
+    reconnect:{name:'洞外同步点',kind:'机器人端',icon:'map',input:'洞口链路探测',result:'已恢复传输链路'},
+    uploadBatch:{name:'缓存补传',kind:'机器人端',icon:'upload',input:'VID-1460 / IMG-1460 / ENV-1460',result:'已送出，等待平台签收'},
+    ingest:{name:'批次接收',kind:'中台接入',icon:'download',input:'批次标识、记录数与完整性校验',result:'批次校验通过，中台签收'},
+    waterVision:{name:'排水影像专家',kind:'专家模型 · 模拟',icon:'scan',input:'已签收照片、视频与里程',result:'K1+460 排水沟可见积水'},
+    drainPlan:{name:'预案决策库',kind:'本地规则匹配',icon:'file',input:'积水证据与采集时间',plan:'drainage'},
+    workOrder:{name:'施工班组终端',kind:'模拟工单接口',icon:'execute',input:'点位、原图和当前水位复核项',result:'专项复查工单已下发'}
   };
   const jkStories={
     fire:[
@@ -8056,6 +8219,20 @@ void main() {
       {tools:['permit','control'],point:'JK-LIGHT',view:'inside',effect:'send',caption:'切换请求 · 流向 A04 照明控制器'},
       {tools:['receipts'],point:'JK-LIGHT',view:'inside',effect:'lit',caption:'应急照明确认 · 侧壁灯组点亮'},
       {tools:['restorePlan','archive'],point:'JK-LIGHT',view:'inside',effect:'inspect',caption:'主照明修复 · 回读与复检归档'}
+    ],
+    offline:[
+      {tools:['mission'],point:'OF-ENTRY',view:'portal',effect:'scan',caption:'洞外同步点 · 载入巡检任务'},
+      {tools:['linkWatch','onboard'],point:'OF-ENTRY',view:'inside',effect:'scan',caption:'越过洞门 · 数据转入本机'},
+      {tools:['onboard'],point:'OF-PATH',view:'inside',effect:'scan',caption:'沿临时风管和照明进入作业通道'},
+      {tools:['onboard','lockBatch'],point:'OF-POOL',view:'inside',effect:'inspect',caption:'K1+460 · 记录排水沟积水'},
+      {tools:['lockBatch'],point:'OF-PATH',view:'inside',effect:'route',caption:'携带记录原路返航'},
+      {tools:['reconnect'],point:'OF-ENTRY',view:'portal',effect:'scan',caption:'出洞联网 · 待上传'},
+      {tools:['uploadBatch'],point:'OF-ENTRY',view:'portal',effect:'send',caption:'从洞口同步点补传三条记录'},
+      {tools:['ingest'],point:'OF-ENTRY',view:'portal',effect:'confirmed',caption:'中台校验并签收批次'},
+      {tools:['waterVision'],point:'OF-POOL',view:'inside',effect:'inspect',caption:'回放原采集画面 · K1+460'},
+      {tools:['drainPlan'],point:'OF-POOL',view:'orbit',effect:'plan',caption:'施工排水研判 · 形成现场复核项'},
+      {tools:['workOrder'],point:'OF-POOL',view:'inside',effect:'send',caption:'将点位与复查工单交给施工班组'},
+      {tools:['receipts','archive'],point:'OF-POOL',view:'orbit',effect:'confirmed',caption:'班组签收 · 下次任务复拍同一位置'}
     ]
   };
   function jkToolRun(key,index){
@@ -8066,14 +8243,17 @@ void main() {
       passageVerified:jkScenario==='fire'&&index>=6,
       normalFault:jkScenario==='light'&&index>=1&&index<5,
       backupReady:jkScenario==='light',
-      releaseVerified:index===jkBeats.length-1
+      releaseVerified:index===jkBeats.length-1,
+      offlineReceived:jkScenario==='offline'&&jkOfflineData(index-1).received,
+      historicalEvidence:jkScenario==='offline'&&index>=8
     };
     const match=plan.needs.every(fact=>facts[fact]);
     return {...tool,key,name:tool.name,source:`${plan.id} · ${plan.name}`,result:match?`已匹配 · ${plan.recommendation}`:'条件不足 · 转人工核验'};
   }
   const jkScenarios={
     fire:{label:'吉坑隧道车辆火灾',title:'吉坑隧道 · 车辆火灾联动',subtitle:'重型半挂牵引车起火 · 洞口封控、洞内疏散与搜救协作',location:'G15 沈海高速福鼎段 · A 道 K1874+400',beats:jkFireBeats,durations:[3100,5400,5400,5900,5900,5800,6100,5500,5800,5500,6900]},
-    light:{label:'常规照明线路故障',title:'A04 · 照明联动',subtitle:'主回路告警 · 独立应急灯组切换与回读',location:'吉坑隧道 A 道 · 独立机电演练',beats:jkLightBeats,durations:[3100,5300,5100,5300,5800,6100]}
+    light:{label:'常规照明线路故障',title:'A04 · 照明联动',subtitle:'主回路告警 · 独立应急灯组切换与回读',location:'吉坑隧道 A 道 · 独立机电演练',beats:jkLightBeats,durations:[3100,5300,5100,5300,5800,6100]},
+    offline:{label:'施工隧道 · 离线巡检',title:'施工隧道 · 离线巡检',subtitle:'入洞记录 · 原路返航 · 洞外补传 · 中台复核',location:'鄂西山区 · 施工演练 · 1.8 km',beats:jkOfflineBeats,durations:[3500,4500,4500,4900,4900,4600,5000,4800,4900,4900,4500,5500]}
   };
   let jkScenario='fire';
   let jkBeats=jkScenarios.fire.beats,jkDurations=jkScenarios.fire.durations;
@@ -8084,9 +8264,96 @@ void main() {
     {id:'JK-CAM',title:'A04 · 洞内摄像头',chain:321,position:[-5.4,4.45,16],layer:'asset'}
   ];
   const jkLightPoint={id:'JK-LIGHT',title:'A04 · 常规与应急照明',chain:329,position:[-3.9,4.4,12],layer:'asset'};
+  const jkOfflinePoints=[
+    {id:'OF-ENTRY',title:'施工洞口 · 同步点',chain:301,position:[0,1.1,-4],layer:'asset'},
+    {id:'OF-PATH',title:'施工通道 · 临时供风',chain:318,position:[3.6,3.9,13],layer:'asset'},
+    {id:'OF-POOL',title:'K1+460 · 排水沟积水',chain:341,position:[-4.7,.22,36],layer:'asset'}
+  ];
+  const jkTracks=[
+    {id:'incident',layer:'incident',icon:'robot',name:'巡检与事件',color:'#f4a759'},
+    {id:'traffic',layer:'traffic',icon:'map',name:'洞口与交通',color:'#88bfee'},
+    {id:'escape',layer:'escape',icon:'shield',name:'照明与疏散',color:'#73dfbc'},
+    {id:'air',layer:'air',icon:'pulse',name:'通风与环境',color:'#d5a2fb'},
+    {id:'power',layer:'utility',icon:'terminal',name:'供电与机房',color:'#ead181'},
+    {id:'water',layer:'utility',icon:'layers',name:'消防与供水',color:'#ee8d85'},
+    {id:'drain',layer:'utility',icon:'layers',name:'排水与泵组',color:'#79d7e8'},
+    {id:'network',layer:'network',icon:'camera',name:'感知与通信',color:'#9daffd'}
+  ];
+  const jkOnlineMetres={truck:1800,bus:1500,sign:30,gate:100,road:505,guide:905,door:1020,light:1400,speaker:1520,probe:1350,fan:1760,room:45,pipe:960,spray:1690,cable:2190,cam:1290,link:2260};
+  const jkTopologyNode=([id,track,metres,name,detail,scene],total)=>({
+    id,track,metres,name,detail,scene,where:jkMileage(metres),col:Math.min(6,Math.floor(metres/(total/6))+1)
+  });
+  const jkMileage=metres=>`K${Math.floor(metres/1000)}+${String(metres%1000).padStart(3,'0')}`;
+  const jkOnlineLayout=[
+    ['signal2','traffic',710,'车道信号组','入口端之后的分段信号回读。'],
+    ['signal3','traffic',1860,'事故段信号组','按分区读取信号状态。'],
+    ['exitSign','traffic',2350,'出口情报板','另一端运营信息点。','portal'],
+    ['nl1','escape',240,'入口照明','常规照明首组。','JK-LIGHT'],
+    ['nl2','escape',550,'基本照明','运营基本灯组。','JK-LIGHT'],
+    ['eg2','escape',2000,'引导灯带','后半段独立疏散节点。'],
+    ['em2','escape',2280,'应急照明','独立照明回路的下游灯组。','JK-LIGHT'],
+    ['vent1','air',325,'风机组','入口侧运营风机组。'],
+    ['vent2','air',800,'风机组','中段风机组。'],
+    ['vent3','air',2230,'风机组','出口段风机组。'],
+    ['cab1','power',450,'照明配电柜','常规灯组供电分支。'],
+    ['cab2','power',1440,'应急电源','独立应急供电柜。'],
+    ['cab3','power',2280,'出口机房','出口端配电与通信。'],
+    ['firepump','water',45,'消防泵房','消防水源、泵组与干管入口。'],
+    ['waterA','water',450,'分区阀','消防给水分段阀。'],
+    ['waterB','water',1330,'喷头组','运营消防喷头点位。'],
+    ['waterC','water',2120,'喷头组','下游消防喷头点位。'],
+    ['d1','drain',180,'截水沟','洞口截水与集水。'],
+    ['d2','drain',770,'排水检查口','沿线排水检查点。'],
+    ['d3','drain',1270,'集水井','连接排水泵。'],
+    ['d4','drain',1900,'排水泵组','下游集水与排水。'],
+    ['d5','drain',2360,'排水口','出口汇排点。'],
+    ['cam1','network',250,'入口 CCTV','入口车流图像。'],
+    ['cam2','network',625,'洞内 CCTV','上游车流图像。'],
+    ['cam3','network',1790,'事故段 CCTV','事故区视频。'],
+    ['cam4','network',2320,'出口 CCTV','出口车流图像。']
+  ];
+  const jkOfflineLayout=[
+    ['portal','traffic',0,'施工洞口','进出洞登记与返航点。','OF-ENTRY'],
+    ['adit','traffic',980,'错车带','施工作业通道，连接临电与排水节点。','OF-PATH'],
+    ['face','traffic',1800,'掌子面','本施工洞当前区段终点。','OF-PATH'],
+    ['turn','traffic',1540,'回转点','本轮路线原路折返。','OF-PATH'],
+    ['rover','incident',40,'巡检机器人','沿任务路线移动与本地记录。','OF-PATH'],
+    ['pool','incident',1460,'积水记录点','照片、视频和环境记录位于同一里程。出洞前仅本机可见。','OF-POOL'],
+    ['lamp1','escape',120,'临时灯组','间隔分布的施工照明。','OF-PATH'],
+    ['lamp2','escape',480,'临时灯组','临电配电箱服务区。','OF-PATH'],
+    ['lamp3','escape',850,'疏散标识','指向同一洞口的固定标识。','OF-PATH'],
+    ['lamp4','escape',1290,'临时灯组','作业通道照明。','OF-PATH'],
+    ['lamp5','escape',1720,'掌子面照明','末端作业灯组。','OF-PATH'],
+    ['duct1','air',360,'临时风管','柔性通风管连接掌子面送风。','OF-PATH'],
+    ['duct2','air',880,'风管接头','临时风管分段连接。','OF-PATH'],
+    ['duct3','air',1320,'风管检查点','作业通道风管。','OF-PATH'],
+    ['duct4','air',1760,'工作面送风口','临时风管末端。','OF-PATH'],
+    ['power1','power',80,'临电箱','洞口施工用电汇接。','OF-ENTRY'],
+    ['power2','power',630,'分配电箱','为临时灯、施工机具供电。','OF-PATH'],
+    ['power3','power',1150,'分配电箱','下游临电电缆分支。','OF-PATH'],
+    ['power4','power',1670,'作业配电箱','施工工作面临电。','OF-PATH'],
+    ['water1','water',65,'施工供水','洞口供水点。','OF-ENTRY'],
+    ['water2','water',615,'供水接头','沿途临时施工水管。','OF-PATH'],
+    ['water3','water',1120,'供水阀','施工水管分段阀门。','OF-PATH'],
+    ['water4','water',1730,'工作面供水','末端施工用水。','OF-PATH'],
+    ['drain1','drain',205,'截水沟','洞口侧汇水。','OF-ENTRY'],
+    ['drain2','drain',750,'排水检查点','施工排水沟中继位置。','OF-PATH'],
+    ['drain3','drain',1380,'排水沟','K1+460 上游段检查点。','OF-POOL'],
+    ['pump2','drain',1490,'集水泵组','复核工单关联设施，状态由现场核查。','OF-POOL'],
+    ['drain4','drain',1740,'作业面集水点','工作面临时排水。','OF-PATH'],
+    ['sync','network',0,'洞外同步点','机器人出洞后，才可向中台补传。','OF-ENTRY']
+  ];
+  const jkOnlineNodes=jkNodes.map(node=>({...node,metres:jkOnlineMetres[node.id],track:node.layer==='utility'?(node.id==='pipe'||node.id==='spray'?'water':'power'):node.layer}))
+    .concat(jkOnlineLayout.map(item=>jkTopologyNode(item,2400)));
+  const jkConstructionNodes=jkOfflineLayout.map(item=>jkTopologyNode(item,1800));
+  const jkIsOffline=()=>jkScenario==='offline';
+  const jkMapNodes=()=>jkIsOffline()?jkConstructionNodes:jkOnlineNodes;
+  const jkAsset=id=>jkMapNodes().find(node=>node.id===id);
+  const jkZonesForMap=()=>jkIsOffline()?['洞口','临建段','临电段','风水交汇','作业通道','掌子面']:jkZones;
+  const jkMapLength=()=>jkIsOffline()?1800:2400;
   let jkHost,jkTimer,jkStart,jkStep=-1,jkWorldStep=-1,jkRound=-1,jkSelected='truck',jkStageView,jkModel,jkInline;
   let jkCalls=[],jkInspectedTool=null,jkFlow,jkFlowFrame=0;
-  const jkVisibleLayers=new Set(['incident','traffic','escape','air']);
+  const jkVisibleLayers=new Set(Object.keys(jkLayers));
   const jkPhaseName=index=>index===0?'任务前':index===jkBeats.length-1?'下次任务':index===jkBeats.length-2?'任务后':'任务中';
   const jkFire=index=>jkScenario==='fire'&&index>=1&&index<9;
   const jkBlocked=index=>jkScenario==='fire'&&index>=4&&index<10;
@@ -8094,6 +8361,11 @@ void main() {
   const jkLightFault=index=>jkScenario==='light'&&index>=1&&index<5;
   const jkEmergencyLit=index=>jkScenario==='light'&&index===4;
   function jkSegment(index,col){
+    if(jkIsOffline()){
+      if(col===0&&index>=5&&index<=7)return [jkOfflineData(index).message,'mid'];
+      if(col===4&&index>=8)return ['历史积水记录','mid'];
+      return [jkZonesForMap()[col],'low'];
+    }
     if(jkScenario==='light')return col===3&&jkLightFault(index)?[jkEmergencyLit(index)?'应急灯已亮':'主照明故障','mid']:[jkZones[col],'low'];
     if(col===0)return jkBlocked(index)?['禁止驶入','high']:index===3?['管制待回读','mid']:['入口','low'];
     if(col===4&&jkFire(index))return ['车辆火情','high'];
@@ -8102,6 +8374,11 @@ void main() {
     return [jkZones[col],'low'];
   }
   function jkNodeState(node,index){
+    if(jkIsOffline()){
+      if(node.id==='pool'&&index>=8)return 'alert';
+      if(node.id==='sync'&&index>=5)return index>=7?'ready':'alert';
+      return '';
+    }
     if(jkScenario==='light')return node.id==='light'&&jkLightFault(index)?jkEmergencyLit(index)?'ready':'alert':'';
     if(['truck','bus','probe'].includes(node.id)&&jkFire(index))return 'alert';
     if(['gate','sign'].includes(node.id)&&jkBlocked(index) ||
@@ -8110,6 +8387,12 @@ void main() {
     return '';
   }
   function jkNodeStatus(node,index){
+    if(jkIsOffline()){
+      const data=jkOfflineData(index);
+      if(node.id==='pool')return index>=8?'历史积水 · 当前须复核':'中台无该点位记录';
+      if(node.id==='sync')return data.online?data.message:'洞内无网 · 等待返航';
+      return '施工拓扑 · 设备点位';
+    }
     if(jkScenario==='light'){
       if(node.id==='light')return jkEmergencyLit(index)?'应急灯已点亮 · 主照明检修中':jkLightFault(index)?'主照明故障 · 应急回路待确认':'常规灯正常 · 应急灯待机';
       if(node.id==='room')return '独立应急电源可用';
@@ -8128,25 +8411,36 @@ void main() {
   function jkPage(){
     return `<main class="jk-page">
       <header class="rw5-heading"><div><p class="rw5-location" data-jk-out="location"></p><h1 data-jk-out="title"></h1><p data-jk-out="subtitle"></p></div>
-        <div class="jk-header-links"><details class="rw5-source"><summary>案例与演练配置</summary><p>事故位置与火情取自公开通报。分区、设备、烟气方向、操作时间与回执为演练配置。</p><p><a href="https://www.xinhuanet.com/20261205/aed67b22e7824ad484cea6699090f041/c.html" target="_blank" rel="noopener noreferrer">查看新华社报道</a></p></details><a href="#dispatch/maintenance">团山隧道巡检联动</a></div>
+        <div class="jk-header-links"><details class="rw5-source"><summary>案例与演练配置</summary><div data-jk-out="source"></div></details><a href="#dispatch/maintenance">团山隧道巡检联动</a></div>
       </header>
       <section class="jk-status-strip" aria-label="联动态势"><div><span>任务阶段</span><b data-jk-out="phase"></b></div><div><span>现场状态</span><b data-jk-out="status"></b></div><div><span>当前联动节点</span><b data-jk-out="task"></b></div></section>
       <div class="jk-layout"><canvas class="jk-flow-layer" aria-hidden="true"></canvas>
-        <section class="rw-card jk-map-card" aria-label="联动地图">
-          <div class="jk-map-head"><div><h2>${icon('map')} 联动地图</h2><small>吉坑隧道 A 道 · 沿程演练分区</small></div><button type="button" class="small" data-jk-scene="auto">${icon('expand','sm')}打开场景 3D</button></div>
-          <div class="jk-control-line jk-tab-row" role="group" aria-label="演练场景">${Object.entries(jkScenarios).map(([key,scenario])=>`<button type="button" data-jk-scenario="${key}" aria-pressed="${jkScenario===key}">${scenario.label}</button>`).join(' ')}</div>
-          <div class="jk-control-line"><div class="jk-filters" role="group" aria-label="叠加地图图层">${Object.entries(jkLayers).map(([key,label])=>`<button type="button" data-jk-layer="${key}" aria-pressed="${jkVisibleLayers.has(key)}">${icon(jkLayerIcons[key])}${label}</button>`).join('')}</div></div>
-          <div class="jk-sign"><small>福鼎侧入口 · 可变情报板回读</small><b data-jk-out="sign"></b></div>
-          <div class="jk-road-scroll" tabindex="0" role="region" aria-label="沿程分区与设施点位"><div class="rw-road-wrap"><div class="rw-road-direction"><span>福鼎侧入口</span><span>福鼎 → 宁德</span><span>宁德侧出口</span></div>
-          <div class="rw-road" data-jk-out="road"></div><div data-jk-out="bands" class="jk-bands"></div></div></div>
+        <section class="rw-card jk-map-card" aria-label="全线联动地图">
+          <div class="jk-map-head"><div><h2>${icon('map')} 全线联动地图</h2><small data-jk-out="coverage"></small></div><button type="button" class="small" data-jk-scene="auto">${icon('expand','sm')}打开场景 3D</button></div>
+          <div class="jk-map-controls">
+            <div class="jk-control-line jk-tab-row" role="group" aria-label="演练场景">${Object.entries(jkScenarios).map(([key,scenario])=>`<button type="button" data-jk-scenario="${key}" aria-pressed="${jkScenario===key}">${scenario.label}</button>`).join(' ')}</div>
+            <div class="jk-control-line"><div class="jk-filters" role="group" aria-label="叠加地图图层">${Object.entries(jkLayers).map(([key,label])=>`<button type="button" data-jk-layer="${key}" aria-pressed="${jkVisibleLayers.has(key)}">${icon(jkLayerIcons[key])}${label}</button>`).join('')}</div></div>
+          </div>
+          <div class="jk-road-scroll" tabindex="0" role="region" aria-label="从洞口到终点的设备线路">
+            <div class="rw-road-wrap jk-linear" data-jk-topology>
+              <span class="jk-linear-label">${icon('map')}里程轴</span><div class="jk-chain" data-jk-out="chain"></div>
+              <span class="jk-linear-label">${icon('chevron')}沿程分区</span><div class="rw-road" data-jk-out="road"></div>
+              <div class="jk-linear-aside"></div><div data-jk-out="bands" class="jk-bands"></div>
+              <div data-jk-out="assets" style="display:contents"></div>
+            </div>
+          </div>
+          <div class="jk-sign"><small data-jk-out="sign-label"></small><b data-jk-out="sign"></b></div>
+          <div class="jk-node-panel" data-jk-out="node"></div>
+        </section>
+        <div class="jk-scene-stack">
           <section class="jk-shot" aria-label="本阶段三维演示">
             <div class="jk-shot-head"><b>${icon('layers')}三维联动</b><span data-jk-shot-mode></span></div>
             <div class="rw-viewport"><canvas tabindex="0" data-jk-live aria-label="自动跟随联动步骤的三维现场"></canvas><div class="rw-pins"></div></div>
             <div class="jk-shot-foot">${icon('map','sm')}<span data-jk-shot-caption></span></div>
           </section>
-          <details class="jk-asset-drawer" open><summary>地图设备节点</summary><div class="jk-asset-scroll"><div data-jk-out="assets"></div></div></details>
-          <div class="jk-node-panel" data-jk-out="node"></div>
-        </section>
+          <div class="jk-sources" data-jk-out="evidence" aria-label="现场演练影像"></div>
+          <div class="jk-offline-panel" data-jk-out="transfer" hidden></div>
+        </div>
         <section class="rw-card jk-agents" aria-label="联动智能体">
           <div class="jk-agents-head"><div><h2>${icon('brain')} 联动智能体</h2><small>LLM 形式 · 本地模拟工具链</small></div><span class="jk-live">24H 自动值守</span></div>
           <section class="jk-workbench" aria-label="当前智能体调用">
@@ -8165,26 +8459,92 @@ void main() {
   }
   const jkOut=name=>jkHost.querySelector(`[data-jk-out="${name}"]`);
   function jkPaintMap(index){
-    const step=jkBeats[index], incident=jkVisibleLayers.has('incident'), traffic=jkVisibleLayers.has('traffic');
-    jkOut('road').innerHTML=jkZones.map((label,col)=>{
+    const step=jkBeats[index], offline=jkIsOffline(), total=jkMapLength();
+    const incident=jkVisibleLayers.has('incident'), traffic=jkVisibleLayers.has('traffic');
+    const data=offline?jkOfflineData(index):null;
+    const selected=jkAsset(jkSelected);
+    const teams=offline?['洞口','掌子面']:['福鼎侧入口','宁德侧出口'];
+    jkOut('coverage').textContent=`${teams[0]} → ${teams[1]} · ${(total/1000).toFixed(1)} km 演练布点`;
+    const filter=jkHost.querySelector('[data-jk-layer=incident]');
+    const filterLabel=offline?'巡检与事件':jkLayers.incident;
+    if(filter.dataset.label!==filterLabel){
+      filter.dataset.label=filterLabel;
+      filter.innerHTML=icon(offline?'robot':'alert')+filterLabel;
+    }
+    jkOut('chain').innerHTML=Array.from({length:7},(_,i)=>`<span>${jkMileage(i*total/6)}</span>`).join('');
+    jkOut('road').innerHTML=jkZonesForMap().map((label,col)=>{
       const [name,tone]=jkSegment(index,col);
       const highlight=jkScenario==='light'?jkVisibleLayers.has('escape'):col===0?traffic:col===2?jkVisibleLayers.has('escape'):incident;
-      return `<button type="button" class="rw-road-segment rw-${highlight?tone:'low'}" data-jk-zone="${col+1}" aria-current="${jkNodes.find(node=>node.id===jkSelected)?.col===col+1}"><span>A0${col+1} · ${label}</span><strong>${highlight?name:label}</strong><i aria-hidden="true"></i><small>${col===4?'K1874+400 事件点':'沿程分区'}</small></button>`;
+      return `<button type="button" class="rw-road-segment rw-${highlight?tone:'low'}" data-jk-zone="${col+1}" aria-current="${selected?.col===col+1}"><span>${offline?'C':'A'}0${col+1} · ${label}</span><strong>${highlight?name:label}</strong></button>`;
     }).join('');
     const bands=[];
     if(jkFire(index)&&jkVisibleLayers.has('air')&&index>=5)bands.push('<span class="jk-band" style="grid-column:4 / 6">← 烟气影响带 · 朝车辆滞留区扩展</span>');
     if(jkScenario==='fire'&&jkVisibleLayers.has('escape')&&index>=5&&index<=8)bands.push(`<span class="jk-band" data-tone="${jkGuiding(index)?'route':'pending'}" style="grid-column:3 / 5">${jkGuiding(index)?'← 引导灯带已回读 · 前往已核验横通道':index>=6?'← 已核验疏散段 · 等待设备回读':'横通道与接近段待核验'}</span>`);
     if(jkVisibleLayers.has('escape')&&jkLightFault(index))bands.push(`<span class="jk-band" data-tone="${jkEmergencyLit(index)?'route':'pending'}" style="grid-column:4 / 6">${jkEmergencyLit(index)?'A04 应急灯组 · 已点亮':'A04 常规照明回路故障'}</span>`);
+    if(offline&&incident&&index>=8)bands.push('<span class="jk-band" style="grid-column:5 / 7">K1+460 · 历史积水，当前水位待复核</span>');
     jkOut('bands').innerHTML=bands.join('');
-    jkOut('assets').innerHTML=Object.entries(jkLayers).filter(([key])=>jkVisibleLayers.has(key)).map(([key,label])=>{
-      const columns=jkZones.map((_,col)=>jkNodes.filter(node=>node.layer===key&&node.col===col+1));
-      return `<div class="jk-assets"><small>${label}</small>${columns.map(nodes=>
-        `<div class="jk-asset-stack">${nodes.map(node=>
-          `<button type="button" data-jk-node="${node.id}" data-state="${jkNodeState(node,index)||(step.nodes.includes(node.id)?'ready':'')}" aria-pressed="${node.id===jkSelected}" title="${esc(jkNodeStatus(node,index))}">${icon(jkNodeIcons[node.id])}${node.name}</button>`).join('')}</div>`).join('')}</div>`;
+    const previousSlot=jkOut('assets').querySelector('.jk-rover-marker')?.style.getPropertyValue('--slot');
+    const slot=metres=>`${metres/total*100}%`;
+    jkOut('assets').innerHTML=jkTracks.filter(track=>jkVisibleLayers.has(track.layer)).map(track=>{
+      const disconnected=offline&&track.id==='network';
+      const label=offline?({water:'施工供水',escape:'临时照明与疏散',traffic:'洞口与作业通道'}[track.id]||track.name):track.name;
+      const nodes=jkMapNodes().filter(node=>node.track===track.id&&(!offline||node.id!=='rover'&&(node.id!=='pool'||index>=8)));
+      return `<span class="jk-linear-label">${icon(track.icon)}${label}</span><div class="jk-track" data-track="${track.id}" data-offline="${disconnected}" style="--track-color:${track.color}"><div class="jk-track-line"></div>
+        ${disconnected?'<span class="jk-track-note">全洞无数据网络覆盖</span>':''}
+        ${nodes.map(node=>{
+          const name=`${jkMileage(node.metres)} ${node.name}`;
+          return `<button type="button" class="jk-track-node" style="--slot:${slot(node.metres)}" data-jk-node="${node.id}" data-state="${jkNodeState(node,index)||(step.nodes.includes(node.id)?'ready':'')}" aria-pressed="${node.id===jkSelected}" aria-label="${esc(name)}" title="${esc(name+' · '+jkNodeStatus(node,index))}">${icon(jkNodeIcons[node.id]||track.icon)}</button>`;
+        }).join('')}
+        ${offline&&track.id==='incident'?`<span class="jk-rover-marker" style="--slot:${previousSlot||slot(data.metres)}" title="机器人 ${jkMileage(data.metres)}">${icon('robot')}</span>`:''}
+      </div>`;
     }).join('');
-    const node=jkNodes.find(item=>item.id===jkSelected);
-    jkOut('node').innerHTML=`<div class="jk-node-head"><div><b>${node.name}</b> <small>${node.where}</small></div>${node.scene?`<button class="small" type="button" data-jk-scene="${node.scene}">定位 3D</button>`:''}</div><p><strong>${jkNodeStatus(node,index)}</strong> · ${node.detail}</p>`;
-    jkOut('sign').textContent=jkBlocked(index)?'前方隧道火情，禁止驶入':jkScenario==='fire'&&index===3?'牌面待回读':jkScenario==='fire'&&index===10?'复通已确认 · 按现场指示行驶':'吉坑隧道 A 道 · 正常提示';
+    const marker=jkOut('assets').querySelector('.jk-rover-marker');
+    if(marker&&previousSlot!==slot(data.metres))requestAnimationFrame(()=>marker.style.setProperty('--slot',slot(data.metres)));
+    const node=selected||jkMapNodes()[0];
+    jkOut('node').innerHTML=`<div class="jk-node-head"><div><b>${node.name}</b> <small>${offline?node.where:jkMileage(node.metres)+' · '+node.where}</small></div>${node.scene?`<button class="small" type="button" data-jk-scene="${node.scene}">定位 3D</button>`:''}</div><p><strong>${jkNodeStatus(node,index)}</strong> · ${node.detail}</p>`;
+    jkOut('sign-label').textContent=offline?'洞口同步 · 中台接收': '福鼎侧入口 · 可变情报板回读';
+    jkOut('sign').textContent=offline?(data.received?'已签收 3 / 3':data.online?data.message:`洞内无网 · 中台待收${data.queued.length?` · 本机 ${data.queued.length} 条`:''}`):jkBlocked(index)?'前方隧道火情，禁止驶入':jkScenario==='fire'&&index===3?'牌面待回读':jkScenario==='fire'&&index===10?'复通已确认 · 按现场指示行驶':'吉坑隧道 A 道 · 正常提示';
+    jkPaintEvidence(index);
+  }
+  const jkVisuals={
+    fire:{src:'assets/demo-evidence/jikeng-views.png',photos:['洞内烟火','洞口车道信号']},
+    light:{src:['assets/demo-evidence/cabinet-before.jpg','assets/demo-evidence/cabinet-after.jpg'],photos:['配电设备样图','复检设备样图']},
+    offline:{src:'assets/demo-evidence/construction-views.png',photos:['洞外同步点','洞内排水沟']}
+  };
+  function jkPhotoFrame(src,i,name){
+    const strip=typeof src==='string';
+    return `<span class="jk-photo-frame" data-side="${strip?(i?'right':'left'):'single'}"><img src="${strip?src:src[i]}" alt="${name}"></span>`;
+  }
+  function jkPaintEvidence(index){
+    const offline=jkIsOffline(), visual=jkVisuals[jkScenario], card=jkOut('evidence');
+    const active=offline?(index===0||index>=5&&index<=7?0:1):jkScenario==='fire'&&[2,3,4,10].includes(index)?1:0;
+    const labels=visual.photos;
+    if(card.dataset.scenario!==jkScenario){
+      card.dataset.scenario=jkScenario;
+      card.innerHTML=labels.map((name,i)=>`<button type="button" class="jk-photo" data-jk-photo="${i}">${jkPhotoFrame(visual.src,i,name)}<span>${icon('camera','sm')}${name}<small data-jk-photo-note></small></span></button>`).join('');
+    }
+    for(const [i,button] of [...card.children].entries()){
+      button.setAttribute('aria-current',String(i===active));
+      button.querySelector('[data-jk-photo-note]').textContent=offline&&i===1?(index>=7?'中台已接收':index>=3?'机器人本机':'作业区示意'):'演练影像';
+    }
+    const transfer=jkOut('transfer');
+    transfer.hidden=!offline;
+    if(!offline)return;
+    const data=jkOfflineData(index);
+    const stops=[['robot','本机记录'],['file','缓存'],['map','出洞'],['upload','补传'],['brain','中台处理']];
+    const current=index<=2?0:index<=4?1:index===5?2:index<=7?3:4;
+    transfer.innerHTML=`<div class="jk-transfer-route">${stops.map(([symbol,label],i)=>`<span data-state="${i===current?'active':i<current?'done':'pending'}">${icon(symbol)}${label}</span>`).join('')}</div>
+      <div class="jk-transfer-summary"><strong>${data.online?'链路在线':'洞内离线'} · ${data.message}</strong><span>缓存 ${data.queued.length} / 已签收 ${data.received?data.queued.length:0}</span></div>
+      ${data.queued.length?`<div class="jk-cache">${data.queued.map(record=>`<span title="${record.id} · 原始采集时间 ${record.time}">${icon(record.icon)}${record.type} ${record.time}</span>`).join('')}</div>`:''}`;
+  }
+  function jkOpenPhoto(index){
+    const {src,photos}=jkVisuals[jkScenario], dialog=document.createElement('dialog');
+    dialog.className='rw-dialog jk-scene jk-photo-dialog';
+    dialog.innerHTML=`<header><h2>${photos[index]}</h2><button class="small" type="button">${icon('close','sm')}关闭</button></header>${jkPhotoFrame(src,index,photos[index])}<small>演练影像</small>`;
+    document.body.append(dialog);
+    dialog.querySelector('button').addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.showModal();
   }
   function jkUpdate3d(index,stage=jkStep){
     const shot=jkStories[jkScenario][stage];
@@ -8203,7 +8563,8 @@ void main() {
         smokeSpread:jkScenario==='fire'&&stage>=5&&stage<9,
         traffic:jkBlocked(index),portal:jkBlocked(index),guide:jkGuiding(index),broadcast:jkGuiding(index),vent:jkGuiding(index),
         normalFault:jkLightFault(index)||jkScenario==='light'&&stage===1,light:jkEmergencyLit(index),
-        trace:model.follow?{key:`${jkRound}-${stage}-${landed}`,point:shot.point,kind:landed?shot.effect:waitingEffect||shot.effect}:null
+        trace:model.follow?{key:`${jkRound}-${stage}-${landed}`,point:shot.point,kind:landed?shot.effect:waitingEffect||shot.effect}:null,
+        offlineStep:jkIsOffline()?stage:undefined
       };
       model.scene?.setFacilityState(state);
       model.status.textContent=jkBeats[index].status;
@@ -8211,7 +8572,7 @@ void main() {
     if(jkInline){
       jkHost.querySelector('[data-jk-shot-caption]').textContent=shot.caption;
       const header=jkHost.querySelector('[data-jk-shot-mode]');
-      header.textContent=landed?'本步已到图':'本步推演中';
+      header.textContent=jkIsOffline()?(stage>=8?'中台证据回放':stage>=5?'洞外同步视角':'机器人视角'):landed?'本步已到图':'本步推演中';
     }
   }
   function jkBuildModel(container,mode,point,view){
@@ -8219,7 +8580,8 @@ void main() {
     let scene;
     try {
       scene=createWebGLScene(canvas,container.querySelector('.rw-pins'),id=>scene.focus(id),undefined,mode);
-      scene.load(regionFor('P04'),mode==='light'?[jkLightPoint]:jkPoints,point);
+      const points=mode==='offline'?jkOfflinePoints:mode==='light'?[jkLightPoint]:jkPoints;
+      scene.load(regionFor('P04'),points,point);
       scene.setView(view);
       return scene;
     } catch(error) {
@@ -8246,14 +8608,14 @@ void main() {
   function jkOpen3d(view){
     const dialog=document.createElement('dialog');
     dialog.className='rw-dialog jk-scene';
-    const follow=view==='auto', light=jkScenario==='light'||view==='JK-LIGHT';
-    dialog.innerHTML=`<header><h2>${light?'吉坑隧道 · 照明设施':'吉坑隧道 · 事故现场推演'}</h2><div class="rw5-view"><button type="button" data-jk-camera="inside">洞内走查</button><button type="button" data-jk-camera="orbit">区段剖切</button><button type="button" data-jk-camera="portal">洞口</button><button type="button" data-jk-camera="close">关闭</button></div></header><div class="rw-viewport"><canvas tabindex="0" aria-label="吉坑隧道三维现场"></canvas><div class="rw-pins"></div></div><small><b data-jk-scene-status></b> · 拖动旋转、滚轮缩放。三维设施和空间关系为演练配置。</small>`;
+    const follow=view==='auto', light=jkScenario==='light'||view==='JK-LIGHT', offline=jkIsOffline();
+    dialog.innerHTML=`<header><h2>${offline?'施工隧道 · 巡检现场':light?'吉坑隧道 · 照明设施':'吉坑隧道 · 事故现场推演'}</h2><div class="rw5-view"><button type="button" data-jk-camera="inside">洞内走查</button><button type="button" data-jk-camera="orbit">区段剖切</button><button type="button" data-jk-camera="portal">洞口</button><button type="button" data-jk-camera="close">关闭</button></div></header><div class="rw-viewport"><canvas tabindex="0" aria-label="隧道三维现场"></canvas><div class="rw-pins"></div></div><small><b data-jk-scene-status></b> · 拖动旋转、滚轮缩放。</small>`;
     document.body.append(dialog);
     dialog.showModal();
     const shot=jkStories[jkScenario][jkStep];
     const point=light?'JK-LIGHT':follow?shot.point:view==='portal'?'JK-TRUCK':view;
-    const cameraView=follow?shot.view:view==='portal'?'portal':view==='JK-TRUCK'&&!light?'incident':'inside';
-    const scene=jkBuildModel(dialog.querySelector('.rw-viewport'),light?'light':'fire',point,cameraView);
+    const cameraView=follow?shot.view:view==='portal'||view==='OF-ENTRY'?'portal':view==='JK-TRUCK'&&!light?'incident':'inside';
+    const scene=jkBuildModel(dialog.querySelector('.rw-viewport'),offline?'offline':light?'light':'fire',point,cameraView);
     jkModel={dialog,scene,follow,stage:jkStep,status:dialog.querySelector('[data-jk-scene-status]')};
     jkUpdate3d(Math.max(0,jkWorldStep));
     dialog.addEventListener('click',event=>{
@@ -8286,7 +8648,7 @@ void main() {
     }
   }
   function jkFlowTargets(step){
-    return [...new Set(step.nodes.map(id=>jkNodes.find(item=>item.id===id).col))];
+    return [...new Set(step.nodes.map(id=>jkAsset(id).col))];
   }
   function jkBeginFlow(index){
     const layout=jkHost.querySelector('.jk-layout');
@@ -8295,7 +8657,8 @@ void main() {
     if(!ctx)return;
     cancelAnimationFrame(jkFlowFrame);
     const step=jkBeats[index], targets=jkFlowTargets(step);
-    const colors={sense:'#16aabc',decide:'#b67528',execute:'#387dce',verify:'#16a57e'};
+    const uploading=jkIsOffline()&&(index===6||index===7);
+    const colors={edge:'#b88a54',sense:'#16aabc',decide:'#b67528',execute:'#387dce',verify:'#16a57e'};
     const color=colors[step.role];
     const start=performance.now();
     const lineTime=jkFlowTravel;
@@ -8321,8 +8684,9 @@ void main() {
         const x=from.left+from.width/2-bounds.left,y=from.top+from.height/2-bounds.top;
         const tx=Math.max(8,Math.min(left.right-bounds.left-9,target.left+target.width/2-bounds.left));
         const ty=target.bottom-bounds.top-6;
-        const bend=stacked?Math.max(8,x-11-i*5):left.right-bounds.left+(right.left-left.right)*(.3+i*.11);
+        const bend=stacked?Math.max(8,right.left-bounds.left-9-i*5):left.right-bounds.left+(right.left-left.right)*(.3+i*.11);
         const points=[[x,y],[bend,y],[bend,ty],[tx,ty]];
+        if(uploading)points.reverse();
         const length=Math.abs(x-bend)+Math.abs(y-ty)+Math.abs(bend-tx);
         const progress=Math.min(1,elapsed/lineTime);
         const path=()=>{
@@ -8334,7 +8698,8 @@ void main() {
         ctx.lineWidth=2;ctx.strokeStyle='#ecfcff';ctx.setLineDash([0,length*Math.max(0,progress-.22),length*Math.min(.22,progress),length+2]);path();ctx.stroke();
         ctx.setLineDash([]);
         if(progress>=1){
-          ctx.fillStyle=color;ctx.beginPath();ctx.arc(tx,ty,3.5,0,2*Math.PI);ctx.fill();
+          const [endX,endY]=points.at(-1);
+          ctx.fillStyle=color;ctx.beginPath();ctx.arc(endX,endY,3.5,0,2*Math.PI);ctx.fill();
         }
       }
       if(!reducedDispatch.matches)jkFlowFrame=requestAnimationFrame(frame);
@@ -8348,6 +8713,12 @@ void main() {
     jkOut('location').textContent=scenario.location;
     jkOut('title').textContent=scenario.title;
     jkOut('subtitle').textContent=scenario.subtitle;
+    if(jkOut('source').dataset.scenario!==jkScenario){
+      jkOut('source').dataset.scenario=jkScenario;
+      jkOut('source').innerHTML=jkIsOffline()?'<p>施工隧道、里程、证据与时间为鄂西山区施工条件的虚构演练配置。</p>':jkScenario==='fire'
+        ?'<p>事故位置与火情取自公开通报，设备、影像及操作回执为演练配置。</p><p><a href="https://www.xinhuanet.com/20261205/aed67b22e7824ad484cea6699090f041/c.html" target="_blank" rel="noopener noreferrer">查看新华社报道</a></p>'
+        :'<p>照明回路、设备图像及切换回执为演练配置。</p>';
+    }
     jkOut('phase').textContent=jkPhaseName(index);
     jkOut('task').textContent=jkRoles[step.role].name;
     const work=jkHost.querySelector('.jk-workbench');
@@ -8357,18 +8728,20 @@ void main() {
     work.querySelector('[data-jk-work-role]').innerHTML=icon(jkRoleIcons[step.role])+jkRoles[step.role].name;
     work.querySelector('[data-jk-work-step]').textContent=step.call;
     work.querySelector('[data-jk-kit]').innerHTML=jkCalls.map((tool,i)=>`<button type="button" data-jk-tool="${i}" aria-pressed="false">${icon(tool.icon)}${tool.name}</button>`).join('');
-    work.querySelector('[data-jk-flow-target]').textContent=jkFlowTargets(step).map(col=>'A0'+col).join(' · ');
+    work.querySelector('[data-jk-flow-target]').textContent=jkFlowTargets(step).map(col=>(jkIsOffline()?'C0':'A0')+col).join(' · ');
     jkOut('cycle').textContent=`第 ${round+1} 轮 · ${index+1} / ${jkBeats.length}${jkStageView===undefined?' · 自动':' · 查阅'}`;
     jkOut('log').innerHTML=jkBeats.slice(0,index+1).reverse().map((entry,offset)=>`<li><strong>${jkRoles[entry.role].name}</strong><span>${entry.call} · ${offset===0&&jkStageView===undefined?'处理中':entry.reply}</span></li>`).join('');
     for(const card of jkHost.querySelectorAll('[data-jk-agent]')){
       const role=card.dataset.jkAgent;
       const active=role===step.role;
       const entry=active?step:jkBeats.slice(0,index).findLast(item=>item.role===role);
+      const waitingForBatch=jkIsOffline()&&index<8&&role!=='edge';
+      card.hidden=role==='edge'&&!jkIsOffline();
       const status=card.querySelector('[data-jk-agent-state]');
       card.dataset.state=active?'running':entry?'done':'wait';
       status.dataset.state=card.dataset.state;
-      status.textContent=active?(jkStageView===undefined?'正在处理':'查阅步骤'):entry?'已交接':'监听中';
-      card.querySelector('[data-jk-text]').textContent=active?'准备调用本步工具':entry?.reply||jkRoles[role].waiting;
+      status.textContent=active?(jkStageView===undefined?'正在处理':'查阅步骤'):entry?'已交接':waitingForBatch?'等待补传':'监听中';
+      card.querySelector('[data-jk-text]').textContent=active?'准备调用本步工具':entry?.reply||(waitingForBatch?'':jkRoles[role].waiting);
     }
   }
   function jkTick(){
@@ -8384,7 +8757,7 @@ void main() {
       const line=jkHost.querySelector('.jk-flow-layer');
       line.getContext('2d')?.clearRect(0,0,line.width,line.height);
       if(round!==jkRound&&jkStageView===undefined){
-        jkSelected=jkScenario==='fire'?'truck':'light';
+        jkSelected=jkIsOffline()?'sync':jkScenario==='fire'?'truck':'light';
         jkWorldStep=-1;
       }
       jkStep=index;jkRound=round;
@@ -8402,7 +8775,10 @@ void main() {
     jkPaintCalls(time);
     const flow=jkHost.querySelector('.jk-flow-status');
     flow.dataset.flow=sent?'sent':finished?'moving':'waiting';
-    flow.querySelector('[data-jk-flow-output]').textContent=sent?'联动结果已到图':finished?'结果沿线路输送':'等待工具输出';
+    flow.querySelector('[data-jk-flow-output]').textContent=jkIsOffline()&&(index===6||index===7)
+      ?(sent?step.reply:finished?'证据从洞口流向中台':'等待传输回执'):jkIsOffline()&&index<7
+      ?(sent?(index>=5?'同步进度已到图':'机器人记录已到图'):finished?'本机任务轨迹':'等待机器人端返回')
+      :(sent?'联动结果已到图':finished?'结果沿线路输送':'等待工具输出');
     if(finished&&(stageChanged||jkFlow!==`${jkScenario}-${index}-${round}`)){
       jkFlow=`${jkScenario}-${index}-${round}`;
       jkBeginFlow(index);
@@ -8417,6 +8793,11 @@ void main() {
       jkWorldStep=worldStep;
       jkOut('status').textContent=jkBeats[worldStep].status;
       jkPaintMap(worldStep);
+      if(jkIsOffline()&&worldStep===7){
+        for(const agent of jkHost.querySelectorAll('[data-jk-agent]:not([data-jk-agent=edge])')){
+          agent.querySelector('[data-jk-agent-state]').textContent=agent.dataset.jkAgent==='sense'?'待分析':'待接力';
+        }
+      }
       if(sent){
         for(const col of jkFlowTargets(step))jkHost.querySelector(`[data-jk-zone="${col}"]`).classList.add('jk-arriving');
         for(const id of step.nodes)jkHost.querySelector(`[data-jk-node="${id}"]`)?.classList.add('jk-arriving');
@@ -8437,17 +8818,12 @@ void main() {
     jkHost.addEventListener('click',event=>{
       const button=event.target.closest('button');
       if(!button)return;
-      const {jkLayer:layer,jkNode:node,jkZone:zone,jkScene:view,jkTiming:timing,jkScenario:scenario,jkTool:tool}=button.dataset;
+      const {jkLayer:layer,jkNode:node,jkZone:zone,jkScene:view,jkTiming:timing,jkScenario:scenario,jkTool:tool,jkPhoto:photo}=button.dataset;
       if(tool!==undefined){jkInspectedTool=Number(tool);jkTick()}
+      if(photo!==undefined)jkOpenPhoto(Number(photo));
       if(scenario&&scenario!==jkScenario){
-        jkScenario=scenario;
-        ({beats:jkBeats,durations:jkDurations}=jkScenarios[scenario]);
-        jkMountInline();
-        jkFlow=null;
-        jkHost.querySelectorAll('[data-jk-scenario]').forEach(control=>control.setAttribute('aria-pressed',String(control===button)));
-        jkHost.querySelector('[data-jk-timing=auto]').hidden=true;
-        jkStart=performance.now();jkStep=-1;jkWorldStep=-1;jkRound=-1;jkStageView=undefined;
-        jkTick();
+        setRouteHash('dispatch',scenario==='fire'?undefined:scenario);
+        jkSetScenario(scenario);
       }
       if(layer){
         if(jkVisibleLayers.has(layer))jkVisibleLayers.delete(layer);
@@ -8456,7 +8832,8 @@ void main() {
         jkPaintMap(jkWorldStep);
       }
       if(node||zone){
-        const representative=['gate','road','door',jkScenario==='light'?'light':'bus','truck','link'];
+        const representative=jkIsOffline()?['sync','duct1','power2','adit',jkWorldStep>=8?'pool':'pump2','face']
+          :['gate','road','door',jkScenario==='light'?'light':'bus','truck','link'];
         jkSelected=node||representative[Number(zone)-1];
         jkPaintMap(jkWorldStep);
         jkHost.querySelector(node?`[data-jk-node="${node}"]`:`[data-jk-zone="${zone}"]`)?.focus({preventScroll:true});
@@ -8468,6 +8845,18 @@ void main() {
         jkStep=-1;jkTick();
       }
     });
+  }
+  function jkSetScenario(scenario){
+    if(scenario===jkScenario)return;
+    jkScenario=scenario;
+    ({beats:jkBeats,durations:jkDurations}=jkScenarios[scenario]);
+    if(!jkHost?.isConnected)return;
+    jkMountInline();
+    jkFlow=null;
+    jkHost.querySelectorAll('[data-jk-scenario]').forEach(control=>control.setAttribute('aria-pressed',String(control.dataset.jkScenario===scenario)));
+    jkHost.querySelector('[data-jk-timing=auto]').hidden=true;
+    jkStart=performance.now();jkStep=-1;jkWorldStep=-1;jkRound=-1;jkStageView=undefined;
+    jkTick();
   }
   function unmountJk(){
     clearInterval(jkTimer);
@@ -8500,8 +8889,9 @@ void main() {
     oldRenderDispatch();
   };
   applyRoute=function(force=false){
-    if(location.hash==='#dispatch'||location.hash==='#dispatch/maintenance'){
+    if(['#dispatch','#dispatch/offline','#dispatch/light','#dispatch/maintenance'].includes(location.hash)){
       workspace=location.hash.endsWith('/maintenance')?'dispatchMaintenance':'dispatch';
+      if(workspace==='dispatch')jkSetScenario(location.hash.split('/')[1]||'fire');
       lastRoute=location.hash;render();
     }
     else oldRouteDispatch(force);
@@ -8510,7 +8900,7 @@ void main() {
     if(location.hash.startsWith('#dispatch'))applyRoute(true);
   });
   navigate=function(page,id){
-    if(page==='dispatch'){workspace='dispatch';setRouteHash('dispatch');render();window.scrollTo(0,0)}
+    if(page==='dispatch'){workspace='dispatch';setRouteHash('dispatch');jkSetScenario('fire');render();window.scrollTo(0,0)}
     else oldNavigateDispatch(page,id);
   };
   document.addEventListener('click',event=>{

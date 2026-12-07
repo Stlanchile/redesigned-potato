@@ -13,6 +13,16 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 INDEX = Path(__file__).with_name('index.html')
+EVIDENCE_DIR = INDEX.parent / 'assets' / 'demo-evidence'
+EVIDENCE_ROUTES = {
+    f'/assets/demo-evidence/{name}': (EVIDENCE_DIR / name, mime)
+    for name, mime in (
+        ('construction-views.png', 'image/png'),
+        ('jikeng-views.png', 'image/png'),
+        ('cabinet-before.jpg', 'image/jpeg'),
+        ('cabinet-after.jpg', 'image/jpeg'),
+    )
+}
 MAX_BODY = 4_500_000
 MAX_IMAGE = 3_200_000
 MAX_EVENTS = 20
@@ -66,6 +76,14 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 events = list(EVENTS)
             self.send_json(200, {'mode': 'demo', 'events': events})
+        elif path in EVIDENCE_ROUTES:
+            file, mime = EVIDENCE_ROUTES[path]
+            try:
+                content = file.read_bytes()
+            except FileNotFoundError:
+                self.send_json(404, {'error': 'asset not found'})
+            else:
+                self.send_bytes(200, content, mime)
         else:
             self.send_json(404, {'error': 'not found'})
 

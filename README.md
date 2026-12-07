@@ -1,8 +1,8 @@
-# 路域智巡 · 隧道巡检与联动 V0.5.3
+# 路域智巡 · 隧道巡检与联动 V0.5.4
 
 ## 1. 快速运行
 
-直接使用 Chrome 或 Edge 打开 `index.html`。HTML 内置样本图、SVG 图表、样式与交互代码，不依赖 CDN。浏览器若禁止本地文件存储，仍可体验当前会话，建议使用下面的本地服务方式。
+直接使用 Chrome 或 Edge 打开 `index.html`，并保留同目录的 `assets/`。演练照片随目录读取，页面不依赖 CDN。浏览器若禁止本地文件存储，仍可体验当前会话，建议使用下面的本地服务方式。
 
 打开「联动处置」进入吉坑隧道车辆火灾场景。事故位置引用公开通报，节点布置、疏散路线、时间线和联动回执为演练配置。打开右上角「团山隧道巡检联动」可进入 K0+335 桥架接头案例。该演练以喻家湖路侧洞口为 K0+000，向团山路方向取 600 米。
 
@@ -26,12 +26,34 @@ python server.py
 |---|---|
 | 指挥中心 | 左侧为事件统计、三个智能体、工单调度概要、折线图、雷达图与风险关注提示；右侧为实时检测事件流 |
 | 隧道总览 | 支持按周、月、年对比与筛选指标。点击分区打开 WebGL 3D 窗口，切换剖切与洞内视角，查看部件、模拟温度和形变示意，并在部件侧栏对比异常图与复检图。 |
-| 联动处置 | 吉坑隧道事故与常规照明故障可自动演练。六组资产图层和本步三维镜头在左侧同步联动。四个智能体在右侧展示预案匹配、模拟专家模型调用、授权与回执，结果沿线路标记到对应区段。 |
+| 联动处置 | 吉坑隧道火灾、常规照明故障及施工隧道离线巡检。全线里程轴上可查看八条线性设施轨与点位。三维现场、演练影像、机器人本地缓存和中台智能体依演练阶段联动。 |
 | 事件处置 | 现场图像、延迟识别框、分阶段层叠动画、决策工作流、知识引用、历史关联、三个智能体的详细模拟研判摘要与工具记录、工单跳转 |
 | 消息中心 | 决策智能体生成的工单及联动通知台账；筛选、搜索、接收方、消息内容、关联事件、状态及时间线 |
 | 专属维护知识库 | 作业规程、设备知识、处置预案、历史案例、维护经验；分类搜索、审核、新增、人工知识编辑、历史版本及引用记录 |
 
 ## 3. 建议的展演路线
+
+### 施工隧道离线巡检
+
+1. 在「联动处置」选择「施工隧道 · 离线巡检」，或使用 `index.html#dispatch/offline`。施工隧道按鄂西山区通用条件布置，全线演练里程 1.8 km。
+2. 观察机器人进入无网络覆盖区。机器人可沿线自动记录，并在 K1+460 记录积水相关的视频、照片和环境数据。地图上标注的是演练任务轨迹，中台四个智能体保持等待补传。
+3. 机器人原路返回洞外同步点。恢复链路、上传批次、中台校验签收分步显示。签收后，感知使用原采集时间和点位识别历史积水，决策匹配施工排水复核预案，派发现场复查工单。签收表示班组收到工单，当前水位须经现场复核。
+4. 点地图图层筛选全线设施，点节点查位置与详情。洞外同步点和洞内排水沟可打开演练样图或三维现场。传输和智能体回执在本地演练生成。
+
+<details>
+<summary>演练影像生成提示词</summary>
+
+两组影像使用内置 imagegen 生成。
+
+**construction-views.png**
+
+> Use case photorealistic-natural. Generate ONE landscape diptych asset for a RoadWatch tunnel robot offline inspection dashboard. Two independent documentary construction inspection photos of the SAME unfinished remote Chinese mountain road tunnel project, exact 50:50 vertical split with a straight border, NO text, logos, graphics, humans, or distressed people. Left half: outside of adit entrance in overcast damp pine mountains, rough excavated portal edged with concrete, temporary site power box, muddy tracked roadway, compact black and orange inspection rover near entrance. Right half: robot-onboard wide angle frame inside deep unfinished same tunnel, rough gray shotcrete and exposed rock, flexible orange ventilation duct suspended high on the right, temporary practical white work lights with dark gaps, shallow water collecting in the left drainage channel, muddy vehicle passage, yellow hard-shell inspection rover partially visible low in foreground. Light from robot allows inspection detail with restrained contrast, realistic industrial engineering imagery. Both halves must be independently cropped portrait-ish 4:5 site evidence compositions; decisive visual contrast outside daylight vs deep underground. No paved highway markings, no permanent traffic equipment, no accident injuries.
+
+**jikeng-views.png**
+
+> Use case photorealistic-natural. ONE landscape diptych for a Chinese road tunnel emergency operations DEMONSTRATION dashboard, explicitly invented location with no real signage. Exactly 50:50 vertical split with a clean straight seam and NO labels, letters, numbers, watermark, blood or people. Left half looks like a slightly elevated road-tunnel CCTV still, a heavy brown semi trailer in a highway tunnel with small fire near the trailer roof and a thick dark gray smoke layer starting to collect against the concrete roof, a white coach stopped behind at a safe enough visible distance, realistic physical detail and camera perspective. Right half looks like a daytime traffic management camera still outside a real-looking Chinese twin-bore mountain road tunnel, portal gantry with red X lane signals glowing and blank black amber electronic sign body, empty closed upstream lanes and forested slope. Both halves independently composed for cropping and UI thumbnails, restrained documentary industrial photography, no readable lettering.
+
+</details>
 
 ### 吉坑隧道车辆火灾与照明演练
 
