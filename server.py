@@ -17,6 +17,8 @@ MAX_BODY = 4_500_000
 MAX_IMAGE = 3_200_000
 MAX_EVENTS = 20
 EVENTS = []
+CHARTS = {}
+CHART_REVISION = 0
 LOCK = threading.Lock()
 IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
 
@@ -45,6 +47,43 @@ def field(data, key, default, size):
         raise ValueError(f'{key} must be a nonempty string up to {size} characters')
     return value.strip()
 
+
+def parse_charts(data):
+    if data.keys() - {'action', 'charts', 'revision', 'force'}:
+        raise ValueError('unknown request field')
+    action = data.get('action', 'update')
+    if action not in ('update', 'reset'):
+        raise ValueError('action must be update or reset')
+    force = data.get('force', False)
+    revision = data.get('revision')
+    if type(force) is not bool or ('revision' in data and (type(revision) is not int or revision < 0)):
+        raise ValueError('force must be a boolean and revision a nonnegative integer')
+    charts = data.get('charts', {})
+    if not isinstance(charts, dict) or charts.keys() - {'day', 'week', 'radar'}:
+        raise ValueError('charts must be an object containing day, week or radar')
+    if action == 'update' and not charts:
+        raise ValueError('update requires at least one chart')
+    for key, chart in charts.items():
+        radar = key == 'radar'
+        series = ('current', 'previous') if radar else ('inspections', 'anomalies')
+        count = 6 if radar else 7
+        upper = 100 if radar else 1_000_000
+        if not isinstance(chart, dict) or chart.keys() != {'labels', *series}:
+            raise ValueError(f"{key} requires labels and {' and '.join(series)}")
+        labels = chart['labels']
+        if not isinstance(labels, list) or len(labels) != count:
+            raise ValueError(f'{key}.labels must contain {count} strings')
+        chart['labels'] = [field({'label': label}, 'label', None, 20) for label in labels]
+        for label in chart['labels']:
+            label.encode('utf-8')
+        for name in series:
+            values = chart[name]
+            if (not isinstance(values, list) or len(values) != count or
+                    any(type(value) is not int or not 0 <= value <= upper for value in values)):
+                raise ValueError(f'{key}.{name} must contain {count} integers between 0 and {upper}')
+    return action, charts, revision, force
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_bytes(self, status, content, mime):
         self.send_response(status)
@@ -66,11 +105,16 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 events = list(EVENTS)
             self.send_json(200, {'mode': 'demo', 'events': events})
+        elif path == '/api/charts':
+            with LOCK:
+                snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
+            self.send_json(200, snapshot)
         else:
             self.send_json(404, {'error': 'not found'})
 
     def do_POST(self):
-        if urlsplit(self.path).path != '/api/events':
+        path = urlsplit(self.path).path
+        if path not in ('/api/events', '/api/charts'):
             self.send_json(404, {'error': 'not found'})
             return
         if self.headers.get_content_type() != 'application/json':
@@ -88,6 +132,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size).decode('utf-8'))
             if not isinstance(data, dict):
                 raise ValueError('request must be a JSON object')
+            if path == '/api/charts':
+                self.write_charts(*parse_charts(data))
+                return
             event = {
                 'id': 'EVT-API-' + uuid.uuid4().hex[:12].upper(),
                 'source': field(data, 'source', 'TRON1-01', 64),
@@ -96,13 +143,27 @@ class Handler(BaseHTTPRequestHandler):
                 'time': datetime.now().astimezone().strftime('%Y-%m-%d %H:%M:%S'),
                 'image': parse_image(data.get('image')),
             }
-        except (ValueError, UnicodeDecodeError) as exc:
+        except (ValueError, RecursionError) as exc:
             self.send_json(400, {'error': str(exc)})
             return
         with LOCK:
             EVENTS.append(event)
             del EVENTS[:-MAX_EVENTS]
         self.send_json(201, {'id': event['id'], 'status': 'accepted', 'mode': 'demo'})
+
+    def write_charts(self, action, charts, revision, force):
+        global CHART_REVISION
+        with LOCK:
+            stale = revision is not None and revision != CHART_REVISION and not force
+            if not stale:
+                if action == 'reset':
+                    CHARTS.clear()
+                CHARTS.update(charts)
+                CHART_REVISION += 1
+            snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
+        if stale:
+            snapshot['error'] = 'chart revision changed'
+        self.send_json(409 if stale else 200, snapshot)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

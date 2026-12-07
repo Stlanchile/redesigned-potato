@@ -119,8 +119,79 @@ function current(){return events.find(e=>e.id===activeId)}
 function render(){if(workspace==='event'&&!current())workspace='home';const old=app.querySelector('.v4-timeline'),oldEvent=old?.dataset.eventId,oldScroll=old?.scrollTop||0;if(old){for(const d of old.querySelectorAll('details[data-layer]')){const key=oldEvent+':'+d.dataset.layer;if(d.open)openedLayers.add(key);else openedLayers.delete(key)}}renderNav();app.innerHTML=workspace==='event'?detail(current()):workspace==='knowledge'?knowledgePage():workspace==='messages'?messagePage():dashboard();const list=app.querySelector('.v4-timeline');if(list){if(oldEvent===list.dataset.eventId)list.scrollTop=oldScroll;const e=current(),st=liveRuns.get(e.id);if(st&&tab==='trace'){requestAnimationFrame(()=>{if(!list.isConnected)return;const target=list.querySelector('.agent-layer.running');if(target){const y=target.offsetTop-list.offsetTop;const top=target.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop;if(top<list.scrollTop||top+Math.min(target.offsetHeight,list.clientHeight)>list.scrollTop+list.clientHeight){list.scrollTop=Math.max(0,top-3)}}});animateOutput(list,st)}else if(e.stage>=3&&oldEvent===list.dataset.eventId&&list.scrollHeight>list.clientHeight){const dec=list.querySelector('.decision-layer');if(dec){const top=dec.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop;if(old&&old.querySelector('.agent-layer.running'))list.scrollTop=0}}}}
 function totals(){return {all:events.length,pending:events.filter(e=>statusKey(e)==='pending').length,processing:events.filter(e=>statusKey(e)==='processing').length,closed:events.filter(e=>statusKey(e)==='closed').length}}
 function kpi(label,value,ico,tone,bg,foot){return `<div class="kpi" style="--tone:${tone};--tone-bg:${bg}"><div class="kpi-label"><span class="kpi-icon">${icon(ico)}</span>${label}</div><div class="kpi-value">${String(value).padStart(2,'0')}</div><div class="kpi-foot">${foot}</div></div>`}
-function lineChart(){const week=range==='week',labels=week?['周一','周二','周三','周四','周五','周六','周日']:['00:00','04:00','08:00','12:00','16:00','20:00','24:00'],a=week?[17,24,20,34,28,43,37]:[2,3,11,18,15,22,16],b=week?[5,7,6,10,7,13,10]:[0,1,3,5,4,8,5],max=week?50:25;const left=44,right=587,top=13,bottom=160, X=i=>left+(right-left)*i/6,Y=v=>bottom-v/max*(bottom-top), pts=arr=>arr.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');let out=`<svg class="linechart" viewBox="0 0 610 190" role="img" aria-label="演示巡检历史趋势"><defs><linearGradient id="linefill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#397ed8" stop-opacity=".21"/><stop offset="100%" stop-color="#397ed8" stop-opacity=".015"/></linearGradient></defs>`;for(let i=0;i<=5;i++){let val=max*i/5;out+=`<line x1="${left}" y1="${Y(val)}" x2="${right}" y2="${Y(val)}" stroke="#e5edf4" stroke-dasharray="4 4"/><text x="${left-10}" y="${Y(val)+4}" text-anchor="end" font-size="10" fill="#8ba0b2">${val}</text>`}out+=`<polygon points="${left},${bottom} ${pts(a)} ${right},${bottom}" fill="url(#linefill)"/><polyline points="${pts(a)}" fill="none" stroke="#3477d2" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${pts(b)}" fill="none" stroke="#18afaa" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;for(let i=0;i<7;i++){out+=`<circle cx="${X(i)}" cy="${Y(a[i])}" r="3.5" fill="#fff" stroke="#3477d2" stroke-width="2"><title>${labels[i]}：巡检 ${a[i]} 次</title></circle><circle cx="${X(i)}" cy="${Y(b[i])}" r="3" fill="#fff" stroke="#18afaa" stroke-width="2"><title>${labels[i]}：异常 ${b[i]} 件</title></circle><text x="${X(i)}" y="182" text-anchor="middle" font-size="10.5" fill="#7c91a3">${labels[i]}</text>`}return out+'</svg>'}
-function radarChart(){const labels=['识别质量','证据完整','任务完成','处置及时','经验沉淀','风险关注'],a=[88,83,91,78,74,80],b=[72,77,82,67,58,64],cx=178,cy=102,r=71,point=(i,v)=>[cx+Math.sin(i*Math.PI/3)*r*v/100,cy-Math.cos(i*Math.PI/3)*r*v/100],poly=vs=>vs.map((v,i)=>point(i,v).map(x=>x.toFixed(1)).join(',')).join(' ');let out='<svg class="radar-chart" viewBox="0 0 356 208" role="img" aria-label="巡检能力画像示例雷达图，比较本期和上期六项示例评分">';for(let v of [25,50,75,100])out+=`<polygon points="${poly(Array(6).fill(v))}" fill="none" stroke="#e0e8f0" stroke-width="1"/>`;for(let i=0;i<6;i++){const [x,y]=point(i,100),[lx,ly]=point(i,125);out+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#e0e8f0"/><text x="${lx}" y="${ly+4}" text-anchor="${i===0||i===3?'middle':i<3?'start':'end'}" font-size="12" fill="#536d85">${labels[i]}</text>`}out+=`<polygon points="${poly(b)}" fill="#a0b0c31a" stroke="#a0b0c3" stroke-width="1.8" stroke-dasharray="4 3"/><polygon points="${poly(a)}" fill="#8666c733" stroke="#8666c7" stroke-width="2.3"/>`;for(let i=0;i<6;i++){const [x,y]=point(i,a[i]);out+=`<circle cx="${x}" cy="${y}" r="3.2" fill="white" stroke="#8666c7" stroke-width="2"><title>${labels[i]}：本期 ${a[i]} / 上期 ${b[i]}（示例）</title></circle>`}return out+'</svg>'}
+const DEMO_CHARTS = {
+  day: {
+    labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'],
+    inspections: [2, 3, 11, 18, 15, 22, 16],
+    anomalies: [0, 1, 3, 5, 4, 8, 5]
+  },
+  week: {
+    labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+    inspections: [17, 24, 20, 34, 28, 43, 37],
+    anomalies: [5, 7, 6, 10, 7, 13, 10]
+  },
+  radar: {
+    labels: ['识别质量', '证据完整', '任务完成', '处置及时', '经验沉淀', '风险关注'],
+    current: [88, 83, 91, 78, 74, 80],
+    previous: [72, 77, 82, 67, 58, 64]
+  }
+};
+let uploadedCharts = {};
+
+function lineChart({labels, inspections: a, anomalies: b}, uploaded) {
+  const max = uploaded ? Math.max(5, Math.ceil(Math.max(...a, ...b) / 5) * 5) : (range === 'week' ? 50 : 25);
+  const left = 44, right = 587, top = 13, bottom = 160;
+  const x = index => left + (right - left) * index / (labels.length - 1);
+  const y = value => bottom - value / max * (bottom - top);
+  const points = values => values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
+  let out = `<svg class="linechart" viewBox="0 0 610 190" role="img" aria-label="${uploaded ? '巡检与异常趋势' : '演示巡检历史趋势'}"><defs><linearGradient id="linefill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#397ed8" stop-opacity=".21"/><stop offset="100%" stop-color="#397ed8" stop-opacity=".015"/></linearGradient></defs>`;
+  for (let i = 0; i <= 5; i++) {
+    const val = max * i / 5;
+    out += `<line x1="${left}" y1="${y(val)}" x2="${right}" y2="${y(val)}" stroke="#e5edf4" stroke-dasharray="4 4"/><text x="${left-10}" y="${y(val)+4}" text-anchor="end" font-size="10" fill="#8ba0b2">${val}</text>`;
+  }
+  out += `<polygon points="${left},${bottom} ${points(a)} ${right},${bottom}" fill="url(#linefill)"/><polyline points="${points(a)}" fill="none" stroke="#3477d2" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${points(b)}" fill="none" stroke="#18afaa" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+  for (let i = 0; i < labels.length; i++) {
+    out += `<circle cx="${x(i)}" cy="${y(a[i])}" r="3.5" fill="#fff" stroke="#3477d2" stroke-width="2"><title>${esc(labels[i])}：巡检 ${a[i]} 次</title></circle><circle cx="${x(i)}" cy="${y(b[i])}" r="3" fill="#fff" stroke="#18afaa" stroke-width="2"><title>${esc(labels[i])}：异常 ${b[i]} 件</title></circle><text x="${x(i)}" y="182" text-anchor="middle" font-size="10.5" fill="#7c91a3">${esc(labels[i])}</text>`;
+  }
+  return out + '</svg>';
+}
+
+function radarChart({labels, current: a, previous: b}, uploaded) {
+  const cx = 178, cy = 102, radius = 71;
+  const point = (index, value) => {
+    const angle = index * Math.PI / 3;
+    return [cx + Math.sin(angle) * radius * value / 100, cy - Math.cos(angle) * radius * value / 100];
+  };
+  const polygon = values => values.map((value, index) => point(index, value).map(x => x.toFixed(1)).join(',')).join(' ');
+  let out = `<svg class="radar-chart" viewBox="0 0 356 208" role="img" aria-label="巡检能力画像，比较本期和上期六项${uploaded ? '' : '示例'}评分">`;
+  for (const value of [25, 50, 75, 100]) {
+    out += `<polygon points="${polygon(Array(labels.length).fill(value))}" fill="none" stroke="#e0e8f0" stroke-width="1"/>`;
+  }
+  for (let i = 0; i < labels.length; i++) {
+    const [x, y] = point(i, 100), [lx, ly] = point(i, 125);
+    out += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#e0e8f0"/><text x="${lx}" y="${ly+4}" text-anchor="${i===0||i===3?'middle':i<3?'start':'end'}" font-size="12" fill="#536d85">${esc(labels[i])}</text>`;
+  }
+  out += `<polygon points="${polygon(b)}" fill="#a0b0c31a" stroke="#a0b0c3" stroke-width="1.8" stroke-dasharray="4 3"/><polygon points="${polygon(a)}" fill="#8666c733" stroke="#8666c7" stroke-width="2.3"/>`;
+  for (let i = 0; i < labels.length; i++) {
+    const [x, y] = point(i, a[i]);
+    out += `<circle cx="${x}" cy="${y}" r="3.2" fill="white" stroke="#8666c7" stroke-width="2"><title>${esc(labels[i])}：本期 ${a[i]} / 上期 ${b[i]}${uploaded ? '' : '（示例）'}</title></circle>`;
+  }
+  return out + '</svg>';
+}
+
+function trendContent() {
+  const uploaded = uploadedCharts[range];
+  return `<div class="chart-legend"><span><i class="legend-line"></i>巡检次数</span><span><i class="legend-line green"></i>异常事件</span><span class="spacer"></span><span class="tag ${uploaded ? 'teal' : 'demo'}">${uploaded ? 'API 上报数据' : '历史示例数据'}</span></div>
+  ${lineChart(uploaded ?? DEMO_CHARTS[range], Boolean(uploaded))}
+  <div class="chart-note">${uploaded ? '单位：次 / 件' : '单位：次 / 件 · 历史趋势为固定演示数据，非现场实测。'}</div>`;
+}
+
+function radarContent() {
+  const uploaded = uploadedCharts.radar;
+  return `<div class="panel-h"><div><h2>巡检能力画像</h2><div class="subtitle">多维能力对比${uploaded ? '' : ' · 示例评分'}</div></div><span class="tag ${uploaded ? 'teal' : 'demo'}">${uploaded ? 'API 上报数据' : '示例数据'}</span></div>
+  <div class="radar-body">${radarChart(uploaded ?? DEMO_CHARTS.radar, Boolean(uploaded))}
+  <div class="radar-side"><div><i class="legend-line purple"></i>本期${uploaded ? '' : '示例'}</div><div><i class="legend-line gray"></i>上期${uploaded ? '' : '示例'}</div><div class="radar-scale">评分区间 0–100</div>${uploaded ? '' : '<p>用于呈现六维能力对比，非实测绩效。待接入真实评测数据。</p>'}</div></div>`;
+}
 function focusCard(){const e=events.find(x=>knownSample(x)&&reflection(x).high);if(!e)return `<div class="focus-card"><span class="focus-icon">${icon('layers')}</span><div class="focus-copy"><b>复盘智能体 · 持续关注</b><p>暂无达到演示阈值的点位。</p></div></div>`;const r=reflection(e);return `<div class="focus-card"><span class="focus-icon">${icon('alert')}</span><div class="focus-copy"><b>主动关注 · ${esc(e.location.split(' · ').pop())}</b><p>近30天 ${r.n} 条同类记录（演示） · 建议专项复检</p></div><button class="small" data-event="${esc(e.id)}">查看研判 ${icon('chevron','sm')}</button></div>`}
 
 function miniAgents(){return `<div class="agent-overview">${AGENTS.map(a=>`<div class="agent-mini agent-${a.id}"><div class="agent-mini-top">${icon(a.icon)}${a.name}</div><p>${a.ability}</p><div class="ready"><span class="dot"></span>${running.size?'有任务运行':'演示待命'}</div></div>`).join('')}</div>`}
@@ -130,8 +201,8 @@ function dashboard(){const t=totals(),shown=events.filter(e=>filter==='all'||sta
 <div class="dashboard-grid"><section class="column"><div class="section-title"><h2>${icon('dashboard','sm')} 运行态势</h2><span class="label">ST-01 · 短隧道示范场景</span></div><div class="kpi-grid">${kpi('检测事件',t.all,'scan','#2869bf','#e8f1fd','当前会话事件')}${kpi('待处置',t.pending+t.processing,'clock','#008e93','#e4f7f5','待分析 / 审批 / 复核')}${kpi('已闭环',t.closed,'check','#21835b','#e8f6ed',`闭环率 ${t.all?Math.round(t.closed/t.all*100):0}%`)}</div>
 <div class="panel agents-panel"><div class="panel-h"><div><h3>三大智能体</h3><div class="subtitle">感知 → 决策 → 复盘</div></div><span class="tag demo">模拟运行</span></div>${miniAgents()}</div>
 ${workOrderStrip()}
-<div class="panel chart-panel"><div class="panel-h"><div><h2>巡检与异常趋势</h2><div class="subtitle">历史巡检频次与异常发现量</div></div><div class="seg"><button data-range="day" class="${range==='day'?'active':''}">24小时</button><button data-range="week" class="${range==='week'?'active':''}">近7日</button></div></div><div class="chart-legend"><span><i class="legend-line"></i>巡检次数</span><span><i class="legend-line green"></i>异常事件</span><span class="spacer"></span><span class="tag demo">历史示例数据</span></div>${lineChart()}<div class="chart-note">单位：次 / 件 · 历史趋势为固定演示数据，非现场实测。</div></div>
-<div class="panel radar-panel"><div class="panel-h"><div><h2>巡检能力画像</h2><div class="subtitle">多维能力对比 · 示例评分</div></div><span class="tag demo">示例数据</span></div><div class="radar-body">${radarChart()}<div class="radar-side"><div><i class="legend-line purple"></i>本期示例</div><div><i class="legend-line gray"></i>上期示例</div><div class="radar-scale">评分区间 0–100</div><p>用于呈现六维能力对比，非实测绩效。待接入真实评测数据。</p></div></div>${focusCard()}</div>
+<div class="panel chart-panel"><div class="panel-h"><div><h2>巡检与异常趋势</h2><div class="subtitle">历史巡检频次与异常发现量</div></div><div class="seg"><button data-range="day" class="${range==='day'?'active':''}">24小时</button><button data-range="week" class="${range==='week'?'active':''}">近7日</button></div></div><div id="trend-content">${trendContent()}</div></div>
+<div class="panel radar-panel"><div id="radar-content">${radarContent()}</div>${focusCard()}</div>
 
 </section>
 <section class="column"><div class="section-title"><h2>${icon('camera','sm')} 现场感知</h2><span class="label"><span class="dot live-dot"></span> 事件流</span></div><div class="panel feed-panel"><div class="panel-h"><div><div class="title-icon"><h2>实时检测</h2><span class="tag teal"><span class="dot"></span> ${t.all} 条事件</span></div><div class="subtitle">接收机器人上报图像 · 点击卡片进入智能体处置</div></div></div><div class="feed-tabs">${[['all','全部'],['pending','待分析'],['processing','处置中'],['closed','已闭环']].map(([k,v])=>`<button class="${filter===k?'active':''}" data-filter="${k}">${v} ${t[k]}</button>`).join('')}</div><div class="feed-grid">${shown.length?shown.map((e,i)=>eventCard(e,i===0)).join(''):`<div class="empty">${icon('image')}<div>暂无符合条件的事件</div><div class="small-text">点击上报图片，添加新的巡检事件。</div></div>`}</div><div class="feed-footer"><span>${connected?'已连接本地事件接入 API':'本地上报 / 模拟事件'}</span><span>按上报顺序展示 · ${shown.length} 条</span></div></div></section></div><footer class="footer"><span>路域智巡 · 智能交通 AI 中台原型 V0.4</span><span>演示数据、样本图像和智能体响应均非生产结果；未连接真实控制接口。</span></footer>`}
@@ -268,5 +339,32 @@ document.addEventListener('input',ev=>{if(ev.target.id==='msg-query'){msgQuery=e
 document.addEventListener('change',ev=>{if(ev.target.id==='msg-kind'){msgKind=ev.target.value;renderMessages()}else if(ev.target.id==='kb-state'){kbState=ev.target.value;renderKnowledge()}});
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('tr.msg-row')){ev.preventDefault();ev.target.click()}});
 
-applyRoute(true);poll();if(/^https?:$/.test(location.protocol))setInterval(poll,2500);
+async function pollCharts() {
+  try {
+    const response = await fetch('/api/charts', {cache: 'no-store', signal: AbortSignal.timeout(2200)});
+    if (!response.ok) return;
+    const {charts} = await response.json();
+    if (!charts || typeof charts !== 'object' || Array.isArray(charts)) return;
+
+    const trendChanged = JSON.stringify(charts[range]) !== JSON.stringify(uploadedCharts[range]);
+    const radarChanged = JSON.stringify(charts.radar) !== JSON.stringify(uploadedCharts.radar);
+    uploadedCharts = charts;
+
+    if (workspace === 'home') {
+      if (trendChanged) document.getElementById('trend-content').innerHTML = trendContent();
+      if (radarChanged) document.getElementById('radar-content').innerHTML = radarContent();
+    }
+  } catch {
+    // Keep the last chart data while the local server is unreachable.
+  } finally {
+    setTimeout(pollCharts, 2500);
+  }
+}
+
+applyRoute(true);
+if (/^https?:$/.test(location.protocol)) {
+  poll();
+  setInterval(poll, 2500);
+  pollCharts();
+}
 </script></body></html>
