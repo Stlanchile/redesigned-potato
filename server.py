@@ -41,6 +41,13 @@ EVIDENCE_ROUTES = {
     )
 }
 MAX_BODY = 4_500_000
+ASSET_DIR = INDEX.parent / 'assets'
+for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
+             'mission-player.css', 'dispatch-studio.css'):
+    mime = 'text/css' if name.endswith('.css') else 'text/javascript'
+    EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
+for photo in EVIDENCE_DIR.glob('*.jpg'):
+    EVIDENCE_ROUTES['/assets/demo-evidence/' + photo.name] = (photo, 'image/jpeg')
 MAX_IMAGE = 3_200_000
 MAX_EVENTS = 20
 EVENTS = []

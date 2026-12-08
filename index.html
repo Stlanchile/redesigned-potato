@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>路域智巡 · 隧道巡检与联动 V0.5.8</title>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>路域智巡 · 隧道巡检与联动 V0.6.0</title>
 <style>
 :root{--bg:#f1f5f9;--surface:#fff;--navy:#112d49;--ink:#18314a;--muted:#657d92;--line:#e2eaf1;--blue:#2366c7;--teal:#078e92;--green:#14865f;--orange:#bd6719;--shadow:0 3px 15px rgba(30,67,103,.055);--r:14px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;font-size:14px;line-height:1.55}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #49bbd6;outline-offset:3px}button:disabled{cursor:not-allowed;opacity:.5}button,.interactive{transition:background .16s,border-color .16s,box-shadow .16s,transform .16s}button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}button:hover:not(:disabled){background:#f0f6fb;border-color:#a5c2da}button.primary{background:var(--blue);border-color:var(--blue);color:white;font-weight:650}button.primary:hover:not(:disabled){background:#1956ad}button.teal{background:#088a8a;border-color:#088a8a;color:#fff;font-weight:650}button.teal:hover:not(:disabled){background:#087879}button.ghost{background:transparent;border-color:transparent;padding:6px 8px}button.small{font-size:12px;padding:6px 10px}button.active{color:var(--blue);border-color:#c5daf4;background:#eaf3ff;font-weight:650}button.icon-only{padding:7px;min-width:32px}.icon{width:18px;height:18px;flex:none;vertical-align:middle}.icon.sm{width:14px;height:14px}.icon.lg{width:24px;height:24px}.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;letter-spacing:-.02em}.num{font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.small-text{font-size:12px}.quiet{color:#8a9aac}.no-wrap{white-space:nowrap}.flex{display:flex;align-items:center;gap:10px}.spacer{flex:1}.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:650;border-radius:5px;padding:3px 8px;line-height:1.5;white-space:nowrap}.tag.demo{background:#e8eff6;color:#54718b}.tag.pending{color:#a35a19;background:#fff1dd}.tag.processing{color:#2366c7;background:#e7f1ff}.tag.closed{color:#137454;background:#e4f6ee}.tag.warn{color:#ae4b38;background:#fff0ec}.tag.teal{color:#087d80;background:#dff5f2}.dot{width:7px;height:7px;background:currentColor;border-radius:50%;display:inline-block;flex:none}.dot.live{box-shadow:0 0 0 4px #58d5b426;color:#4bd6ac}.live-dot{color:#099e82;box-shadow:0 0 0 4px #0dbe8f19}.topbar{height:66px;display:flex;align-items:center;gap:30px;padding:0 28px;background:#112b47;color:#fff;position:sticky;top:0;z-index:20;border-bottom:1px solid #34536e;box-shadow:0 2px 8px #142a4218}.brand{display:flex;align-items:center;gap:12px;min-width:252px}.brand-logo{height:37px;width:37px;border-radius:10px;background:linear-gradient(145deg,#28c4b8,#247dca);display:grid;place-items:center;box-shadow:0 0 15px #26b2c529}.brand-logo svg{width:25px;height:25px}.brand strong{font-size:20px;letter-spacing:1.5px;line-height:1.1;display:block}.brand small{display:block;font-size:10px;letter-spacing:.8px;color:#a9c3dc;margin-top:4px}.nav{display:flex;align-self:stretch;gap:5px}.nav button{position:relative;color:#afc4d8;border:0;border-radius:0;background:transparent;padding:0 18px;font-size:14px;font-weight:600}.nav button:hover:not(:disabled){background:#23415b}.nav button.selected{color:#fff;background:#1c3a55}.nav button.selected:after{content:"";position:absolute;bottom:0;left:16px;right:16px;height:3px;border-radius:3px 3px 0 0;background:#3cd0c8}.top-meta{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px;color:#bfd2e3}.top-meta .demo-pill{padding:5px 10px;background:#ffffff13;border:1px solid #ffffff26;border-radius:6px;color:#c7e4ef}.top-meta .mode{display:flex;align-items:center;gap:8px;white-space:nowrap}.top-meta .clock{font-variant-numeric:tabular-nums;white-space:nowrap}.page{max-width:1920px;margin:0 auto;padding:23px 28px 24px}.page-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:17px}.eyebrow{font-size:10.5px;letter-spacing:1.6px;color:#708ba3;font-weight:700;margin-bottom:3px}.page-heading h1{font-size:25px;line-height:1.35;letter-spacing:-.4px;margin:0;font-weight:760}.page-heading p{font-size:12px;color:var(--muted);margin:5px 0 0}.heading-actions{display:flex;align-items:center;gap:9px}.badge-status{display:flex;align-items:center;gap:8px;color:#648397;font-size:12px;padding-right:6px}.dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}.column{display:flex;flex-direction:column;gap:14px;min-width:0}.panel{background:white;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0;overflow:hidden}.panel-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 17px 11px}.panel-h h2,.panel-h h3{margin:0;font-size:16px;font-weight:700;line-height:1.3}.panel-h h3{font-size:14px}.panel-h .subtitle{color:var(--muted);font-size:11px;margin-top:4px}.title-icon{display:flex;align-items:center;gap:8px}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:1px;min-height:23px}.section-title h2{margin:0;font-size:15px;font-weight:720}.section-title .label{color:var(--muted);font-size:12px}.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.kpi{padding:13px 12px 12px;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow);position:relative;min-width:0}.kpi-label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11.5px;white-space:nowrap}.kpi-icon{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:var(--tone-bg);color:var(--tone)}.kpi-icon .icon{width:14px;height:14px}.kpi-value{font-size:30px;line-height:1.15;font-weight:760;margin:9px 0 5px;letter-spacing:-1px;color:var(--tone);font-variant-numeric:tabular-nums}.kpi-foot{font-size:10px;color:#7890a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chart-panel{padding-bottom:8px}.chart-legend{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--muted);padding:0 18px 3px}.legend-line{display:inline-block;width:14px;height:3px;border-radius:3px;background:#3477d2;margin-right:5px;vertical-align:middle}.legend-line.green{background:#18afaa}.seg{display:flex;background:#f1f5f9;border:1px solid #e5edf4;padding:3px;border-radius:7px;gap:2px}.seg button{font-size:11px;padding:4px 8px;border:0;color:#6b8197;background:transparent;line-height:1.5}.seg button.active{background:#fff;color:#2366c7;box-shadow:0 1px 4px #213f6015}.linechart{padding:0 12px 1px;display:block;width:100%;height:auto;max-height:216px}.chart-note{padding:0 17px 6px;color:#8595a4;font-size:10.5px}.split-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}.subpanel{padding-bottom:12px}.donut-area{display:flex;align-items:center;gap:13px;padding:2px 14px 4px;min-height:134px}.donut{width:108px;aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;flex:none;background:#e4eaf0}.donut:after{content:"";position:absolute;inset:15px;background:#fff;border-radius:50%}.donut-center{position:relative;z-index:1;text-align:center}.donut-center b{font-size:25px;line-height:1.1;display:block;font-variant-numeric:tabular-nums}.donut-center small{font-size:10px;color:var(--muted)}.legend-list{flex:1;min-width:0;display:grid;gap:9px}.legend-row{display:flex;align-items:center;gap:7px;color:#597187;font-size:11px}.legend-row span:nth-child(2){flex:1;white-space:nowrap}.legend-row b{color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}.legend-dot{width:8px;height:8px;flex:none;border-radius:3px}.resource{padding:2px 14px 0;display:grid;gap:11px}.resource-top{display:flex;gap:9px;align-items:center}.robot-icon{width:41px;height:41px;border-radius:10px;background:#e8f5f5;color:#09858c;display:grid;place-items:center}.robot-icon svg{width:26px;height:26px}.resource-top b{display:block;font-size:13px}.resource-top small{font-size:10.5px;color:var(--muted)}.resource-metrics{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}.resource-metrics b{display:block;color:var(--ink);font-size:15px;margin-top:2px}.progressbar{height:6px;overflow:hidden;border-radius:5px;background:#e6edf4}.progressbar span{display:block;height:100%;border-radius:5px;background:#16aaa0}.agents-panel{padding:13px 14px 14px}.agents-panel .panel-h{padding:0 3px 11px}.agent-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.agent-mini{border:1px solid var(--ac-line);background:var(--ac-bg);border-radius:9px;padding:10px 9px;min-width:0}.agent-mini-top{display:flex;gap:6px;align-items:center;color:var(--ac);font-weight:700;font-size:12px;white-space:nowrap}.agent-mini-top .icon{width:15px;height:15px}.agent-mini p{margin:6px 0 0;color:#647e92;font-size:10.5px}.agent-mini .ready{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--ac);margin-top:8px}.agent-perception{--ac:#008d91;--ac-bg:#edf9f8;--ac-line:#cfece8}.agent-decision{--ac:#2868cf;--ac-bg:#eff5ff;--ac-line:#d7e6fb}.agent-reflection{--ac:#7656b5;--ac-bg:#f5f1fc;--ac-line:#e5daf7}.feed-panel{padding:0 15px 15px}.feed-panel .panel-h{padding:15px 1px 11px}.feed-header-tools{display:flex;align-items:center;gap:7px}.feed-tabs{display:flex;gap:5px;padding:0 0 11px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow:auto}.feed-tabs button{font-size:11.5px;padding:6px 9px;border:0;color:#708599;background:transparent}.feed-tabs button.active{background:#eaf3ff;color:#2467bd;font-weight:700}.feed-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.event-card{display:block;background:#fff;border:1px solid #dce5ed;border-radius:10px;overflow:hidden;cursor:pointer;text-align:left;transition:.18s;min-width:0;color:inherit;position:relative}.event-card:hover{border-color:#5998da;box-shadow:0 4px 14px #20496d12;transform:translateY(-1px)}.event-card.featured{grid-column:1/-1}.event-image{position:relative;aspect-ratio:16/9;background:#203544;overflow:hidden}.featured .event-image{aspect-ratio:2.85/1}.event-image img{display:block;width:100%;height:100%;object-fit:cover}.featured .event-image img{object-position:50% 43%}.image-label{position:absolute;top:10px;left:10px;background:#102b40d9;color:#e6f2fb;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:4px;font-size:10px;backdrop-filter:blur(5px)}.image-label .dot{color:#51d5be}.img-time{position:absolute;bottom:8px;right:10px;background:#132837bd;color:#fff;border-radius:3px;font-size:10px;padding:2px 6px;font-family:ui-monospace,monospace}.img-sample{position:absolute;bottom:8px;left:10px;color:#fff;font-size:10px;background:#132837b5;padding:2px 6px;border-radius:3px}.image-status{position:absolute;top:10px;right:10px}.detection-box{position:absolute;left:48%;top:12%;width:15%;height:64%;border:2px solid #ffb44f;border-radius:3px;box-shadow:0 0 10px #ffb44f25;pointer-events:none}.detection-box b{position:absolute;left:-2px;top:-2px;transform:translateY(-100%);font-size:10px;white-space:nowrap;background:#ffb44f;color:#35240e;padding:2px 5px;border-radius:2px 2px 0 0}.detection-box.cabinet{left:62%;top:23%;width:6%;height:13%}.detection-box.water{left:45%;top:1%;width:22%;height:45%}.event-info{padding:12px 11px}.featured .event-info{padding:13px 14px}.event-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.event-title b{font-size:14px;line-height:1.35;font-weight:730;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.featured .event-title b{font-size:16px}.event-info p{margin:5px 0 7px;color:#657d90;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.event-foot{display:flex;align-items:center;gap:8px;color:#7890a4;font-size:10.5px}.event-foot .arrow-link{margin-left:auto;color:#2366c7;font-size:11px;font-weight:650;display:flex;gap:3px;align-items:center;white-space:nowrap}.feed-footer{display:flex;justify-content:space-between;align-items:center;color:#8093a4;font-size:11px;padding-top:11px}.empty{padding:55px 20px;text-align:center;color:var(--muted);border:1px dashed #d6e1e9;border-radius:10px;grid-column:1/-1}.empty .icon{width:30px;height:30px;color:#91a8bc;margin-bottom:8px}.footer{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10.5px;color:#8194a6;padding:15px 1px 0}.footer a{color:#567d9c;text-decoration:none}
@@ -1162,6 +1162,23 @@ button.toast-action-btn {
 .jk-map-card .jk-map-controls{gap:0 20px;margin:6px 0}
 .jk-cutaway{position:relative;isolation:isolate;overflow:hidden;border-radius:12px 12px 0 0;color:#ecf8f8;background-color:#132d39;background-image:linear-gradient(0deg,#81bac20b 1px,transparent 1px),linear-gradient(90deg,#81bac20b 1px,transparent 1px),radial-gradient(ellipse at 60% 35%,#365765,#102836);background-size:28px 28px,28px 28px,auto}
 .jk-cutaway canvas{width:100%;height:clamp(265px,23vw,360px);display:block;cursor:grab;touch-action:none}
+.jk-viewbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 0 8px}
+.jk-viewbar small{color:#667f83;font-size:11px}
+.jk-viewbar [role=group]{display:inline-flex;background:#edf3f4;border-radius:8px;padding:3px;gap:2px}
+.jk-viewbar button{padding:5px 10px;display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;border-radius:6px;color:#465d67;font-size:12px}
+.jk-viewbar button .icon{width:14px;height:14px}
+.jk-viewbar button[aria-pressed=true]{background:#214955;color:#fff}
+.jk-plan{height:clamp(320px,30vw,448px);position:relative;overflow:hidden;border-radius:12px 12px 0 0;background:#e2e8d7}
+.jk-plan[hidden],.jk-cutaway[hidden]{display:none}
+.jk-plan canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.jk-plan-points{position:absolute;inset:0;pointer-events:none}
+.jk-plan-points button{display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#274653;color:var(--layer);box-shadow:0 1px 3px #24483d66;width:22px;height:22px;padding:2px;pointer-events:auto}
+.jk-plan-points button .icon{width:13px;height:13px}
+.jk-plan-points button[aria-pressed=true],.jk-plan-points button:focus-visible{outline:3px solid #ffbb50;z-index:1}
+.jk-plan-points button[data-state=alert]{background:#a84429;color:#fff}.jk-plan-points button[data-state=ready]{background:#13715e;color:#fff}
+.jk-plan .jk-map-toolbar{top:9px;right:9px}.jk-plan-hint{position:absolute;background:#183b3ee8;padding:4px 8px;border-radius:4px;font-size:11px;bottom:8px;left:8px;color:#fff;pointer-events:none}
+.jk-plan-north{position:absolute;top:12px;left:12px;color:#264e4c;font:700 12px/1 monospace;pointer-events:none}
+.jk-plan-scale{position:absolute;right:12px;bottom:10px;border:solid #2d554f;border-width:0 1px 2px;font:600 10px/1.4 monospace;text-align:center;color:#22453d;pointer-events:none}
 .jk-map-toolbar{position:absolute;top:14px;right:14px;display:flex;gap:3px;border:1px solid #75919c77;border-radius:8px;padding:3px;background:#112e3ded}
 .jk-map-toolbar button{padding:4px 9px;background:transparent;color:#e2f0f2;border:0;font-size:12px}
 .jk-map-toolbar button:hover,.jk-map-toolbar button:focus-visible{background:#315360}
@@ -1183,7 +1200,14 @@ button.toast-action-btn {
 @media(max-width:980px){.jk-layout{grid-template-columns:1fr}.jk-layout .jk-agents{grid-row:auto}}
 @media(max-width:600px){.jk-zone-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.jk-map-caption{top:53px}.jk-map-toolbar{left:10px;right:auto;top:9px}.jk-map-caption,.jk-map-hint{left:11px}.jk-map-hint{font-size:10px}.jk-map-card,.jk-agents,.jk-role-panel{padding:11px}.jk-cutaway canvas{height:245px}}
 
-</style></head><body>
+</style>
+<link rel="stylesheet" href="assets/mission-player.css">
+<link rel="stylesheet" href="assets/dispatch-studio.css">
+<script src="assets/patrol-photos.js"></script>
+<script src="assets/patrol-film.js"></script>
+<script src="assets/dispatch-studio.js"></script>
+<script src="assets/mission-player.js"></script>
+</head><body>
 <header class="topbar"><div class="brand"><div class="brand-logo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L8 5h8l5 13M9 18l3-7 3 7M3 18h18"/><path d="M12 3v2M5 8l-2-2m16 2 2-2"/></svg></div><div><strong>路域智巡</strong><small>ROADWATCH · 智能交通 AI 平台</small></div></div><nav class="nav" aria-label="主导航"><button data-action="home" id="nav-home"></button><button data-action="current" id="nav-current"></button><button data-action="messages" id="nav-messages"></button><button data-action="knowledge" id="nav-knowledge"></button></nav><div class="top-meta"><span class="demo-pill">DEMO · 演示模式</span><span class="mode"><span class="dot live"></span><span id="connection-text">本地演示</span></span><span id="clock" class="clock"></span></div></header>
 <main id="app" class="page"></main><div id="overlay"></div><div id="toast-area" aria-live="polite"></div>
 <script>
@@ -1373,7 +1397,7 @@ function workOrderStrip(){const m=allMessages(),n=k=>m.filter(x=>x.kind==='order
 function setRouteHash(page,id){const h=page==='home'?'':page+(id?'/'+encodeURIComponent(id):'');const target=h?'#'+h:'';if(location.hash!==target){try{history.pushState(null,'',target||location.pathname+location.search)}catch{location.hash=h}}lastRoute=location.hash}
 function navigate(page,id){if(page==='event'){activeId=id;tab='trace';annotation=true}if(page==='knowledge'){selectedKnowledge=id||selectedKnowledge;kbCategory=kbState='all';kbQuery=''}if(page==='messages'){selectedMessage=id||selectedMessage;msgStatus=msgKind='all';msgQuery=''}workspace=page;setRouteHash(page,id);render();window.scrollTo(0,0)}
 function applyRoute(force=false){if(force!==true&&lastRoute===location.hash)return;lastRoute=location.hash;const [page,raw]=location.hash.slice(1).split('/');let id;try{id=raw?decodeURIComponent(raw):null}catch{id=null}workspace='home';if(page==='event'&&events.some(e=>e.id===id)){workspace='event';activeId=id;tab='trace';annotation=true}else if(page==='knowledge'){workspace='knowledge';selectedKnowledge=id;kbCategory=kbState='all';kbQuery=''}else if(page==='messages'){workspace='messages';selectedMessage=id;msgStatus=msgKind='all';msgQuery=''}for(const e of events){if(e.stage>=2&&!Array.isArray(e.knowledgeRefs))e.knowledgeRefs=eligibleKnowledge(e).map(k=>({...k}));orderFor(e)}save();render()}
-function workspaceFooter(label){return `<footer class="workspace-footer"><span>路域智巡 · ${label} · V0.5.8</span><span>本地原型 · 所有业务消息、案例、知识及智能体响应仅用于演示</span></footer>`}
+function workspaceFooter(label){return `<footer class="workspace-footer"><span>路域智巡 · ${label} · V0.6.0</span><span>本地原型 · 所有业务消息、案例、知识及智能体响应仅用于演示</span></footer>`}
 function workspaceEmpty(ico,title,sub){return `<div class="workspace-empty">${icon(ico)}<b>${esc(title)}</b><span>${esc(sub)}</span></div>`}
 function messagePage(){const rows=allMessages(),count=k=>rows.filter(x=>x.kind==='order'&&x.status===k).length,noticeCount=rows.filter(x=>x.kind==='notice'&&x.status==='sent').length;return `<div class="page-heading"><div><div class="eyebrow">OPERATIONS CENTER / 03 · DISPATCH</div><h1>消息中心</h1><p>决策智能体工单与联动通知 · 任务下发、签收、反馈、验收统一留痕</p></div><div class="heading-actions"><span class="tag demo">仅模拟投递</span><button data-action="home">${icon('dashboard','sm')}返回指挥中心</button></div></div><div class="workspace-kpis">${kpi('待审批',count('draft'),'shield','#2869bf','#e8f1fd','待人工授权 · 尚未发送')}${kpi('待签收 / 执行中',count('sent')+count('progress'),'clock','#bd6719','#fff0dd',`待签收 ${count('sent')} · 执行中 ${count('progress')}`)}${kpi('待验收',count('review'),'file','#7656b5','#f1eafa','回执已登记 · 等待人工复核')}${kpi('已闭环',count('closed'),'check','#21835b','#e8f6ed',`工单完成 · 另有 ${noticeCount} 条未签收通知`)}</div><div class="workspace-layout"><section class="panel workspace-panel"><div class="panel-h"><div><h2>${icon('file','sm')} 总工单与消息台账</h2><div class="subtitle">所有记录发送方：决策智能体 · 每个事件一个主工单</div></div><span class="tag teal">${rows.length} 条记录</span></div><div class="toolbar"><input class="search-input" id="msg-query" placeholder="搜索接收人、任务内容、工单编号…" value="${esc(msgQuery)}" aria-label="搜索消息"><select id="msg-kind" class="select-input" aria-label="消息类型">${[['all','全部类型'],['order','任务工单'],['notice','联动通知']].map(([k,v])=>`<option value="${k}" ${msgKind===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="workspace-tabs">${[['all','全部'],...Object.entries(MESSAGE_STATES)].map(([k,v])=>`<button class="${msgStatus===k?'active':''}" data-action="msg-status" data-key="${k}">${v} ${rows.filter(m=>k==='all'||m.status===k).length}</button>`).join('')}</div><div id="msg-results">${messageResults()}</div><div class="panel-footer-note">任务工单与联动通知为本地演示记录；待审批草案不会标记为已发送。</div></section><aside id="msg-detail">${messageDetail()}</aside></div>${workspaceFooter('工单与联动消息')}`}
 function matchingMessages(){const q=msgQuery.trim().toLowerCase();return allMessages().filter(m=>(msgKind==='all'||m.kind===msgKind)&&(msgStatus==='all'||m.status===msgStatus)&&[m.id,m.title,m.content,recipient(m.recipient).name,recipient(m.recipient).area,m.eventId].join(' ').toLowerCase().includes(q))}
@@ -1703,7 +1727,7 @@ var roadwatchAnalysisLabel;
   tunnelNav.id = 'nav-tunnel'; tunnelNav.dataset.action = 'tunnel-open';
   document.getElementById('nav-home').after(tunnelNav);
   renderNav = function() {
-    oldNav(); tunnelNav.innerHTML = icon('map') + '隧道总览';
+    oldNav(); tunnelNav.innerHTML = icon('map') + '巡检任务中心';
     tunnelNav.classList.toggle('selected', workspace === 'tunnel');
     tunnelNav.setAttribute('aria-current', workspace === 'tunnel' ? 'page' : 'false');
   };
@@ -7353,7 +7377,8 @@ void main() {
     for(const region of regions) for(let i=0;i<4;i++) {total.counts[i]+=region.series[period].counts[i];total.visits[i]+=region.series[period].visits[i]}
     const whole=deltaLabel(total), totalRate=i=>number(pct(total.counts[i],total.visits[i]))+'%';
     return `<div class="rw-overview">
-      <header class="rw-hero"><div><div class="rw-eyebrow">团山隧道 / 巡检态势</div><h1>团山隧道总览</h1><p>喻家湖路侧至团山路方向 · 区段巡检与历史处置</p><button class="primary" data-rw5-open>进入联动处置</button></div><span class="rw-sim">东湖通道 · 喻家湖路侧</span></header>
+      ${window.missionOverview()}
+      <h2 class="mission-period-title">团山隧道 · 周期巡检态势</h2>
       <section class="rw-scoreline" aria-label="隧道巡检概况">
         <div><small>最近完整周期</small><b>${p.recent}</b><span>对比 ${p.old}</span></div>
         <div><small>当前区段巡检异常率</small><b>${totalRate(3)}</b><span>${total.counts[3]} 次异常 / ${total.visits[3]} 次巡检</span></div>
@@ -7376,7 +7401,7 @@ void main() {
         <div class="rw-pair">${[2,3].map((i,j)=>`<div><small>${j?p.recent:p.old}</small><strong>${number(pct(data.counts[i],data.visits[i]))}%</strong><span>${data.counts[i]} / ${data.visits[i]} 次</span></div>`).join('')}</div>
         <div class="rw-summary-links">${inRegion(r.id).map(x=>`<button data-rw-open="${x.id}"><span>${x.title}</span><span aria-hidden="true">↗</span></button>`).join('')}</div>
       </aside></div>
-    </div>${workspaceFooter('隧道总览')}`;
+    </div>${workspaceFooter('巡检任务中心')}`;
   }
   tunnelPage = overview;
 
@@ -8672,6 +8697,139 @@ void main() {
   }
   // Longitudinal cutaway. Mileage is preserved along X; cross-section and equipment
   // sizes are exaggerated independently so small fittings remain inspectable.
+  const routeTrackOffset={traffic:-1,escape:-3.4,air:-3.25,power:5.4,water:-5.5,drain:3.6,network:-3.9,incident:1.65};
+  const visibleRouteAssets=index=>jkMapNodes().filter(node=>jkVisibleLayers.has(jkTracks.find(t=>t.id===node.track).layer)
+    &&(!jkIsOffline()||node.id!==jkRisk().node||index>=8));
+  const routeMetres=(node,index)=>node.id==='rover'?jkOfflineData(index).metres:node.metres;
+  function routeHeight(x,z,offline){
+    const peak=(cx,cz,rx,rz,h)=>h*Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2));
+    const rough=.86+.05*Math.sin(x*.28+z*.13)+.07*Math.sin(x*.13-z*.39);
+    return rough*(peak(-33,-24,31,17,22)+peak(26,-28,43,21,27)+
+      peak(offline?64:46,22,29,24,offline?19:14)+peak(-14,42,41,22,15));
+  }
+  const routeCreek=x=>15+3.7*Math.sin(x*.055)+1.2*Math.sin(x*.19);
+  const routeApproach=(x,offline)=>x< -72?.014*(x+72)**2:x>72?-.016*(x-72)**2:0;
+  function createTerrainPlan(element,pick){
+    const canvas=element.querySelector('canvas'),overlay=element.querySelector('.jk-plan-points');
+    const ctx=canvas.getContext('2d'), backdrop=document.createElement('canvas');
+    backdrop.width=1440;backdrop.height=640;
+    const bg=backdrop.getContext('2d'), width=backdrop.width,height=backdrop.height;
+    const plan=(x,z)=>[width*.5+6.25*x+1.6*z,height*.52-1.18*x+6.5*z];
+    let site,step=0,zoom=1,cx=width/2,cy=height/2,drag=null;
+    function path(points,color,weight,dash=[]){
+      bg.beginPath();points.forEach(([x,z],i)=>{const p=plan(x,z);if(i)bg.lineTo(...p);else bg.moveTo(...p)});
+      bg.strokeStyle=color;bg.lineWidth=weight;bg.setLineDash(dash);bg.stroke();bg.setLineDash([]);
+    }
+    function area(points,fill){
+      bg.beginPath();points.forEach(([x,z],i)=>i?bg.lineTo(...plan(x,z)):bg.moveTo(...plan(x,z)));
+      bg.closePath();bg.fillStyle=fill;bg.fill();
+    }
+    function textAt(x,z,value,color='#456456',size=14){
+      bg.font=`600 ${size}px "Microsoft YaHei",sans-serif`;bg.lineWidth=3;bg.strokeStyle='#e1eada';
+      const p=plan(x,z);bg.strokeText(value,...p);bg.fillStyle=color;bg.fillText(value,...p);
+    }
+    function terrain(offline){
+      bg.fillStyle='#e5e8d7';bg.fillRect(0,0,width,height);
+      const grid=2;
+      for(let x=-154;x<154;x+=grid)for(let z=-88;z<88;z+=grid){
+        const corners=[[x,z],[x+grid,z],[x+grid,z+grid],[x,z+grid]];
+        const values=corners.map(([a,b])=>routeHeight(a,b,offline));
+        const mean=values.reduce((sum,v)=>sum+v,0)/4;
+        const shade=Math.min(1,mean/26);
+        const rgb=[221-shade*87,229-shade*60,205-shade*54].map(Math.round);
+        area([[x,z],[x+grid+.08,z],[x+grid+.08,z+grid+.08],[x,z+grid+.08]],'rgb('+rgb.join(',')+')');
+        const low=Math.ceil(Math.min(...values)/1.5)*1.5,high=Math.max(...values);
+        for(let level=low;level<=high;level+=1.5){
+          const crossings=[];
+          for(let a=0;a<4;a++){
+            const b=(a+1)%4;
+            if((values[a]<level)===(values[b]<level))continue;
+            const t=(level-values[a])/(values[b]-values[a]);
+            crossings.push(corners[a].map((v,i)=>v+(corners[b][i]-v)*t));
+          }
+          if(crossings.length>=2)path(crossings,'#72957e',level%6===0?1.65:.65);
+        }
+      }
+      const creek=Array.from({length:125},(_,i)=>[i*2-124,routeCreek(i*2-124)]);
+      path(creek,'#91bfba',9);path(creek,'#b9dad6',5.5);
+      const service=creek.map(([x,z])=>[x,z+5+Math.sin(x*.07)*2]);
+      path(service,'#bac1a8',7);path(service,'#f7ecd1',4);
+      const roads=Array.from({length:122},(_,i)=>{const x=i*2-122;return [x,routeApproach(x,offline)]});
+      const main=offline?roads.filter(p=>p[0]<=72):roads;
+      path(main,'#a2a99d',16);path(main,'#f9f7e8',12);
+      path([[-72,0],[72,0]],'#5b7478',10);path([[-72,0],[72,0]],'#e0f3eb',2,[10,7]);
+      if(!offline){
+        const second=roads.map(([x,z])=>[x,z-2.1]);
+        path(second,'#899b93',4);path(second,'#f1eee0',1.3);
+        path([[-8,0],[-8,-2.1]],'#628589',5);
+      }
+      area([[-90,2],[-73,2],[-72,11],[-89,10]],'#c9c5b0');
+      for(let i=0;i<5;i++){
+        const x=-88+3*i;area([[x,4],[x+2,4],[x+2,7.3],[x,7.3]],i%2?'#8d9d98':'#b0a28a');
+      }
+      path([[-76,8],[-87,11],[-91,routeCreek(-91)+5]],'#eee3c7',4);
+      textAt(-66,-25,offline?'洞口山脊':'北侧山脊');textAt(22,-34,'山地林带');
+      textAt(-51,routeCreek(-51)+3,'山涧','#4e8d9e',13);
+      textAt(41,30,'沿溪便道','#897a55',12);
+      textAt(-90,-6,offline?'施工营地':'福鼎侧入口','#315e68',14);
+      textAt(65,-6,offline?'掌子面':'宁德侧出口','#315e68',14);
+    }
+    function metrics(){
+      const w=element.clientWidth,h=element.clientHeight;
+      return {w,h,s:Math.min(w/1100,h/398)*zoom};
+    }
+    function draw(){
+      if(!element.isConnected||element.hidden||!site)return;
+      const {w,h,s}=metrics(),d=Math.min(devicePixelRatio||1,2);
+      if(!(w&&h&&s))return;
+      const bw=Math.round(w*d),bh=Math.round(h*d);
+      if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
+      ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#e3e8d7';ctx.fillRect(0,0,w,h);
+      ctx.drawImage(backdrop,w/2-cx*s,h/2-cy*s,width*s,height*s);
+      const occupied=[],placed=[];
+      const nodes=visibleRouteAssets(step);
+      for(const node of nodes){
+        const m=routeMetres(node,step),track=jkTracks.find(t=>t.id===node.track);
+        const [px,py]=plan(144*(m/jkMapLength()-.5),routeTrackOffset[node.track]);
+        const ax=w/2+(px-cx)*s,ay=h/2+(py-cy)*s;
+        if(ax<4||ay<4||ax>w-4||ay>h-4)continue;
+        let x=ax,y=ay;
+        for(let i=0;occupied.some(p=>Math.abs(p[0]-x)<23&&Math.abs(p[1]-y)<23)&&i<70;i++){
+          const a=i*2.39996,r=7*Math.sqrt(i+1);
+          x=Math.max(12,Math.min(w-12,ax+r*Math.cos(a)));y=Math.max(12,Math.min(h-12,ay+r*Math.sin(a)));
+        }
+        occupied.push([x,y]);
+        if(Math.hypot(x-ax,y-ay)>5){
+          ctx.strokeStyle='#698489';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(x,y);ctx.stroke();
+        }
+        const current=jkSelected===node.id, name=node.name+' · '+jkMileage(m)+' · '+jkNodeStatus(node,step);
+        placed.push(`<button type="button" style="left:${x}px;top:${y}px;--layer:${track.color}" data-jk-plan-asset="${node.id}" data-state="${jkNodeState(node,step)}" aria-pressed="${current}" aria-label="${esc(name)}" title="${esc(name)}">${icon(jkNodeIcons[node.id]||track.icon)}</button>`);
+      }
+      const focused=document.activeElement?.dataset.jkPlanAsset;
+      overlay.innerHTML=placed.join('');
+      if(focused)overlay.querySelector(`[data-jk-plan-asset="${focused}"]`)?.focus({preventScroll:true});
+      const scale=element.querySelector('.jk-plan-scale'),metres=s<.6?500:s<1.6?200:100;
+      scale.style.width=(metres/jkMapLength()*144*Math.hypot(6.25,1.18)*s)+'px';scale.textContent=metres+' m';
+    }
+    function setZoom(next){zoom=Math.min(5,Math.max(.8,next));draw()}
+    canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,cx,cy};canvas.setPointerCapture(e.pointerId)};
+    canvas.onpointermove=e=>{
+      if(!drag)return;
+      const {s}=metrics();
+      cx=Math.max(100,Math.min(width-100,drag.cx-(e.clientX-drag.x)/s));
+      cy=Math.max(70,Math.min(height-70,drag.cy-(e.clientY-drag.y)/s));draw();
+    };
+    canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
+    overlay.onclick=e=>{const id=e.target.closest('button')?.dataset.jkPlanAsset;if(id)pick(id)};
+    const observer=new ResizeObserver(draw);observer.observe(element);
+    return {build(index){step=index;const mode=jkIsOffline()?'offline':'fire';
+      if(mode!==site){site=mode;terrain(jkIsOffline());cx=width/2;cy=height/2;zoom=1}draw()},
+      focus(m){[cx,cy]=plan(144*(m/jkMapLength()-.5),0);zoom=2.25;draw()},
+      control(action){if(action==='all'){cx=width/2;cy=height/2;setZoom(1)}
+        if(action==='in'||action==='out')setZoom(zoom*(action==='in'?1.42:1/1.42))},
+      destroy(){observer.disconnect()}
+    };
+  }
   function createRouteModel(canvas, pick, hover){
     const T=RoadwatchThree;
     const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',alpha:true});
@@ -8683,14 +8841,44 @@ void main() {
     const shape={
       box:new T.BoxGeometry(1,1,1),
       drum:new T.CylinderGeometry(.5,.5,1,16),
-      sphere:new T.SphereGeometry(.5,12,8)
+      sphere:new T.SphereGeometry(.5,12,8),
+      crown:new T.CylinderGeometry(.04,.5,1,7)
     };
     const material=new T.MeshStandardMaterial({roughness:.73,metalness:.18});
     const part=new T.Group(), batches=new Map(), meshes=[], owners=new Map();
     const ray=new T.Raycaster(), pointer=new T.Vector2();
     const modelLength=144;
-    let anchor=null;
+    let anchor=null,land;
     let centre=0,zoom=1,yaw=.23,pitch=.42,drag=null,lastOffline=null;
+    function cutHeight(x,z,offline){
+      const h=routeHeight(x,z,offline),portal=Math.max(0,Math.min(1,(75-Math.abs(x))/12));
+      // Expose the inspection bore in the near hillside, preserving the far ridge.
+      const bank=z<0?Math.min(1,Math.max(0,(-z-5.5)/10)):Math.min(.15,Math.max(0,(z-14)/80));
+      return -1.55+(h*bank)*(.2+.8*portal);
+    }
+    function makeLand(offline){
+      if(land){world.remove(land);land.geometry.dispose();land.material.dispose()}
+      const vertices=[],colors=[];
+      const color=new T.Color();
+      function vertex(x,z){
+        const y=cutHeight(x,z,offline);vertices.push(x,y,z);
+        const v=Math.max(0,Math.min(1,(y+1.55)/19));
+        const rock=z< -5.4&&z> -11&&Math.abs(x)<70;
+        const base=rock?[.33,.30,.235]:[.19,.33,.25];
+        const grain=.017*Math.sin(x*.27+z*.4);
+        color.setRGB(base[0]+v*.20+grain,base[1]+v*.17+grain,base[2]+v*.12+grain);
+        colors.push(color.r,color.g,color.b);
+      }
+      for(let x=-100;x<100;x+=2)for(let z=-48;z<30;z+=2){
+        vertex(x,z);vertex(x,z+2);vertex(x+2,z);
+        vertex(x+2,z);vertex(x,z+2);vertex(x+2,z+2);
+      }
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+      land=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
+      world.add(land);
+    }
     function piece(type,x,y,z,w,h,d,color,owner,rx=0,ry=0,rz=0){
       part.position.set(x,y,z);part.rotation.set(rx,ry,rz);part.scale.set(w,h,d);
       part.updateMatrix();
@@ -8703,11 +8891,40 @@ void main() {
     }
     function build(index){
       const offline=jkIsOffline(),length=jkMapLength();
-      if(lastOffline!==offline){centre=0;zoom=1;lastOffline=offline}
+      if(lastOffline!==offline){centre=0;zoom=1;lastOffline=offline;makeLand(offline)}
       clear();anchor=null;
       const b=(...p)=>piece('box',...p), c=(...p)=>piece('drum',...p);
       const xAt=m=>modelLength*(m/length-.5);
       const road=offline?'#806f60':'#495864';
+      function ribbon(x0,z0,x1,z1,y,width,depth,color){
+        b((x0+x1)/2,y,(z0+z1)/2,Math.hypot(x1-x0,z1-z0)+.15,depth,width,color,null,0,-Math.atan2(z1-z0,x1-x0));
+      }
+      for(let x=-98;x<98;x+=2){
+        const z=routeCreek(x),next=routeCreek(x+2);
+        ribbon(x,z,x+2,next,-.76,1.12,.14,'#59929b');
+        ribbon(x,z+4,x+2,next+4,-.58,1.15,.26,'#ab9e7b');
+        if(x< -72||(!offline&&x>=72)){
+          const approach=routeApproach(x),end=routeApproach(x+2);
+          ribbon(x,approach,x+2,end,-.2,8.6,.48,road);
+          if(!offline&&x%4===0)ribbon(x,approach,x+1,(approach+end)/2,.06,.15,.04,'#e7e0c1');
+        }
+      }
+      for(let i=0;i<180;i++){
+        const x=Math.sin(i*74.23+.4)*92,z=-12-34*(.5+.5*Math.cos(i*35.15));
+        const ground=cutHeight(x,z,offline),h=1.2+(i%5)*.29;
+        c(x,ground+.36,z,.25,.95,.25,'#776754');piece('crown',x,ground+h*.51+.46,z,h*.72,h,h*.72,['#607d66','#547767','#6f8e70'][i%3]);
+      }
+      b(-82,-.58,8,12,.57,6.4,'#949587');
+      for(let i=0;i<4;i++){
+        const x=-86+i*2.5;b(x,.64,8,2,1.92,3.1,i===3?'#9c9784':'#c1c1ae');
+        b(x,1.66,8,2.22,.21,3.38,offline?'#617e8a':'#718d86');
+        b(x,.76,9.58,.84,.72,.09,'#526975');
+      }
+      if(offline){
+        b(-75.8,2.83,10,.6,6.55,.64,'#bfa669');b(-77.8,6.1,10,7.1,.35,.44,'#c6b273');
+        c(-80.5,4.85,10,.07,2.5,.07,'#686e6e');
+        for(let i=0;i<24;i++)piece('sphere',-78+(i%6)*.83,-.12+Math.floor(i/12)*.38,12+(i%4)*.34,1,.8,.9,'#998c75');
+      }
       b(0,-.75,0,145,1.4,10.4,'#506576');
       b(0,.02,0,144,.26,8.8,road);
       b(0,.33,4.46,144,.54,.65,'#91a4ac');
@@ -8741,12 +8958,10 @@ void main() {
         c(0,3.48,-3.98,.76,144,.76,'#bf9059',null,0,0,Math.PI/2);
         for(let x=-70;x<=70;x+=4)c(x,3.48,-3.98,.81,.12,.81,'#5d5753',null,0,0,Math.PI/2);
       }
-      const nodes=jkMapNodes().filter(node=>jkVisibleLayers.has(jkTracks.find(t=>t.id===node.track).layer)
-        &&(!offline||node.id!==jkRisk().node||index>=8));
-      const zByTrack={traffic:-1,escape:-3.4,air:-3.25,power:5.4,water:-5.5,drain:3.6,network:-3.9,incident:1.65};
+      const nodes=visibleRouteAssets(index);
       for(const node of nodes){
         const {id,track,name}=node;
-        const x=xAt(id==='rover'?jkOfflineData(index).metres:node.metres),z=zByTrack[track];
+        const x=xAt(routeMetres(node,index)),z=routeTrackOffset[track];
         const color=jkTracks.find(t=>t.id===track).color;
         const box=(a,y,k,w,h,d,t)=>b(x+a,y,z+k,w,h,d,t,id);
         const tube=(a,y,k,w,h,d,t,rx=0,rz=0)=>c(x+a,y,z+k,w,h,d,t,id,rx,0,rz);
@@ -8825,7 +9040,7 @@ void main() {
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
       renderer.setSize(w,h,false);camera.aspect=w/h;
-      const distance=Math.max(27,Math.max(42,171/camera.aspect)*2.12/zoom);
+      const distance=Math.max(27,Math.max(51,215/camera.aspect)*2.12/zoom);
       camera.position.set(centre+distance*Math.sin(yaw)*Math.cos(pitch),2+distance*Math.sin(pitch),distance*Math.cos(yaw)*Math.cos(pitch));
       camera.lookAt(centre,2,0);camera.updateProjectionMatrix();renderer.render(world,camera);
       const label=canvas.parentNode.querySelector('.jk-map-pin');
@@ -8857,16 +9072,17 @@ void main() {
       if(action==='in'||action==='out')zoom=Math.min(6,Math.max(1,zoom*(action==='in'?1.45:1/1.45)));
       if(action==='rotate')yaw=yaw<0?.23:-.36;
       draw()
-    },destroy(){observer.disconnect();clear();Object.values(shape).forEach(g=>g.dispose());material.dispose();renderer.dispose();renderer.forceContextLoss()}};
+    },destroy(){observer.disconnect();clear();if(land){land.geometry.dispose();land.material.dispose()}Object.values(shape).forEach(g=>g.dispose());material.dispose();renderer.dispose();renderer.forceContextLoss()}};
     function xAtFocus(m){return modelLength*(m/jkMapLength()-.5)}
   }
 
-  let jkRouteModel;
+  let jkRouteModel,jkPlanMap,jkMapView='3d';
   function jkPage(){
     return `<main class="jk-page">
       <header class="rw5-heading"><div><p class="rw5-location" data-jk-out="location"></p><h1 data-jk-out="title"></h1><p data-jk-out="subtitle"></p></div>
         <div class="jk-header-links"><details class="rw5-source"><summary>案例与演练配置</summary><div data-jk-out="source"></div></details><a href="#dispatch/maintenance">团山隧道巡检联动</a></div>
       </header>
+      <div class="mission-dispatch-links" aria-label="巡检长镜头"><a href="#dispatch/show/offline">▶ 施工隧道 · 离线巡检长镜头</a><a href="#dispatch/show/fire">▶ 吉坑隧道 · 在线出动长镜头</a></div>
       <section class="jk-status-strip" aria-label="联动态势"><div><span>任务阶段</span><b data-jk-out="phase"></b></div><div><span>现场状态</span><b data-jk-out="status"></b></div><div><span>当前联动节点</span><b data-jk-out="task"></b></div></section>
       <div class="jk-layout"><canvas class="jk-flow-layer" aria-hidden="true"></canvas>
         <section class="rw-card jk-map-card" aria-label="全线联动地图">
@@ -8878,6 +9094,10 @@ void main() {
           <div class="jk-risk-picker" data-jk-risk-picker role="group" aria-label="施工风险场景" hidden>
             ${Object.entries(jkRisks).map(([key,risk])=>`<button type="button" data-jk-risk="${key}" aria-pressed="${key===jkRiskKey}">${icon(risk.icon)}${risk.label}</button>`).join('')}
           </div>
+          <div class="jk-viewbar"><div role="group" aria-label="地图显示方式"><button type="button" data-jk-view-map="3d" aria-pressed="true">${icon('layers')}三维环境</button><button type="button" data-jk-view-map="2d" aria-pressed="false">${icon('map')}地形平面</button></div><small>演练地形与设备布点</small></div>
+          <div class="jk-plan" hidden><canvas aria-label="沿线山地、溪流、道路和设施平面图"></canvas><div class="jk-plan-points"></div><span class="jk-plan-north">▲ N</span>
+            <div class="jk-map-toolbar" aria-label="平面地图视角"><button data-plan-action="all">全线</button><button data-plan-action="in" aria-label="平面放大">＋</button><button data-plan-action="out" aria-label="平面缩小">－</button><button data-plan-action="focus">聚焦设备</button></div>
+            <span class="jk-plan-hint">拖动平移 · 点选设备查看状态</span><span class="jk-plan-scale"></span></div>
           <div class="jk-cutaway">
             <canvas data-jk-route aria-label="全线隧道三维剖视，点选设备查看状态"></canvas><span class="jk-map-pin" hidden></span>
             <b class="jk-map-caption" data-jk-out="extent"></b>
@@ -8953,7 +9173,8 @@ void main() {
     }
     jkOut('bands').innerHTML=bands.join('');
     jkOut('extent').textContent=jkMileage(0)+' — '+jkMileage(total)+'　纵向剖视';
-    jkRouteModel?.build(index);
+    if(jkMapView==='3d')jkRouteModel?.build(index);
+    else jkPlanMap?.build(index);
     const previousSlot=jkOut('assets').querySelector('.jk-rover-marker')?.style.getPropertyValue('--slot');
     const slot=metres=>`${metres/total*100}%`;
     jkOut('assets').innerHTML=jkTracks.filter(track=>jkVisibleLayers.has(track.layer)).map(track=>{
@@ -9450,16 +9671,23 @@ void main() {
     app.innerHTML=jkPage();
     jkHost=app.querySelector('.jk-page');
     jkMountInline();
+    const pickMapAsset=id=>{jkSelected=id;jkPaintMap(jkWorldStep)};
+    jkPlanMap=createTerrainPlan(jkHost.querySelector('.jk-plan'),pickMapAsset);
     const hint=jkHost.querySelector('.jk-map-hint'), instructions=hint.textContent;
     try{
-      jkRouteModel=createRouteModel(jkHost.querySelector('[data-jk-route]'),id=>{
-        jkSelected=id;jkPaintMap(jkWorldStep);
-      },id=>{const n=jkAsset(id);hint.textContent=n?jkMileage(n.id==='rover'?jkOfflineData(jkWorldStep).metres:n.metres)+' · '+n.name+' · '+jkNodeStatus(n,jkWorldStep):instructions});
+      jkRouteModel=createRouteModel(jkHost.querySelector('[data-jk-route]'),pickMapAsset,
+        id=>{const n=jkAsset(id);hint.textContent=n?jkMileage(routeMetres(n,jkWorldStep))+' · '+n.name+' · '+jkNodeStatus(n,jkWorldStep):instructions});
     }catch(error){
-      jkHost.querySelector('.jk-cutaway').hidden=true;
-      jkHost.querySelector('.jk-directory').open=true;
-      jkHost.querySelector('.jk-directory summary').textContent='设备线路图 · 三维渲染不可用';
+      jkMapView='2d';
+      jkHost.querySelector('[data-jk-view-map="3d"]').disabled=true;
     }
+    function updateMapView(mode){
+      jkMapView=mode;
+      jkHost.querySelector('.jk-cutaway').hidden=mode!=='3d';
+      jkHost.querySelector('.jk-plan').hidden=mode!=='2d';
+      for(const tab of jkHost.querySelectorAll('[data-jk-view-map]'))tab.setAttribute('aria-pressed',String(tab.dataset.jkViewMap===mode));
+    }
+    updateMapView(jkMapView);
     jkFlow=null;
     jkStart=performance.now();jkStep=-1;jkWorldStep=-1;jkRound=-1;jkStageView=undefined;
     jkTick();
@@ -9469,11 +9697,13 @@ void main() {
       const button=event.target.closest('button');
       if(!button)return;
       const {jkLayer:layer,jkNode:node,jkZone:zone,jkScene:view,jkTiming:timing,jkScenario:scenario,jkTool:tool,jkPhoto:photo,jkRisk:risk}=button.dataset;
-      const action=button.dataset.mapAction;
+      const action=button.dataset.mapAction||button.dataset.planAction;
+      if(button.dataset.jkViewMap){updateMapView(button.dataset.jkViewMap);jkPaintMap(jkWorldStep);return}
+      const mapView=jkMapView==='3d'?jkRouteModel:jkPlanMap;
       if(action==='focus'){
         const asset=jkAsset(jkSelected);
-        if(asset)jkRouteModel?.focus(asset.id==='rover'?jkOfflineData(jkWorldStep).metres:asset.metres);
-      }else if(action)jkRouteModel?.control(action);
+        if(asset)mapView?.focus(routeMetres(asset,jkWorldStep));
+      }else if(action)mapView?.control(action);
       if(risk&&risk!==jkRiskKey){
         setRouteHash('dispatch/offline',risk);
         jkSetScenario('offline',risk);
@@ -9497,7 +9727,7 @@ void main() {
           :['gate','road','door',jkScenario==='light'?'light':'bus','truck','link'];
         if(jkIsOffline()&&jkWorldStep>=8)representative[jkAsset(jkRisk().node).col-1]=jkRisk().node;
         jkSelected=node||representative[Number(zone)-1];
-        jkRouteModel?.focus(zone?(Number(zone)-.5)*jkMapLength()/6:jkAsset(jkSelected).metres);
+        mapView?.focus(zone?(Number(zone)-.5)*jkMapLength()/6:routeMetres(jkAsset(jkSelected),jkWorldStep));
         jkPaintMap(jkWorldStep);
         jkHost.querySelector(node?`[data-jk-node="${node}"]`:`[data-jk-zone="${zone}"]`)?.focus({preventScroll:true});
       }
@@ -9526,6 +9756,7 @@ void main() {
     jkTick();
   }
   function unmountJk(){
+    jkPlanMap?.destroy();jkPlanMap=null;
     jkRouteModel?.destroy();jkRouteModel=null;
     clearInterval(jkTimer);
     cancelAnimationFrame(jkFlowFrame);
@@ -9536,6 +9767,7 @@ void main() {
     jkTraceState=null;
   }
   const oldRenderDispatch=render, oldRouteDispatch=applyRoute, oldNavigateDispatch=navigate, oldNavDispatch=renderNav;
+  let missionPlayer, missionHost, missionRoute;
   const dispatchNav=document.createElement('button');
   dispatchNav.id='nav-dispatch';
   dispatchNav.dataset.rw5Open='';
@@ -9543,22 +9775,37 @@ void main() {
   renderNav=function(){
     oldNavDispatch();
     dispatchNav.innerHTML=icon('layers')+'联动处置';
-    const selected=workspace==='dispatch'||workspace==='dispatchMaintenance';
+    const selected=['dispatch','dispatchMaintenance','missionShow'].includes(workspace);
     dispatchNav.classList.toggle('selected',selected);
     dispatchNav.setAttribute('aria-current',selected?'page':'false');
   };
   render=function(){
+    if(workspace!=='missionShow'&&missionPlayer){missionPlayer.destroy();missionPlayer=null;missionHost=null}
     if(workspace!=='dispatch')unmountJk();
     if(workspace==='dispatchMaintenance'){renderNav();mountDispatch();return}
     clearInterval(watchTimer);
     clearTimeout(dispatchTimer);
     if(dispatchScene){dispatchScene.destroy();dispatchScene=null}
     dispatchHost=null;
+    if(workspace==='missionShow'){
+      renderNav();
+      if(!missionHost?.isConnected||missionHost.dataset.route!==missionRoute){
+        missionPlayer?.destroy();
+        missionHost=document.createElement('div');missionHost.dataset.route=missionRoute;
+        app.replaceChildren(missionHost);
+        missionPlayer=window.createMissionPlayer(missionHost,missionRoute);
+        window.scrollTo(0,0);
+      }
+      return;
+    }
     if(workspace==='dispatch'){renderNav();mountJk();return}
     oldRenderDispatch();
   };
   applyRoute=function(force=false){
     const [page,scenario,risk]=location.hash.slice(1).split('/');
+    if(page==='dispatch'&&scenario==='show'&&['offline','fire'].includes(risk)){
+      missionRoute=risk;workspace='missionShow';lastRoute=location.hash;render();return;
+    }
     if(page==='dispatch'&&(!scenario||['offline','light','maintenance'].includes(scenario))){
       workspace=location.hash.endsWith('/maintenance')?'dispatchMaintenance':'dispatch';
       if(workspace==='dispatch')jkSetScenario(scenario||'fire',scenario==='offline'&&Object.hasOwn(jkRisks,risk)?risk:'seep');
