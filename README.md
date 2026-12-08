@@ -1,4 +1,6 @@
-# 路域智巡 · 隧道巡检与联动 V0.5.4
+# 路域智巡 · 隧道巡检与联动 V0.5.8
+
+联动处置的全线三维地图支持点选设备、切换图层、分区聚焦和沿线拖动。里程沿纵向布置，设备和断面按可读性放大。展开「按线路查找设备」也可用键盘选择。页面下方的岗位卡按演练步骤展示各智能体使用的输入、工具和回执。
 
 ## 1. 快速运行
 
@@ -35,15 +37,112 @@ python server.py
 
 ### 施工隧道离线巡检
 
-1. 在「联动处置」选择「施工隧道 · 离线巡检」，或使用 `index.html#dispatch/offline`。施工隧道按鄂西山区通用条件布置，全线演练里程 1.8 km。
-2. 观察机器人进入无网络覆盖区。机器人可沿线自动记录，并在 K1+460 记录积水相关的视频、照片和环境数据。地图上标注的是演练任务轨迹，中台四个智能体保持等待补传。
-3. 机器人原路返回洞外同步点。恢复链路、上传批次、中台校验签收分步显示。签收后，感知使用原采集时间和点位识别历史积水，决策匹配施工排水复核预案，派发现场复查工单。签收表示班组收到工单，当前水位须经现场复核。
-4. 点地图图层筛选全线设施，点节点查位置与详情。洞外同步点和洞内排水沟可打开演练样图或三维现场。传输和智能体回执在本地演练生成。
+1. 在「联动处置」选择「施工隧道 · 离线巡检」，再从地图上方选择风险。施工洞口、施工台架、初期支护和候选横通道参考施工现场结构布置，1.8 km 场地及各点位为虚构演练。可用 `index.html#dispatch/offline/gas` 直接打开有毒气体场景。
+2. 洞内展示机器人本机证据与现场先期处置。紧急场景中的停工、撤离、清点和隔离由现场按预案执行，中台四智能体等待补传。候选横通道在现场验证贯通和接收侧条件前保持待核验。
+3. 机器人取证后从已核验方向返回洞外。恢复链路、批次补传和中台签收分开显示。签收后，工程决策工作流展开证据校验、两类专家知识、综合研判、预案匹配和权限校验。知识卡链接原规范，RW-CON 为演练预案编号。
+4. 模拟工单由对应岗位签收，现场状态保持待复核。下一次巡检带入复测项。证据、预案命中、工单和回执均为本地演练。
+5. 场景照片区提供一张共用施工洞口图和当前风险的独立拟真照片。切换风险会同步切换照片，点击缩略图可放大。气体和低氧场景用不同仪表及检测位置体现。
+
+| 场景 | 主要证据 | 联动回执 |
+|---|---|---|
+| 渗漏积水 | 水痕、历史水面、排水沟 | 水位、来源和排水状态复核 |
+| 有毒气体 | CO 通道、仪器自检、原始时间 | 独立仪器复测、通风与人员清点 |
+| 氧气不足 | 独立 O₂ 通道、点位和仪器自检 | 分区测氧、供风与现场确认 |
+| 突涌水 / 突泥 | 连续水情、夹泥、区段影像 | 危险区隔离、撤离清点与水文地质复核 |
+| 掉块 / 坍塌 | 拱架、初支、收敛趋势与落石影像 | 结构评估、监控量测与封控复核 |
+| 通风中断 | 风机、风管、末端送风 | 供风核实与环境复测 |
+| 撤离通道受阻 | 设备占位、通道位置与现场核验 | 清障、通道及接收侧核验、人员清点 |
+
+演练参考 [《隧道施工安全九条规定》](https://www.mem.gov.cn/gk/gwgg/xgxywj/jtys/201409/t20140924_234761.shtml)、[《公路隧道施工技术规范》](https://xxgk.mot.gov.cn/jigou/glj/202006/t20200623_3313246.html)、[公路水运工程重大事故隐患判定标准](https://xxgk.mot.gov.cn/2020/jigou/aqyzljlglj/202504/t20250421_4167302.html)和[关于进一步加强隧道施工安全工作的通知](https://www.mem.gov.cn/gk/zfxxgkpt/fdzdgknr/202609/t20260903_710301.shtml)。实际现场按项目专项方案及现场应急指挥处置。
 
 <details>
 <summary>演练影像生成提示词</summary>
 
-两组影像使用内置 imagegen 生成。
+**V0.5.7 运营联动照片**
+
+以下九张使用内置 imagegen 独立生成。
+
+> Generate one 1536 by 1024 landscape, full-bleed documentary photograph for a fictional Chinese expressway tunnel emergency training sequence. Consistent ordinary site-camera appearance, realistic modern gray concrete tunnel, soft practical exposure, field-camera contrast, believable geometry and weathering, no magazine lighting, no captions, names, logos, watermark, injuries or human faces. Single uninterrupted photo, not a collage or rendered diagram. No depiction of a specific real accident.
+
+**jikeng-standby.jpg**
+
+> Routine A-direction tunnel monitoring view just outside a forested Chinese mountain twin-bore expressway tunnel with two arched portals, a gray concrete hillside retaining wall, two or three lane gantry indicators showing ordinary green down arrows above the active lanes, unlit overhead message board, road guardrails and empty approach. Shot from a roadside fixed traffic camera on an overcast day.
+
+**jikeng-ignition.jpg**
+
+> Interior wall-mounted CCTV view in a gray two-lane highway tunnel. A heavy dark brick-brown semitrailer stopped partway along the right lane has a localized small orange flame and gathering black smoke at its rear roof edge. One stopped light gray coach is visible further back. White lane markings, normal side lights and tunnel curvature, heavy vehicle equipment looks real. No explosion and no collision damage or people.
+
+**jikeng-closure.jpg**
+
+> Fixed roadside monitoring view outside a cloudy forested Chinese mountain twin-bore tunnel, gray retaining façade and two semicircular portals. The left approach lane is completely empty, with genuinely bright red X lane indicators above the closed incident bore; the opposing bore remains physically separate. An overhead black matrix board shows a subdued amber matrix glow with no readable words. Credible traffic cabinet, guardrails, road paint and ordinary cool color palette.
+
+**jikeng-smoke.jpg**
+
+> Low fidelity fixed interior traffic-camera photograph under constrained visibility. A silvery white coach stopped inside a gray highway tunnel, rear marker lamps faintly visible, darker thick smoke accumulates along the ceiling farther ahead and softens the actual concrete lights; lower portions are still legible, nearer pavement clear enough to locate the coach. A brick-brown freight trailer is only faintly detectable further ahead. No flame in foreground, no human distress, no legible labels.
+
+**jikeng-passage.jpg**
+
+> A site survey camera photo beside an unoccupied highway tunnel pedestrian cross passage with a closed light gray fire-rated steel door, emergency cabinet, bundling conduit and durable wall panel. Path under verification, guidance strip is not glowing; no green directional indicators. Slightly dusty concrete, practical white service luminaires, a separate dim traffic bore in the left background. Show clearly where the door is alongside the tunnel walkway.
+
+**jikeng-guidance.jpg**
+
+> After verification inside a gray expressway tunnel, a pale steel pedestrian cross-passage door in a recess and one modest illuminated green directional pictogram near it. A clearly lit narrow green low-level LED guidance strip along one side walkway leads toward the recess. Local clean visibility and ordinary overhead luminaires, modern gray concrete and an empty walking path. Uplifting clarity without a futuristic neon glow, no people and no readable text.
+
+**jikeng-inspection.jpg**
+
+> Post-fire tunnel engineering inspection photograph from a safe cleared roadway. A short section of soot-darkened gray tunnel arch and wall, cone-separated standing area and a portable inspection work light near heat-stained equipment; no flames, no smoke, no distressed people. Illuminated portions retain ordinary neutral concrete texture, distant tunnel lighting returning to normal. A realistic evidence image during structure and electrical checks.
+
+**jikeng-reopen.jpg**
+
+> Eye-level roadside operational photo looking toward a reopened twin-bore Chinese forested mountain tunnel on a dry overcast day, gray twin arched portals and familiar steel signaling gantry, a previously closed bore again shows green down-arrow availability and a single distant gray car approaches; no red X over the open bore. No incident imagery and no readable signs or logos. Natural muted color and plausible traffic spacing.
+
+**lighting-a04-fault.jpg**
+
+> Ordinary maintenance camera photograph of an unoccupied modern highway tunnel during a localized failure of the regular overhead lighting circuit. Centered single tunnel view with several adjacent overhead luminaire housings clearly dark in one contiguous foreground section while normal warm-white overhead lamps remain lit farther down in the adjacent section. Sidewall and road edge are dimly visible under the inspection camera lamp, emergency walkway fixtures in the affected zone are unlit. No split image, no cabinet foreground, no vehicle fire, no haze, no technicians, no dramatic blackness.
+
+
+**V0.5.6 施工照片**
+
+每张照片均使用内置 imagegen 独立生成。两张来图提供洞口台架、初支断面、临时照明和施工材质参考。界面使用「演练生成图」标签。
+
+共用提示词
+
+> Use case: photorealistic-natural. Generate one new landscape 3:2 documentary field photograph for a fictional Hubei road tunnel construction training demo, full-bleed single frame. Image 1 is a reference for tunnel portal, steelwork and unfinished construction materials. Image 2 is a reference for the photographed raw tunnel interior and lighting only. Do not reproduce reference people, incident, graphics, brands, captions, or watermarks. Credible worksite geometry and material texture, gray shotcrete, unfinished ground, believable site scale, restrained colors, imperfect ordinary camera exposure. No CGI appearance, no overlays, no posed people, no victims, no operating-highway markings.
+
+**construction-portal.jpg**
+
+> Scene: an eye-level worksite photo looking obliquely across a real-looking excavation approach into an unfinished arched entrance. Show rough gray sprayed slope protection outside, worn steel formwork trolley and chipped red-white side rails in front of the dark bore, electrical cable loops, crushed rock and tire tracks, ordinary soft cloudy daylight. Use a newly composed entrance and no people or readable signs.
+
+**construction-seep.jpg**
+
+> Scene: inside the rough unpaved bore, technical survey camera at knee height angled along the sidewall. Several narrow clear wet streaks run down shotcrete near a cold joint and drip into a shallow quiet puddle in a rough unfinished roadside drain. A dim work lamp grazing the damp wall reveals the wet-dry boundary. Leave most of the central gravel passage dry. Physically small seepage rather than a flood; emphasize legible wet streak and ditch. Center the main evidence for a UI preview.
+
+**construction-gas.jpg**
+
+> Scene: a realistic close inspection frame on a rugged black-and-yellow portable multigas detector fixed to a short metal sampling stand inside rough shotcrete tunnel. An amber alarm LED, small readable 'CO' channel on a modest instrument screen if possible, no requested number or safety threshold. Behind it show dim broad arch, suspended temporary ventilation duct and work lights, enough tunnel composition to establish the confined site. The air is visibly clear, with absolutely no colored gas, smoke, or haze used to represent gas. No identification marks or graphics outside the instrument.
+
+**construction-oxygen.jpg**
+
+> Scene: a clearly different three-quarter view inside the tunnel approaching the unfinished working face, worn gray rock and low illumination. A rugged handheld oxygen meter in a rubber protective case clipped to the inspection station at mid-frame, simple backlit 'O₂' channel if possible and a subdued red indicator, no requested number. One local work-light illuminates the equipment; the darker working face and ends of temporary ventilation hoses can be seen behind it. Clear colorless air throughout, physically ordinary independent instrument, no smoke, no glowing gas and no people.
+
+**construction-inrush.jpg**
+
+> Scene: ordinary field-camera wide view from an already clear upstream position, looking into an unoccupied under-construction tunnel at a localized surge of muddy brown sediment-bearing water spreading from the lower side of the face into the unfinished haul lane. Thin opaque surge, torn muddy gravel, visible waterline and believable shallow wave fronts with subdued reflection. Local temporary lamps and rough ribs stay legible. Static aftermath or emerging flow only, not a disaster-movie wave. No casualties or workers near the flow.
+
+**construction-collapse.jpg**
+
+> Scene: documentary evidence photo of localized rockfall or partial initial-support damage in an empty tunnel under construction. A small affected area of shotcrete and one steel arch rib with credible local deformation, pale fresh broken edges and a pile of angular fragments directly below it. Remaining surrounding arches visibly standing. Frame from an already clear position, use harsh but ordinary vehicle work-light and rough dark background. Moderate debris with concrete texture, not a complete cave-in or dramatic explosion. No workers beneath the arch.
+
+**construction-ventilation.jpg**
+
+> Scene: technical photo down the side of a wide unfinished tunnel showing a large rust-orange corrugated flexible construction ventilation duct visibly disconnected at a collar, the slack downstream duct folded and hanging down, one idle auxiliary fan and its small local control enclosure remaining legible in context. Cold site lamp, shotcrete and older support ribs, no smoke or invisible-gas effects. Photograph what can be seen physically; no staged controls or added text.
+
+**construction-access.jpg**
+
+> Scene: grounded ordinary construction survey photo at an oblique angle to a clearly identifiable small unfinished side cross-passage opening in a large rough tunnel. A parked compact steel work trolley and stacked material occupy the approach to that side opening; worn red-white rail and rubble clearly narrow the available clearance. The main tunnel is still visibly distinct. Neutral work lamps, realistic building-site clutter, no exit arrow or inference that the cross-passage connects, no people.
+
+**早期演练素材**
+
 
 **construction-views.png**
 
@@ -61,6 +160,7 @@ python server.py
 2. 点智能体的工具卡查看调用输入、预案编号及输出。每轮调用完成时，线路从智能体流向对应地图区段。左侧「三维联动」自动切换监看、火点、洞口、烟区、横通道和复通镜头。放大 3D 后可手动走查。
 3. 切到「常规照明线路故障」。主回路故障经核验后，执行协调智能体请求本地控制器切换 A04 应急灯组。反馈核验智能体获得回执后，地图和 3D 才显示应急灯点亮。
 4. 预案库在本地匹配演练条件。流式输出、专家模型结果、现场授权、设备回执和第三方终端签收均由本地情景脚本驱动。
+5. 火灾场景按已确认阶段切换演练照片，也可从「全部阶段照片」直接查阅八张图。照明故障使用一张 A04 主灯熄灭画面。右侧执行记录在同一轮累计输出接力、核验范围、工具请求、模拟返回、研判摘要和下一步。
 
 ### 团山隧道巡检联动
 
