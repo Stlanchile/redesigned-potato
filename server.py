@@ -13,7 +13,41 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 INDEX = Path(__file__).with_name('index.html')
+EVIDENCE_DIR = INDEX.parent / 'assets' / 'demo-evidence'
+EVIDENCE_ROUTES = {
+    f'/assets/demo-evidence/{name}': (EVIDENCE_DIR / name, mime)
+    for name, mime in (
+        ('construction-views.png', 'image/png'),
+        ('construction-portal.jpg', 'image/jpeg'),
+        ('construction-seep.jpg', 'image/jpeg'),
+        ('construction-gas.jpg', 'image/jpeg'),
+        ('construction-oxygen.jpg', 'image/jpeg'),
+        ('construction-inrush.jpg', 'image/jpeg'),
+        ('construction-collapse.jpg', 'image/jpeg'),
+        ('construction-ventilation.jpg', 'image/jpeg'),
+        ('construction-access.jpg', 'image/jpeg'),
+        ('jikeng-views.png', 'image/png'),
+        ('jikeng-standby.jpg', 'image/jpeg'),
+        ('jikeng-ignition.jpg', 'image/jpeg'),
+        ('jikeng-closure.jpg', 'image/jpeg'),
+        ('jikeng-smoke.jpg', 'image/jpeg'),
+        ('jikeng-passage.jpg', 'image/jpeg'),
+        ('jikeng-guidance.jpg', 'image/jpeg'),
+        ('jikeng-inspection.jpg', 'image/jpeg'),
+        ('jikeng-reopen.jpg', 'image/jpeg'),
+        ('lighting-a04-fault.jpg', 'image/jpeg'),
+        ('cabinet-before.jpg', 'image/jpeg'),
+        ('cabinet-after.jpg', 'image/jpeg'),
+    )
+}
 MAX_BODY = 4_500_000
+ASSET_DIR = INDEX.parent / 'assets'
+for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
+             'mission-player.css', 'dispatch-studio.css'):
+    mime = 'text/css' if name.endswith('.css') else 'text/javascript'
+    EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
+for photo in EVIDENCE_DIR.glob('*.jpg'):
+    EVIDENCE_ROUTES['/assets/demo-evidence/' + photo.name] = (photo, 'image/jpeg')
 MAX_IMAGE = 3_200_000
 MAX_EVENTS = 20
 EVENTS = []
@@ -109,6 +143,14 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
             self.send_json(200, snapshot)
+        elif path in EVIDENCE_ROUTES:
+            file, mime = EVIDENCE_ROUTES[path]
+            try:
+                content = file.read_bytes()
+            except FileNotFoundError:
+                self.send_json(404, {'error': 'asset not found'})
+            else:
+                self.send_bytes(200, content, mime)
         else:
             self.send_json(404, {'error': 'not found'})
 
