@@ -86,6 +86,21 @@ class InvalidFrame(ValueError):
     pass
 
 
+class CaptureError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class Capture:
+    mime: str
+    data: bytes
+    requested_at: str
+    received_at: str
+    topic: str | None
+
+
 def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
@@ -176,8 +191,34 @@ def status_fields(data):
         result[name] = value if type(value) is int and 0 <= value < 2**63 else None
     for name in ('fps', 'age_s'):
         value = data.get(name)
-        result[name] = value if type(value) in (int, float) and 0 <= value <= 2**53 else None
+        result[name] = (value if isinstance(value, (int, float)) and
+                        not isinstance(value, bool) and 0 <= value <= 2**53 else None)
     return result
+
+
+def read_body(response, limit, timeout):
+    if response.length is not None and response.length > limit:
+        raise OverflowError('robot response exceeds size limit')
+    deadline = time.monotonic() + timeout
+    payload = bytearray()
+    while len(payload) <= limit:
+        if time.monotonic() >= deadline:
+            raise TimeoutError('robot response body timed out')
+        chunk = response.read1(min(64 * 1024, limit + 1 - len(payload)))
+        if not chunk:
+            break
+        payload.extend(chunk)
+    if len(payload) > limit:
+        raise OverflowError('robot response exceeds size limit')
+    if response.length not in (0, None):
+        raise ValueError('incomplete robot response body')
+    return bytes(payload)
+
+
+def read_status(response, timeout):
+    if response.status != 200:
+        raise ValueError(f'robot status returned HTTP {response.status}')
+    return status_fields(json.loads(read_body(response, MAX_STATUS_BYTES, timeout)))
 
 
 class RobotGateway:
@@ -188,8 +229,8 @@ class RobotGateway:
         self._stopped = threading.Event()
         self._sockets = set()
         self._threads = []
-        self._frame = None
-        self._arrivals = deque(maxlen=512)
+        self._frame: Frame | None = None
+        self._arrivals: deque[float] = deque(maxlen=512)
         self._accepted = self._rejected = 0
         self._connection_sequence = 0
         self._status = {}
@@ -251,23 +292,8 @@ class RobotGateway:
             try:
                 with self._request('/api/status', 'application/json') as response:
                     reachable = True
-                    if response.status != 200:
-                        raise ValueError(f'robot status returned HTTP {response.status}')
-                    payload = bytearray()
-                    deadline = time.monotonic() + self.config.read_timeout
-                    while len(payload) <= MAX_STATUS_BYTES:
-                        if time.monotonic() >= deadline:
-                            raise TimeoutError('robot status body timed out')
-                        chunk = response.read1(min(8192, MAX_STATUS_BYTES + 1 - len(payload)))
-                        if not chunk:
-                            break
-                        payload.extend(chunk)
-                    if len(payload) > MAX_STATUS_BYTES:
-                        raise ValueError('robot status body is too large')
-                    if response.length not in (0, None):
-                        raise ValueError('incomplete robot status body')
-                    data = status_fields(json.loads(payload))
-            except (OSError, http.client.HTTPException, ValueError, RecursionError) as exc:
+                    data = read_status(response, self.config.read_timeout)
+            except (OSError, http.client.HTTPException, ValueError, OverflowError, RecursionError) as exc:
                 error = str(exc)
             with self._changed:
                 if self._stopped.is_set():
@@ -330,11 +356,11 @@ class RobotGateway:
         return now - self._frame.received if self._frame else None
 
     def _available_frame(self, now):
-        age = self._frame_age(now)
-        if (not self._stopped.is_set() and self._http_reachable and self._status.get('fresh') is True and
-                self._stream_state == 'streaming' and age is not None and
-                age <= self.config.max_frame_age and self._frame.sequence > self._connection_sequence):
-            return self._frame
+        frame = self._frame
+        if (frame is not None and not self._stopped.is_set() and self._http_reachable and
+                self._status.get('fresh') is True and self._stream_state == 'streaming' and
+                now - frame.received <= self.config.max_frame_age and frame.sequence > self._connection_sequence):
+            return frame
         return None
 
     def status(self):
@@ -384,6 +410,59 @@ class RobotGateway:
     def latest(self):
         with self._changed:
             return self._available_frame(time.monotonic())
+
+    def _capture_status(self):
+        with self._request('/api/status', 'application/json') as response:
+            try:
+                status = read_status(response, self.config.read_timeout)
+            except (ValueError, OverflowError, RecursionError) as exc:
+                raise CaptureError('source_status', '无法确认机器人图像新鲜度') from exc
+        age = status['age_s']
+        if age is not None and age > self.config.max_frame_age:
+            raise CaptureError('stale', '机器人摄像头画面已过期')
+        if not status['fresh']:
+            raise CaptureError('no_image', '机器人摄像头暂无有效图像')
+        if age is None:
+            raise CaptureError('source_status', '机器人状态未提供可用的图像帧龄')
+        return status
+
+    def capture(self) -> Capture:
+        """Read the bridge's current original image. Status probes qualify the source."""
+        if not self.config.enabled:
+            raise CaptureError('disabled', '机器人接入未启用')
+        requested_at = utc_now()
+        started = time.monotonic()
+        try:
+            before = self._capture_status()
+            with self._request('/api/frame', 'image/jpeg, image/png') as response:
+                if response.status in (404, 409, 410, 503):
+                    raise CaptureError('no_image', '机器人当前没有可抓拍的有效图像')
+                if response.status != 200:
+                    raise CaptureError('upstream', f'机器人抓拍接口返回 HTTP {response.status}')
+                mime = response.headers.get_content_type()
+                if (mime not in ('image/jpeg', 'image/png') or
+                        response.headers.get('Content-Encoding', 'identity').lower() != 'identity'):
+                    raise CaptureError('invalid_image', '机器人抓拍响应的图像类型无效')
+                length = response.headers.get('Content-Length')
+                if length is not None and (not length.isascii() or not length.isdecimal() or len(length) > 12):
+                    raise CaptureError('invalid_image', '机器人抓拍响应的图像长度无效')
+                data = read_body(response, MAX_FRAME_BYTES, self.config.read_timeout)
+                received_at = utc_now()
+            if not (valid_jpeg(data) if mime == 'image/jpeg' else valid_png(data)):
+                raise CaptureError('invalid_image', '机器人抓拍返回了空白或无效图像')
+            if before['age_s'] + time.monotonic() - started > self.config.max_frame_age:
+                raise CaptureError('stale', '抓拍响应超过图像有效期')
+            after = self._capture_status()
+        except OverflowError as exc:
+            raise CaptureError('too_large', '机器人抓拍图像超过 32 MiB') from exc
+        except TimeoutError as exc:
+            raise CaptureError('timeout', '机器人抓拍连接或读取超时') from exc
+        except OSError as exc:
+            raise CaptureError('offline', '机器人接口不可达') from exc
+        except (http.client.HTTPException, ValueError) as exc:
+            raise CaptureError('upstream', '机器人抓拍响应不完整或无法读取') from exc
+        topic = before['topic'] if before['topic'] == after['topic'] else None
+        return Capture(mime, data, requested_at, received_at, topic)
 
     def wait_for_frame(self, after, timeout):
         deadline = time.monotonic() + timeout

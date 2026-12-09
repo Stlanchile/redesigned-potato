@@ -19,6 +19,10 @@ writeFileSync(preload, `
   const stats = window.cameraTest = {active: 0, opens: 0, peak: 0, statusReads: 0, urls: new Set()};
   const fetchOriginal = window.fetch;
   window.fetch = (input, options) => {
+    if (input === '/api/events' && options?.method === 'POST' && stats.failNextEvidenceReport) {
+      stats.failNextEvidenceReport = false;
+      return Promise.resolve(new Response(JSON.stringify({error: '模拟事件写入失败'}), {status: 500}));
+    }
     if (/^\\/api\\/robots(?:$|\\/.*\\/status$)/.test(input)) stats.statusReads++;
     if (!/^\\/api\\/robots\\/.*\\/stream$/.test(input)) return fetchOriginal(input, options);
     stats.opens++; stats.active++; stats.peak = Math.max(stats.peak, stats.active);
@@ -119,13 +123,82 @@ async function openSeat(url) {
   };
 }
 
+async function verifyEvidence(seat) {
+  const click = name => seat.exec(`document.querySelector('.inspection-evidence [data-evidence="${name}"]').click()`);
+  const state = () => seat.exec(`(() => {
+    const dialog = document.querySelector('.inspection-evidence');
+    const image = dialog.querySelector('img');
+    return {
+      open: dialog.open, feedback: dialog.querySelector('[role=status]').textContent,
+      image: image.getAttribute('src'), width: image.naturalWidth,
+      source: dialog.querySelector('[data-evidence=source]').textContent,
+      eventCount: document.querySelectorAll('.feed-grid [data-event]').length,
+      eventKpi: Number(document.querySelector('.kpi-grid .kpi-value')?.textContent),
+      details: document.querySelector('.detail-layout')?.textContent,
+      detailImage: document.querySelector('.detail-layout .evidence-image img')?.getAttribute('src')
+    };
+  })()`);
+  const initial = await state();
+  await seat.click('capture');
+  const captured = await eventually(state, value => /抓拍成功/.test(value.feedback) && value.width === 96,
+    'inspection capture and original PNG preview');
+  assert.match(captured.image, /^\/api\/evidence\/EV-[0-9A-F]{32}\/image$/);
+  assert.equal(captured.source, 'Mock 测试机器人');
+  assert.equal(captured.eventCount, initial.eventCount);
+  await eventually(() => seat.exec("document.querySelector('.inspection-evidence [name=category]').options.length"),
+    count => count > 1, 'inspection categories');
+  await seat.exec(`(() => {
+    const form = document.querySelector('.inspection-evidence form');
+    for (const [key, value] of Object.entries({
+      mission_id: 'M-100', inspection_point_id: 'P02-LIN', category: 'lining_crack',
+      description: 'Browser test observation', risk_level: 'medium', reported_by: '值班员'
+    })) form.elements.namedItem(key).value = value;
+  })()`);
+  await click('save');
+  await eventually(state, value => /登记信息均已保存/.test(value.feedback), 'save annotation without event');
+  assert.equal((await state()).eventCount, initial.eventCount);
+  await click('close');
+  await seat.click('evidence');
+  await eventually(() => seat.exec("document.querySelector('.inspection-evidence [name=description]').value"),
+    value => value === 'Browser test observation', 'reopen saved annotation');
+  await seat.exec('window.cameraTest.failNextEvidenceReport = true');
+  await click('report');
+  const failed = await eventually(state, value => /上报失败，原图已保存，可重试/.test(value.feedback),
+    'report failure keeps captured evidence');
+  assert.equal(failed.image, captured.image);
+  assert.equal(failed.eventCount, initial.eventCount);
+  await seat.exec(`(() => {
+    const report = document.querySelector('.inspection-evidence [data-evidence=report]');
+    report.click();
+    report.click();
+  })()`);
+  const sent = await eventually(state, value => /上报成功/.test(value.feedback), 'report retry');
+  assert.equal(sent.eventCount, initial.eventCount + 1);
+  assert.equal(sent.eventKpi, initial.eventKpi + 1);
+  await click('event');
+  const detail = await eventually(state, value => value.detailImage === captured.image, 'original linked in event detail');
+  assert.match(detail.details, /Browser test observation/);
+  assert.match(detail.details, /Mock 抓拍/);
+  assert.match(detail.details, /中台接收时间/);
+  assert.match(detail.details, /开始分析/);
+  await seat.exec(`(() => {
+    for (let step = 0; step < 14; step++) document.querySelector('[data-action=analysis-step]').click();
+  })()`);
+  const order = await eventually(state, value => /工单草案已生成/.test(value.details), 'existing work order draft');
+  assert.match(order.details, /协同分析完成/);
+  await seat.exec("document.querySelector('#nav-home').click()");
+  await eventually(state, value => value.eventCount === initial.eventCount + 1, 'event feed count persists after navigation');
+  console.log('Evidence preview, draft, safe retry, event detail and dashboard stats passed');
+}
+
 async function main() {
   let mock = await runPython(['tests/mock_robot.py', '--port', '0']);
   const port = new URL(mock.url).port;
   const server = await runPython(['server.py', '--port', '0'], {
     ROBOT_ID: 'MOCK-TRON1', ROBOT_ENABLED: 'true', ROBOT_BASE_URL: mock.url, ROBOT_SOURCE: 'mock',
     ROBOT_STATUS_INTERVAL: '0.15', ROBOT_CONNECT_TIMEOUT: '0.5', ROBOT_READ_TIMEOUT: '1',
-    ROBOT_MAX_FRAME_AGE: '1.5', ROBOT_RECONNECT_MAX_DELAY: '0.5'
+    ROBOT_MAX_FRAME_AGE: '1.5', ROBOT_RECONNECT_MAX_DELAY: '0.5',
+    EVIDENCE_DATA_DIR: path.join(profile, 'inspection-evidence-data')
   });
   console.log('Mock Robot and dashboard are listening');
   const home = await openSeat(server.url);
@@ -187,6 +260,7 @@ async function main() {
   for (const seat of [home, patrol]) {
     await eventually(seat.state, view => ready(view) && /^PNG/.test(view.codec) && view.width === 96, 'PNG recovery');
   }
+  await verifyEvidence(home);
   await stopPython(mock.child);
   mock = await runPython(['tests/mock_robot.py', '--port', port, '--scenario', 'stale']);
   const stale = await eventually(home.state, view => view.state === '图像过期' && !view.image, 'stale image is cleared');

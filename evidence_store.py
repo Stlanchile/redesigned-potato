@@ -1,0 +1,244 @@
+"""Durable original images, inspection annotations, and event associations."""
+import hashlib
+import itertools
+import os
+import re
+import sqlite3
+import tempfile
+import threading
+import uuid
+from contextlib import closing, contextmanager, suppress
+from datetime import datetime
+from pathlib import Path
+
+from robot_gateway import Capture, RobotConfig, utc_now
+
+EVIDENCE_ID = re.compile(r'EV-[0-9A-F]{32}\Z')
+CATEGORIES = {
+    'lining_crack': '衬砌裂缝', 'water_leak': '渗漏水', 'lining_damage': '衬砌破损',
+    'road_obstacle': '路面障碍物', 'fire_facility': '消防设施异常', 'lighting': '照明设施异常',
+    'evacuation_passage': '疏散通道异常', 'other': '其他异常',
+}
+RISKS = {'unassessed': '未评估', 'low': '低', 'medium': '中', 'high': '高'}
+SCHEMA_PATH = Path(__file__).with_name('evidence_schema.sql')
+SELECT = """
+    SELECT evidence.*, evidence_events.id AS event_id, evidence_events.reported_at
+    FROM evidence LEFT JOIN evidence_events USING (evidence_id)
+"""
+FIELD_SIZES = {
+    'mission_id': 100, 'inspection_point_id': 100, 'category': 32,
+    'description': 800, 'risk_level': 16, 'reported_by': 64,
+}
+
+
+class EvidenceConflict(Exception):
+    pass
+
+
+def validate_annotation(payload, *, report=False):
+    if payload.keys() - FIELD_SIZES.keys():
+        raise ValueError('存在未知的证据登记字段')
+    data = {}
+    for key, value in payload.items():
+        if value is not None:
+            if not isinstance(value, str) or len(value) > FIELD_SIZES[key]:
+                raise ValueError(f'{key} 必须为不超过 {FIELD_SIZES[key]} 字符的文本')
+            value.encode('utf-8')
+            value = value.strip()
+        data[key] = (value or '') if key == 'description' else (value or None)
+    if data.get('category') is not None and data['category'] not in CATEGORIES:
+        raise ValueError('请选择有效的异常类别')
+    if data.get('risk_level') is not None and data['risk_level'] not in RISKS:
+        raise ValueError('请选择有效的初步风险等级')
+    if report and not all(data.get(field) for field in ('inspection_point_id', 'category', 'description', 'risk_level')):
+        raise ValueError('上报前需填写巡检点位、异常类别、异常描述和初步风险等级')
+    return data
+
+
+class EvidenceStore:
+    def __init__(self, root: str | Path):
+        self.root = Path(root).resolve()
+        self.database = self.root / 'evidence.sqlite3'
+        self._init_lock = threading.Lock()
+        self._initialized = False
+
+    def _initialize(self):
+        with self._init_lock:
+            if self._initialized:
+                return
+            self.root.mkdir(parents=True, exist_ok=True)
+            with closing(sqlite3.connect(self.database)) as db:
+                db.executescript(SCHEMA_PATH.read_text(encoding='utf-8'))
+            self._initialized = True
+
+    @contextmanager
+    def _db(self, *, write=False):
+        if not write and not self.database.exists():
+            yield None
+            return
+        self._initialize()
+        with closing(sqlite3.connect(self.database, isolation_level=None)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute('PRAGMA foreign_keys = ON')
+            if write:
+                db.execute('BEGIN IMMEDIATE')
+            with db:
+                yield db
+
+    def _path(self, relative):
+        path = (self.root / relative).resolve()
+        if not path.is_relative_to(self.root):
+            raise OSError('evidence path escaped the configured directory')
+        return path
+
+    def _save_file(self, robot_id: str, capture: Capture) -> str:
+        stamp = datetime.fromisoformat(capture.received_at.replace('Z', '+00:00'))
+        relative = Path(robot_id) / stamp.strftime('%Y-%m-%d')
+        directory = self._path(relative)
+        directory.mkdir(parents=True, exist_ok=True)
+        stem = stamp.strftime('%Y-%m-%d-%H-%M-%S')
+        extension = '.jpg' if capture.mime == 'image/jpeg' else '.png'
+        temp = dest = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=directory, prefix='.capture-', delete=False) as output:
+                temp = Path(output.name)
+                output.write(capture.data)
+                output.flush()
+                os.fsync(output.fileno())
+            for index in itertools.count():
+                suffix = f'_{index:02d}' if index else ''
+                name = stem + suffix + extension
+                try:
+                    os.link(temp, directory / name)
+                    dest = directory / name
+                    break
+                except FileExistsError:
+                    continue
+            if hasattr(os, 'O_DIRECTORY'):
+                fd = os.open(directory, os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            return (relative / name).as_posix()
+        except OSError:
+            if dest is not None:
+                with suppress(OSError):
+                    dest.unlink()
+            raise
+        finally:
+            if temp is not None:
+                with suppress(OSError):
+                    temp.unlink()
+
+    @staticmethod
+    def _record(row):
+        if row is None:
+            return None
+        result = dict(row)
+        result['status'] = 'reported' if result['event_id'] else 'captured'
+        result['image_url'] = '/api/evidence/' + result['evidence_id'] + '/image'
+        return result
+
+    @staticmethod
+    def _find(db, evidence_id):
+        return db.execute(SELECT + ' WHERE evidence.evidence_id = ?', (evidence_id,)).fetchone()
+
+    def capture(self, config: RobotConfig, capture: Capture):
+        evidence_id = 'EV-' + uuid.uuid4().hex.upper()
+        origin = 'mock_robot' if config.source == 'mock' else 'real_robot'
+        digest = hashlib.sha256(capture.data).hexdigest()
+        relative = None
+        try:
+            with self._db(write=True) as db:
+                relative = self._save_file(config.robot_id, capture)
+                db.execute("""
+                    INSERT INTO evidence (
+                        evidence_id, robot_id, source_type, source_topic, capture_requested_at,
+                        received_at, mime_type, file_size, sha256, file_path
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (evidence_id, config.robot_id, origin, capture.topic, capture.requested_at,
+                      capture.received_at, capture.mime, len(capture.data), digest, relative))
+                record = self._record(self._find(db, evidence_id))
+        except (OSError, sqlite3.Error):
+            if relative is not None:
+                with suppress(OSError):
+                    self._path(relative).unlink()
+            raise
+        return record
+
+    def list(self, limit, offset):
+        with self._db() as db:
+            if db is None:
+                return []
+            rows = db.execute(SELECT + ' ORDER BY received_at DESC, evidence_id DESC LIMIT ? OFFSET ?',
+                              (limit, offset))
+            return [self._record(row) for row in rows]
+
+    def get(self, evidence_id):
+        with self._db() as db:
+            return self._record(self._find(db, evidence_id)) if db is not None else None
+
+    def read_image(self, evidence_id):
+        record = self.get(evidence_id)
+        if record is None:
+            return None
+        with self._path(record['file_path']).open('rb') as image:
+            data = image.read(record['file_size'] + 1)
+        if len(data) != record['file_size'] or hashlib.sha256(data).hexdigest() != record['sha256']:
+            raise OSError('stored evidence image failed its integrity check')
+        return record['mime_type'], data
+
+    @staticmethod
+    def _annotate(db, evidence_id, values, current):
+        updated = {key: values.get(key, current[key]) for key in FIELD_SIZES}
+        db.execute("""
+            UPDATE evidence SET mission_id = ?, inspection_point_id = ?, category = ?,
+                description = ?, risk_level = ?, reported_by = ?, location_source = ?
+            WHERE evidence_id = ?
+        """, (*updated.values(), 'manual' if updated['inspection_point_id'] else None, evidence_id))
+
+    def annotate(self, evidence_id, values):
+        with self._db(write=True) as db:
+            row = self._find(db, evidence_id)
+            if row is None:
+                return None
+            if row['event_id']:
+                raise EvidenceConflict('证据已关联事件，登记内容已锁定')
+            self._annotate(db, evidence_id, values, row)
+            return self._record(self._find(db, evidence_id))
+
+    @staticmethod
+    def _event(record):
+        return {
+            'id': record['event_id'], 'evidence_id': record['evidence_id'], 'source': record['robot_id'],
+            'source_type': record['source_type'], 'location': record['inspection_point_id'],
+            'title': CATEGORIES[record['category']] + ' · 人工上报', 'time': record['reported_at'],
+            'image_url': record['image_url'], 'received_at': record['received_at'],
+            'description': record['description'], 'mission_id': record['mission_id'],
+            'category': record['category'], 'category_label': CATEGORIES[record['category']],
+            'risk_level': record['risk_level'], 'risk_label': RISKS[record['risk_level']],
+            'reported_by': record['reported_by'], 'location_source': record['location_source'],
+            'status': 'pending_review',
+        }
+
+    def report(self, evidence_id, values):
+        with self._db(write=True) as db:
+            row = self._find(db, evidence_id)
+            if row is None:
+                return None, False
+            if row['event_id']:
+                if any(row[key] != value for key, value in values.items()):
+                    raise EvidenceConflict('该证据已用其他登记内容上报')
+                return self._event(self._record(row)), False
+            self._annotate(db, evidence_id, values, row)
+            db.execute('INSERT INTO evidence_events VALUES (?, ?, ?)',
+                       ('EVT-API-' + uuid.uuid4().hex[:12].upper(), evidence_id, utc_now()))
+            return self._event(self._record(self._find(db, evidence_id))), True
+
+    def events(self):
+        with self._db() as db:
+            if db is None:
+                return []
+            rows = db.execute(SELECT + ' WHERE evidence_events.id IS NOT NULL ORDER BY reported_at, event_id')
+            return [self._event(self._record(row)) for row in rows]

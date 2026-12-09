@@ -28,7 +28,8 @@ def png_image():
 PNG = png_image()
 SCENARIOS = ('jpeg', 'png', 'idle', 'heartbeat', 'stale', 'disconnect', 'recover', 'silent',
              'bad-length', 'bad-type', 'bad-heartbeat', 'bad-image', 'bad-png', 'truncated',
-             'status-error', 'bad-status')
+             'status-error', 'bad-status', 'capture-stale', 'capture-invalid', 'capture-empty',
+             'capture-type', 'capture-too-large', 'capture-frame-unavailable')
 
 
 class MockHandler(BaseHTTPRequestHandler):
@@ -62,13 +63,28 @@ class MockHandler(BaseHTTPRequestHandler):
                 'fresh': fresh, 'frames': mock.frames, 'rejected': 0, 'fps': 12 if fresh else 0,
                 'codec': ('png' if kind == 2 else 'jpeg') if fresh else None,
                 'ros_format': 'mock compressed', 'frame_bytes': len(image) if fresh else 0,
-                'age_s': 0.02 if fresh else None, 'topic': '/camera0/color/image_raw/compressed',
+                'age_s': (60 if scenario == 'capture-stale' else 0.02) if fresh else None,
+                'topic': '/camera0/color/image_raw/compressed',
                 'ros_version': 2, 'last_error': 'mock camera idle' if not fresh else '',
                 'save_dir': '/mock/unused'
             }).encode())
         elif self.path == '/api/frame':
-            self.send_data(503, b'{}') if scenario == 'idle' else self.send_data(
-                200, image, 'image/png' if kind == 2 else 'image/jpeg')
+            with mock.lock:
+                mock.frame_requests += 1
+            if scenario in ('idle', 'capture-frame-unavailable'):
+                self.send_data(503, b'{}')
+            elif scenario == 'capture-too-large':
+                self.close_connection = True
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/jpeg')
+                self.send_header('Content-Length', str(32 * 1024 * 1024 + 1))
+                self.send_header('Connection', 'close')
+                self.end_headers()
+            else:
+                payload = {'capture-invalid': b'\xff\xd8\xffgarbage\xff\xd9',
+                           'capture-empty': b''}.get(scenario, image)
+                mime = 'image/png' if kind == 2 or scenario == 'capture-type' else 'image/jpeg'
+                self.send_data(200, payload, mime)
         elif self.path == '/stream':
             self.stream()
         else:
@@ -150,6 +166,7 @@ class MockRobot(ThreadingHTTPServer):
         self.scenario = scenario
         self.interval = interval
         self.frames = self.connections = self.active = self.peak = 0
+        self.frame_requests = 0
 
     def choose(self, scenario):
         with self.lock:

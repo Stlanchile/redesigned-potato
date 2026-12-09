@@ -58,7 +58,7 @@
   }
 
   class RobotCamera {
-    constructor() {
+    constructor(points) {
       this.root = document.createElement('section');
       this.root.className = 'panel robot-camera';
       this.root.setAttribute('aria-label', '机器人实时感知');
@@ -80,6 +80,8 @@
             <div class="robot-camera-status">
               <span class="tag" data-camera="state" role="status"></span>
               <div class="robot-camera-actions">
+                <button type="button" class="small" data-camera="capture" disabled>现场抓拍</button>
+                <button type="button" class="small" data-camera="evidence">证据上报</button>
                 <button type="button" class="small" data-camera="reconnect">重新连接</button>
                 <button type="button" class="small" data-camera="fullscreen" disabled>全屏预览</button>
               </div>
@@ -116,6 +118,10 @@
       this.parts = Object.fromEntries(
         Array.from(this.root.querySelectorAll('[data-camera]'), el => [el.dataset.camera, el])
       );
+      this.evidence = new window.InspectionEvidence(points, () =>
+        this.mode === 'live' && this.status?.enabled && this.endpoint ? this.endpoint + '/capture' : null);
+      this.parts.capture.addEventListener('click', () => this.evidence.open(true));
+      this.parts.evidence.addEventListener('click', () => this.evidence.open());
 
       this.hasHttp = /^https?:$/.test(location.protocol);
       this.mode = this.hasHttp ? 'live' : 'demo';
@@ -171,6 +177,7 @@
       this.session = null;
       clearTimeout(this.pollTimer);
       this.stopStream();
+      this.evidence.close();
       if (this.dialog.open) this.dialog.close();
     }
 
@@ -342,6 +349,10 @@
       put(p.identity, identity && !demo ? `${identity.name} · ${identity.id} · D435i` : 'TRON1 · D435i');
       put(p.state, STATES[state]);
       p.state.dataset.tone = state;
+      p.capture.hidden = demo;
+      p.capture.disabled = !status?.enabled;
+      p.evidence.hidden = !this.hasHttp;
+      if (this.evidence.dialog.open) this.evidence.updateControls();
       p.reconnect.hidden = demo;
       p.fullscreen.disabled = !picture;
       p.metrics.hidden = demo;
@@ -374,8 +385,8 @@
   }
 
   let camera;
-  window.mountRobotCamera = slot => {
-    if (slot && !camera) camera = new RobotCamera();
+  window.mountRobotCamera = (slot, points) => {
+    if (slot && !camera) camera = new RobotCamera(points);
     camera?.mount(slot);
   };
 })();

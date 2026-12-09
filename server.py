@@ -5,16 +5,20 @@ import base64
 import binascii
 import json
 import logging
+import os
 import re
 import signal
+import sqlite3
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
-from robot_gateway import HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
+from evidence_store import CATEGORIES, EVIDENCE_ID, RISKS, EvidenceConflict, EvidenceStore, validate_annotation
+from robot_gateway import CaptureError, HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
 EVIDENCE_DIR = INDEX.parent / 'assets' / 'demo-evidence'
@@ -47,18 +51,21 @@ EVIDENCE_ROUTES = {
 MAX_BODY = 4_500_000
 ASSET_DIR = INDEX.parent / 'assets'
 for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
-             'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css'):
+             'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css',
+             'inspection-evidence.js', 'inspection-evidence.css'):
     mime = 'text/css' if name.endswith('.css') else 'text/javascript'
     EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
 for photo in EVIDENCE_DIR.glob('*.jpg'):
     EVIDENCE_ROUTES['/assets/demo-evidence/' + photo.name] = (photo, 'image/jpeg')
 MAX_IMAGE = 3_200_000
 MAX_EVENTS = 20
-EVENTS = []
-CHARTS = {}
+EVENTS: list[dict[str, Any]] = []
+CHARTS: dict[str, Any] = {}
 CHART_REVISION = 0
 LOCK = threading.Lock()
 IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
+DEFAULT_EVIDENCE_ROOT = INDEX.parent / 'data' / 'evidence'
+EVIDENCE_ROUTE = re.compile(r'/api/evidence/(EV-[0-9A-F]{32})(/image)?\Z')
 
 def parse_image(value):
     if not isinstance(value, str) or len(value) > MAX_BODY:
@@ -123,6 +130,8 @@ def parse_charts(data):
 
 
 class Handler(BaseHTTPRequestHandler):
+    server: 'RoadWatchServer'
+
     def send_bytes(self, status, content, mime):
         self.send_response(status)
         self.send_header('Content-Type', mime)
@@ -136,19 +145,29 @@ class Handler(BaseHTTPRequestHandler):
         self.send_bytes(status, json.dumps(data, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
 
     def do_GET(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
         if path in ('/', '/index.html'):
             self.send_bytes(200, INDEX.read_bytes(), 'text/html; charset=utf-8')
         elif path == '/api/events':
             with LOCK:
                 events = list(EVENTS)
-            self.send_json(200, {'mode': 'demo', 'events': events})
+            try:
+                reported = self.server.evidence.events()
+            except (OSError, sqlite3.Error) as exc:
+                self.evidence_storage_error(exc)
+                return
+            events.extend(reported)
+            events.sort(key=lambda event: datetime.fromisoformat(event['time']).astimezone(timezone.utc))
+            self.send_json(200, {'mode': 'mixed' if reported else 'demo', 'events': events})
         elif path == '/api/charts':
             with LOCK:
                 snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
             self.send_json(200, snapshot)
         elif path == '/api/robots' or path.startswith('/api/robots/'):
             self.serve_robot(path)
+        elif path == '/api/evidence' or path.startswith('/api/evidence/'):
+            self.serve_evidence(path, url.query)
         elif path in EVIDENCE_ROUTES:
             file, mime = EVIDENCE_ROUTES[path]
             try:
@@ -159,6 +178,43 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_bytes(200, content, mime)
         else:
             self.send_json(404, {'error': 'not found'})
+
+    def evidence_storage_error(self, error):
+        logging.getLogger(__name__).error('Evidence storage failed: %s', error)
+        self.send_json(500, {'error': '中台证据存储失败，请重试', 'code': 'storage_error'})
+
+    def serve_evidence(self, path, query):
+        store = self.server.evidence
+        try:
+            if path == '/api/evidence':
+                params = parse_qs(query, keep_blank_values=True)
+                limit = int(params.get('limit', ['50'])[0])
+                offset = int(params.get('offset', ['0'])[0])
+                if not 1 <= limit <= 100 or not 0 <= offset <= 2**31 - 1:
+                    raise ValueError
+                result = {'evidence': store.list(limit, offset), 'categories': CATEGORIES, 'risk_levels': RISKS}
+                image = False
+            else:
+                match = EVIDENCE_ROUTE.fullmatch(path)
+                if not match:
+                    self.send_json(404, {'error': 'evidence not found'})
+                    return
+                evidence_id, image_suffix = match.groups()
+                image = bool(image_suffix)
+                result = store.read_image(evidence_id) if image else store.get(evidence_id)
+        except ValueError:
+            self.send_json(400, {'error': 'limit 或 offset 无效'})
+            return
+        except (OSError, sqlite3.Error) as exc:
+            self.evidence_storage_error(exc)
+            return
+        if result is None:
+            self.send_json(404, {'error': '证据不存在'})
+        elif image:
+            mime, content = result
+            self.send_bytes(200, content, mime)
+        else:
+            self.send_json(200, result)
 
     def serve_robot(self, path):
         gateway = self.server.robot
@@ -216,26 +272,62 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             pass
 
-    def do_POST(self):
-        path = urlsplit(self.path).path
-        if path not in ('/api/events', '/api/charts'):
-            self.send_json(404, {'error': 'not found'})
-            return
+    def read_json(self, limit):
         if self.headers.get_content_type() != 'application/json':
             self.send_json(415, {'error': 'Content-Type must be application/json'})
-            return
+            return None
         try:
             size = int(self.headers.get('Content-Length', '0'))
         except ValueError:
             self.send_json(400, {'error': 'invalid Content-Length'})
-            return
-        if not 0 < size <= MAX_BODY:
+            return None
+        if not 0 < size <= limit:
             self.send_json(413, {'error': 'request body too large or empty'})
-            return
+            return None
         try:
             data = json.loads(self.rfile.read(size).decode('utf-8'))
             if not isinstance(data, dict):
                 raise ValueError('request must be a JSON object')
+        except (ValueError, RecursionError) as exc:
+            self.send_json(400, {'error': str(exc)})
+            return None
+        return data
+
+    def do_PATCH(self):
+        match = EVIDENCE_ROUTE.fullmatch(urlsplit(self.path).path)
+        if not match or match.group(2):
+            self.send_json(404, {'error': 'not found'})
+            return
+        data = self.read_json(8192)
+        if data is None:
+            return
+        try:
+            record = self.server.evidence.annotate(match.group(1), validate_annotation(data))
+        except ValueError as exc:
+            self.send_json(400, {'error': str(exc)})
+        except EvidenceConflict as exc:
+            self.send_json(409, {'error': str(exc)})
+        except (OSError, sqlite3.Error) as exc:
+            self.evidence_storage_error(exc)
+        else:
+            self.send_json(200, record) if record else self.send_json(404, {'error': '证据不存在'})
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        robot = self.server.robot
+        if path == f'/api/robots/{robot.config.robot_id}/capture':
+            self.capture_evidence()
+            return
+        if path not in ('/api/events', '/api/charts'):
+            self.send_json(404, {'error': 'not found'})
+            return
+        data = self.read_json(MAX_BODY)
+        if data is None:
+            return
+        if path == '/api/events' and 'evidence_id' in data:
+            self.report_evidence(data)
+            return
+        try:
             if path == '/api/charts':
                 self.write_charts(*parse_charts(data))
                 return
@@ -255,6 +347,47 @@ class Handler(BaseHTTPRequestHandler):
             del EVENTS[:-MAX_EVENTS]
         self.send_json(201, {'id': event['id'], 'status': 'accepted', 'mode': 'demo'})
 
+    def capture_evidence(self):
+        if self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'):
+            self.send_json(400, {'error': '抓拍接口需要空请求体'})
+            return
+        robot = self.server.robot
+        try:
+            image = robot.capture()
+            evidence = self.server.evidence.capture(robot.config, image)
+        except CaptureError as exc:
+            code = {
+                'offline': 503, 'disabled': 503, 'stale': 409, 'no_image': 409,
+                'timeout': 504,
+            }.get(exc.code, 502)
+            self.send_json(code, {'error': str(exc), 'code': exc.code})
+        except (OSError, sqlite3.Error) as exc:
+            self.evidence_storage_error(exc)
+        else:
+            self.send_json(201, evidence)
+
+    def report_evidence(self, data):
+        evidence_id = data.pop('evidence_id')
+        if not isinstance(evidence_id, str) or not EVIDENCE_ID.fullmatch(evidence_id):
+            self.send_json(400, {'error': '证据编号无效'})
+            return
+        try:
+            event, created = self.server.evidence.report(evidence_id, validate_annotation(data, report=True))
+        except ValueError as exc:
+            self.send_json(400, {'error': str(exc)})
+        except EvidenceConflict as exc:
+            self.send_json(409, {'error': str(exc)})
+        except (OSError, sqlite3.Error) as exc:
+            self.evidence_storage_error(exc)
+        else:
+            if event is None:
+                self.send_json(404, {'error': '证据不存在'})
+            else:
+                self.send_json(201 if created else 200, {
+                    'id': event['id'], 'status': 'accepted', 'event': event,
+                    'mode': 'mock' if event['source_type'] == 'mock_robot' else 'real',
+                })
+
     def write_charts(self, action, charts, revision, force):
         global CHART_REVISION
         with LOCK:
@@ -270,7 +403,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(409 if stale else 200, snapshot)
 
 class RoadWatchServer(ThreadingHTTPServer):
-    def __init__(self, address, robot_config):
+    def __init__(self, address, robot_config, evidence_root=None):
+        if evidence_root is None:
+            evidence_root = os.environ.get('EVIDENCE_DATA_DIR') or DEFAULT_EVIDENCE_ROOT
+        self.evidence = EvidenceStore(evidence_root)
         super().__init__(address, Handler)
         self.robot = RobotGateway(robot_config)
         self.robot.start()
