@@ -9931,10 +9931,14 @@ void main() {
     if(button.dataset.rw5Cmd&&dispatchHost?.contains(button))dispatchNext(button.dataset.rw5Cmd);
   });
 
-  // Reuse data from the previous demo without breaking links to its sample events.
+  // Rename legacy seed locations while preserving reported event locations.
+  const legacySeedIds=new Set(['EVT-26001','EVT-26002','EVT-26003']);
   let migrated=false;
-  for(const e of events)if(typeof e.location==='string'&&e.location.startsWith('ST-01')){
-    e.location=e.location.replace('ST-01','团山隧道');migrated=true;
+  for(const e of events){
+    if(legacySeedIds.has(e.id)&&typeof e.location==='string'&&e.location.startsWith('ST-01 · ')){
+      e.location=e.location.replace('ST-01','团山隧道');
+      migrated=true;
+    }
   }
   if(migrated)save();
   applyRoute(true);
