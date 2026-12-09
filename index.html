@@ -1203,12 +1203,14 @@ button.toast-action-btn {
 </style>
 <link rel="stylesheet" href="assets/mission-player.css">
 <link rel="stylesheet" href="assets/dispatch-studio.css">
+<link rel="stylesheet" href="assets/robot-camera.css">
 <script src="assets/patrol-photos.js"></script>
 <script src="assets/patrol-film.js"></script>
 <script src="assets/dispatch-studio.js"></script>
 <script src="assets/mission-player.js"></script>
+<script src="assets/robot-camera.js"></script>
 </head><body>
-<header class="topbar"><div class="brand"><div class="brand-logo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L8 5h8l5 13M9 18l3-7 3 7M3 18h18"/><path d="M12 3v2M5 8l-2-2m16 2 2-2"/></svg></div><div><strong>路域智巡</strong><small>ROADWATCH · 智能交通 AI 平台</small></div></div><nav class="nav" aria-label="主导航"><button data-action="home" id="nav-home"></button><button data-action="current" id="nav-current"></button><button data-action="messages" id="nav-messages"></button><button data-action="knowledge" id="nav-knowledge"></button></nav><div class="top-meta"><span class="demo-pill">DEMO · 演示模式</span><span class="mode"><span class="dot live"></span><span id="connection-text">本地演示</span></span><span id="clock" class="clock"></span></div></header>
+<header class="topbar"><div class="brand"><div class="brand-logo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L8 5h8l5 13M9 18l3-7 3 7M3 18h18"/><path d="M12 3v2M5 8l-2-2m16 2 2-2"/></svg></div><div><strong>路域智巡</strong><small>ROADWATCH · 智能交通 AI 平台</small></div></div><nav class="nav" aria-label="主导航"><button data-action="home" id="nav-home"></button><button data-action="current" id="nav-current"></button><button data-action="messages" id="nav-messages"></button><button data-action="knowledge" id="nav-knowledge"></button></nav><div class="top-meta"><span class="demo-pill">DEMO · 业务演示</span><span class="mode"><span class="dot live"></span><span id="connection-text">本地演示</span></span><span id="clock" class="clock"></span></div></header>
 <main id="app" class="page"></main><div id="overlay"></div><div id="toast-area" aria-live="polite"></div>
 <script>
 'use strict';
@@ -1351,6 +1353,7 @@ function miniAgents(){return `<div class="agent-overview">${AGENTS.map(a=>`<div 
 function eventImage(e,featured=false){return `<div class="event-image"><img src="${imgFor(e)}" alt="${esc(e.title)}${e.sample?'（模拟样本）':''}"><span class="image-label"><span class="dot"></span>${esc(e.source)} · ${e.sample?'样本':'图片上报'}</span><span class="image-status">${badge(e)}</span><span class="img-sample">${e.sample?'团山隧道 · 喻家湖路侧':'上报图片 · 未推理'}</span><span class="img-time">${esc(timeShort(e.time))}</span></div>`}
 function eventCard(e,featured=false){return `<article class="event-card ${featured?'featured':''}" role="button" tabindex="0" data-event="${esc(e.id)}" aria-label="查看 ${esc(e.title)}">${eventImage(e,featured)}<div class="event-info"><div class="event-title"><b>${esc(e.title)}</b>${featured?`<span class="tag ${e.sample?'warn':'demo'}">${esc(scenario(e).kind)}</span>`:''}</div><p>${esc(scenario(e).desc)}</p><div class="event-foot">${icon('map','sm')}<span>${esc(e.location)}</span><span class="arrow-link">查看处置 ${icon('chevron','sm')}</span></div></div></article>`}
 function dashboard(){const t=totals(),shown=events.filter(e=>filter==='all'||statusKey(e)===filter);return `<div class="page-heading"><div><div class="eyebrow">OPERATIONS CENTER / 01</div><h1>智能交通 AI 指挥中心</h1><p>多源感知 · 智能决策与任务下发 · 持续复盘与风险关注</p></div><div class="heading-actions"><span class="badge-status"><span class="dot live-dot"></span> ${connected?'本地上报接口已连接':'本地演示 · 无需联网'}</span><button class="ghost icon-only" data-action="reset" title="重置演示" aria-label="重置演示">${icon('refresh','sm')}</button><button class="primary" data-action="upload">${icon('upload')}机器人上报</button></div></div>
+<div data-robot-camera-slot></div>
 <div class="dashboard-grid"><section class="column"><div class="section-title"><h2>${icon('dashboard','sm')} 运行态势</h2><span class="label">团山隧道 · 喻家湖路侧 · 东湖通道</span></div><div class="kpi-grid">${kpi('检测事件',t.all,'scan','#2869bf','#e8f1fd','当前会话事件')}${kpi('待处置',t.pending+t.processing,'clock','#008e93','#e4f7f5','待分析 / 审批 / 复核')}${kpi('已闭环',t.closed,'check','#21835b','#e8f6ed',`闭环率 ${t.all?Math.round(t.closed/t.all*100):0}%`)}</div>
 <div class="panel agents-panel"><div class="panel-h"><div><h3>三大智能体</h3><div class="subtitle">感知 → 决策 → 复盘</div></div><span class="tag demo">模拟运行</span></div>${miniAgents()}</div>
 ${workOrderStrip()}
@@ -7476,6 +7479,7 @@ void main() {
     const whole=deltaLabel(total), totalRate=i=>number(pct(total.counts[i],total.visits[i]))+'%';
     return `<div class="rw-overview">
       ${window.missionOverview()}
+      <div data-robot-camera-slot></div>
       <h2 class="mission-period-title">团山隧道 · 周期巡检态势</h2>
       <section class="rw-scoreline" aria-label="隧道巡检概况">
         <div><small>最近完整周期</small><b>${p.recent}</b><span>对比 ${p.old}</span></div>
@@ -9877,7 +9881,7 @@ void main() {
     dispatchNav.classList.toggle('selected',selected);
     dispatchNav.setAttribute('aria-current',selected?'page':'false');
   };
-  render=function(){
+  function renderWorkspace(){
     if(workspace!=='missionShow'&&missionPlayer){missionPlayer.destroy();missionPlayer=null;missionHost=null}
     if(workspace!=='dispatch')unmountJk();
     if(workspace==='dispatchMaintenance'){renderNav();mountDispatch();return}
@@ -9898,6 +9902,10 @@ void main() {
     }
     if(workspace==='dispatch'){renderNav();mountJk();return}
     oldRenderDispatch();
+  }
+  render=function(){
+    renderWorkspace();
+    window.mountRobotCamera?.(app.querySelector('[data-robot-camera-slot]'));
   };
   applyRoute=function(force=false){
     const [page,scenario,risk]=location.hash.slice(1).split('/');

@@ -4,13 +4,17 @@ import argparse
 import base64
 import binascii
 import json
+import logging
 import re
+import signal
 import threading
 import uuid
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from robot_gateway import HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
 EVIDENCE_DIR = INDEX.parent / 'assets' / 'demo-evidence'
@@ -43,7 +47,7 @@ EVIDENCE_ROUTES = {
 MAX_BODY = 4_500_000
 ASSET_DIR = INDEX.parent / 'assets'
 for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
-             'mission-player.css', 'dispatch-studio.css'):
+             'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css'):
     mime = 'text/css' if name.endswith('.css') else 'text/javascript'
     EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
 for photo in EVIDENCE_DIR.glob('*.jpg'):
@@ -143,6 +147,8 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
             self.send_json(200, snapshot)
+        elif path == '/api/robots' or path.startswith('/api/robots/'):
+            self.serve_robot(path)
         elif path in EVIDENCE_ROUTES:
             file, mime = EVIDENCE_ROUTES[path]
             try:
@@ -153,6 +159,62 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_bytes(200, content, mime)
         else:
             self.send_json(404, {'error': 'not found'})
+
+    def serve_robot(self, path):
+        gateway = self.server.robot
+        if path == '/api/robots':
+            self.send_json(200, {'robots': [gateway.status()]})
+            return
+        prefix = '/api/robots/' + gateway.config.robot_id + '/'
+        endpoint = path[len(prefix):] if path.startswith(prefix) else None
+        if endpoint == 'status':
+            self.send_json(200, gateway.status())
+        elif endpoint not in ('frame', 'stream'):
+            self.send_json(404, {'error': 'robot or endpoint not found'})
+        elif not gateway.config.enabled:
+            self.send_json(503, {'error': 'robot gateway is disabled'})
+        elif endpoint == 'stream':
+            self.serve_robot_stream(gateway)
+        else:
+            frame = gateway.latest()
+            if frame is None:
+                self.send_json(503, {'error': 'no fresh robot frame available'})
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', IMAGE_TYPES[frame.kind][1])
+            self.send_header('Content-Length', str(len(frame.data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('X-Frame-Sequence', str(frame.sequence))
+            self.send_header('X-Frame-Received-At', frame.received_at)
+            self.end_headers()
+            self.wfile.write(frame.data)
+
+    def serve_robot_stream(self, gateway):
+        self.close_connection = True
+        self.connection.settimeout(5)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', STREAM_TYPE)
+            self.send_header('Cache-Control', 'no-store, no-transform')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('X-Accel-Buffering', 'no')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+            sequence = 0
+            while True:
+                frame, stopped = gateway.wait_for_frame(sequence, timeout=1)
+                if stopped:
+                    break
+                if frame is None:
+                    self.wfile.write(HEARTBEAT)
+                else:
+                    self.wfile.write(HEADER.pack(frame.kind, len(frame.data)))
+                    self.wfile.write(frame.data)
+                    sequence = frame.sequence
+                    del frame
+        except (ConnectionError, TimeoutError):
+            pass
 
     def do_POST(self):
         path = urlsplit(self.path).path
@@ -207,15 +269,37 @@ class Handler(BaseHTTPRequestHandler):
             snapshot['error'] = 'chart revision changed'
         self.send_json(409 if stale else 200, snapshot)
 
+class RoadWatchServer(ThreadingHTTPServer):
+    def __init__(self, address, robot_config):
+        super().__init__(address, Handler)
+        self.robot = RobotGateway(robot_config)
+        self.robot.start()
+
+    def server_close(self):
+        if hasattr(self, 'robot'):
+            self.robot.close()
+        super().server_close()
+
+
+def stop_on_sigterm(_signum, _frame):
+    raise KeyboardInterrupt
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
+    try:
+        robot_config = RobotConfig.from_env()
+    except ValueError as exc:
+        parser.error(str(exc))
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     if args.host not in ('127.0.0.1', 'localhost'):
         print('WARNING: demo server has no authentication or TLS. Use an isolated trusted LAN only.')
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f'RoadWatch Demo: http://{args.host}:{args.port}/', flush=True)
+    server = RoadWatchServer((args.host, args.port), robot_config)
+    signal.signal(signal.SIGTERM, stop_on_sigterm)
+    print(f'RoadWatch Demo: http://{args.host}:{server.server_port}/', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

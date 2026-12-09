@@ -1,0 +1,28 @@
+.robot-camera { margin-bottom: 14px; }
+.robot-camera-head { flex-wrap: wrap; gap: 8px; }
+.robot-camera-body { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; padding: 0 14px 14px; }
+.robot-camera-view { position: relative; min-width: 0; min-height: 180px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #132a39; color: #d5e5ee; }
+.robot-camera-body .robot-camera-view { height: clamp(200px, 24vw, 350px); }
+.robot-camera-view img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.robot-camera-source { position: absolute; top: 10px; left: 10px; padding: 4px 8px; border-radius: 6px; background: #152e40e8; color: white; font-size: 12px; }
+.robot-camera-empty { padding: 14px; text-align: center; }
+.robot-camera-details { min-width: 0; display: grid; align-content: start; gap: 12px; }
+.robot-camera-status, .robot-camera-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.robot-camera-status { justify-content: space-between; min-height: 32px; }
+.robot-camera-status .tag { background: #edf2f6; color: #405d70; white-space: normal; }
+.robot-camera-status .tag[data-tone="live"] { background: #e7f5ef; color: #1a7650; }
+.robot-camera-status .tag[data-tone="offline"], .robot-camera-status .tag[data-tone="stale"],
+.robot-camera-status .tag[data-tone="camera_unavailable"] { background: #fff0db; color: #85470b; }
+.robot-camera-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 10px; margin: 0; border: 1px solid #e0eaf0; border-radius: 8px; }
+.robot-camera-metrics dt { font-size: 12px; color: #4d687b; }
+.robot-camera-metrics dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.robot-camera-error { font-size: 12px; margin: 0; color: #85470b; overflow-wrap: anywhere; }
+.robot-camera-details a { color: #09697a; justify-self: start; font-weight: 650; }
+.robot-camera [hidden], .robot-camera-fullscreen [hidden] { display: none; }
+.robot-camera-fullscreen { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 10px; border: 0; background: #102431; color: #e3edf2; }
+.robot-camera-fullscreen[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.robot-camera-fullscreen-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.robot-camera-fullscreen .robot-camera-view { min-height: 0; }
+@media (max-width: 700px) {
+  .robot-camera-body { grid-template-columns: 1fr; }
+}
