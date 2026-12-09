@@ -40,15 +40,20 @@ EVIDENCE_DATA_DIR=/srv/roadwatch/evidence python3 server.py --host 127.0.0.1
 
 | 请求 | 成功响应 |
 |---|---|
-| `POST /api/robots/{robot_id}/capture` | 空请求体。HTTP 201 返回完整证据记录 |
+| `POST /api/robots/{robot_id}/capture` | 空请求体，携带 `X-RoadWatch-Capture: 1`。HTTP 201 返回完整证据记录 |
 | `GET /api/evidence?limit=50&offset=0` | HTTP 200，按接收时间倒序的 `evidence` 列表和 `categories`、`risk_levels` 字典。每页 1–100 条 |
 | `GET /api/evidence/{evidence_id}` | HTTP 200 返回证据记录 |
 | `GET /api/evidence/{evidence_id}/image` | HTTP 200 返回原始 JPEG／PNG 字节和相应 Content-Type |
 | `PATCH /api/evidence/{evidence_id}` | JSON 人工登记字段，允许部分更新。HTTP 200 返回保存后的证据 |
 | `POST /api/events` | JSON 中传 `evidence_id` 及人工登记字段。首次返回 HTTP 201，重复提交同一登记内容返回 HTTP 200，均含原事件 `id`、`status`、`mode` 和 `event` |
 | `GET /api/events` | 合并持久化证据事件与旧接口的进程内上传事件。证据事件含 `image_url`、`received_at`、`evidence_id`，初始 `status` 为 `pending_review` |
+| `GET /api/events?after=0&limit=100` | 增量读取证据事件及最近旧图片上报。将响应的 `next_cursor` 和 `legacy_cursor` 分别作为下次请求的 `after` 和 `legacy_after`。`has_more` 为 `true` 时继续翻页 |
 
-抓拍错误响应为 `{"error":"…","code":"…"}`。接入关闭或设备离线返回 `503`，图像过期或无有效图像返回 `409`，上游状态或图像响应无效返回 `502`，连接或读取超时返回 `504`。存储失败返回 `500`。非法业务字段返回 `400`，未知证据返回 `404`。已上报证据编辑、同证据用不同登记内容再次上报返回 `409`；完全相同内容的重试保留同一个事件编号。
+抓拍请求缺少标记头或跨源访问时返回 `403 capture_origin`。反向代理需保留浏览器访问的 `Host`。接入关闭或设备离线返回 `503`，图像过期或无有效图像返回 `409`，上游状态或图像响应无效返回 `502`，连接或读取超时返回 `504`。存储失败返回 `500`。
+
+事件初次上报时校验原图。文件缺失或校验失败返回 `409 evidence_image_invalid`。非法业务字段返回 `400`，未知证据返回 `404`。已上报证据编辑、同证据用不同登记内容再次上报返回 `409`。完全相同内容的重试保留同一个事件编号和原始登记。
+
+证据库不可读时，事件接口仍返回当前可读取的旧图片上报，并附带 `evidence_error: "storage_error"`。增量请求的证据游标保持原位，恢复后继续读取。界面中的事件时间统一显示为上海时间，原图接收时间保留显式 UTC 标记。
 
 抓拍记录示例字段包括 `evidence_id`、`robot_id`、`source_type`、`source_topic`、`capture_requested_at`、`received_at`、`source_capture_time`、`mime_type`、`file_size`、`sha256`、`file_path`、`image_url` 和 `status`。当 `ROBOT_SOURCE=mock` 时，`source_type` 为 `mock_robot`，页面明确显示 Mock 来源。
 
@@ -87,7 +92,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 xvfb-run -a electron --disable-gpu tests/robot_camera_browser.cjs
 ```
 
-本次 Python 自动化测试通过 19 项。覆盖 V0.2 视频回归和 V0.3 JPEG／PNG 原图字节、同秒并发抓拍、离线、过期、无效及超大响应、磁盘和事务失败、并发去重、按证据编号读取原图、重启查询和旧客户端兼容。Electron 38.3.0 中的 Chromium 已验证抓拍、草稿、上报失败后重试、事件计数、原图详情及 14 步流程生成的工单草案。
+Python 自动化测试包含 23 项。覆盖视频回归、原图字节、同秒并发抓拍、请求来源、过期、异常图像、原图校验、存储故障隔离、增量游标、并发去重和旧客户端兼容。Electron 38.3.0 中的 Chromium 验收覆盖断线后的新帧等待、双席位增量同步、事件时区、草稿和工单流程。
 
 仓库没有独立的构建、Lint 或类型检查配置。本次完成 Python 编译、JavaScript 语法检查、改动脚本的 ESLint 检查、四个应用 Python 文件的 mypy 检查和 `git diff --check`。
 

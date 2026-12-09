@@ -27,8 +27,14 @@ writeFileSync(preload, `
     if (!/^\\/api\\/robots\\/.*\\/stream$/.test(input)) return fetchOriginal(input, options);
     stats.opens++; stats.active++; stats.peak = Math.max(stats.peak, stats.active);
     options.signal.addEventListener('abort', () => stats.active--, {once: true});
-    return fetchOriginal(input, options).then(response => {
+    return fetchOriginal(input, options).then(async response => {
       if (!response.ok || !response.body) return response;
+      if (stats.holdStream) {
+        await new Promise((resolve, reject) => {
+          stats.resumeStream = resolve;
+          options.signal.addEventListener('abort', () => reject(options.signal.reason), {once: true});
+        });
+      }
       const splitter = new TransformStream({
         transform(chunk, output) {
           output.enqueue(chunk.subarray(0, 2));
@@ -123,7 +129,7 @@ async function openSeat(url) {
   };
 }
 
-async function verifyEvidence(seat) {
+async function verifyEvidence(seat, otherSeat) {
   const click = name => seat.exec(`document.querySelector('.inspection-evidence [data-evidence="${name}"]').click()`);
   const state = () => seat.exec(`(() => {
     const dialog = document.querySelector('.inspection-evidence');
@@ -134,6 +140,7 @@ async function verifyEvidence(seat) {
       source: dialog.querySelector('[data-evidence=source]').textContent,
       eventCount: document.querySelectorAll('.feed-grid [data-event]').length,
       eventKpi: Number(document.querySelector('.kpi-grid .kpi-value')?.textContent),
+      heading: document.querySelector('.detail-heading p')?.textContent,
       details: document.querySelector('.detail-layout')?.textContent,
       detailImage: document.querySelector('.detail-layout .evidence-image img')?.getAttribute('src')
     };
@@ -181,6 +188,14 @@ async function verifyEvidence(seat) {
   assert.match(detail.details, /Mock 抓拍/);
   assert.match(detail.details, /中台接收时间/);
   assert.match(detail.details, /开始分析/);
+  const shanghaiTime = await seat.exec(`(async () => {
+    const feed = await (await fetch('/api/events')).json();
+    const event = feed.events.find(item => item.image_url === ${JSON.stringify(captured.image)});
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23'
+    }).format(new Date(event.time));
+  })()`);
+  assert.ok(detail.heading.includes(shanghaiTime));
   await seat.exec(`(() => {
     for (let step = 0; step < 14; step++) document.querySelector('[data-action=analysis-step]').click();
   })()`);
@@ -188,6 +203,9 @@ async function verifyEvidence(seat) {
   assert.match(order.details, /协同分析完成/);
   await seat.exec("document.querySelector('#nav-home').click()");
   await eventually(state, value => value.eventCount === initial.eventCount + 1, 'event feed count persists after navigation');
+  await otherSeat.exec("document.querySelector('#nav-home').click()");
+  await eventually(() => otherSeat.exec(`document.querySelector('.feed-grid img[src="${captured.image}"]') !== null`),
+    Boolean, 'second seat receives event via incremental feed');
   console.log('Evidence preview, draft, safe retry, event detail and dashboard stats passed');
 }
 
@@ -255,12 +273,18 @@ async function main() {
   console.log('Mode switching, fullscreen, manual reconnect and resource cleanup passed');
 
   await stopPython(mock.child);
-  await eventually(home.state, view => view.state === '离线' && !view.image, 'offline stays offline');
+  await eventually(home.state, view => view.state === '离线' && !view.image && !view.active && !view.urls,
+    'offline releases the previous video');
+  await home.exec('cameraTest.holdStream = true');
   mock = await runPython(['tests/mock_robot.py', '--port', port, '--scenario', 'png']);
+  await eventually(home.state, view => view.state === '等待视频帧' && !view.image && view.active === 1,
+    'reconnected status waits for a new frame');
+  await eventually(() => home.exec("typeof cameraTest.resumeStream === 'function'"), Boolean, 'new stream is held');
+  await home.exec('cameraTest.holdStream = false; cameraTest.resumeStream()');
   for (const seat of [home, patrol]) {
     await eventually(seat.state, view => ready(view) && /^PNG/.test(view.codec) && view.width === 96, 'PNG recovery');
   }
-  await verifyEvidence(home);
+  await verifyEvidence(home, patrol);
   await stopPython(mock.child);
   mock = await runPython(['tests/mock_robot.py', '--port', port, '--scenario', 'stale']);
   const stale = await eventually(home.state, view => view.state === '图像过期' && !view.image, 'stale image is cleared');

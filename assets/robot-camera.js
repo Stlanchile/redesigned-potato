@@ -215,14 +215,17 @@
             return;
           }
         }
+        if (status.state !== 'live' || (this.status && status.reconnects !== this.status.reconnects)) {
+          this.stopStream();
+        }
         this.status = status;
         this.identity = {id: status.id, name: status.name, source: status.source};
         this.statusError = '';
         this.endpoint = '/api/robots/' + encodeURIComponent(status.id);
-        if (status.enabled && !this.stream && !this.retryTimer) this.connectStream(session);
-        if (!status.enabled) this.stopStream();
+        if (status.state === 'live' && !this.stream && !this.retryTimer) this.connectStream(session);
       } catch (error) {
         if (session.signal.aborted) return;
+        this.stopStream();
         this.status = null;
         this.statusError = error.message;
       }
@@ -258,7 +261,7 @@
           this.stopStream();
           this.retryTimer = setTimeout(() => {
             this.retryTimer = null;
-            if (this.session === session && this.status?.enabled) this.connectStream(session);
+            if (this.session === session && this.status?.state === 'live') this.connectStream(session);
           }, 1000);
           this.paint();
         }

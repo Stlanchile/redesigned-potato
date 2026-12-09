@@ -17,7 +17,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from evidence_store import CATEGORIES, EVIDENCE_ID, RISKS, EvidenceConflict, EvidenceStore, validate_annotation
+from evidence_store import (
+    CATEGORIES, EVIDENCE_ID, RISKS, EvidenceConflict, EvidenceImageError, EvidenceStore, validate_annotation,
+)
 from robot_gateway import CaptureError, HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
@@ -66,6 +68,7 @@ LOCK = threading.Lock()
 IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
 DEFAULT_EVIDENCE_ROOT = INDEX.parent / 'data' / 'evidence'
 EVIDENCE_ROUTE = re.compile(r'/api/evidence/(EV-[0-9A-F]{32})(/image)?\Z')
+LEGACY_EVENT_ID = re.compile(r'EVT-API-[0-9A-F]{12}\Z')
 
 def parse_image(value):
     if not isinstance(value, str) or len(value) > MAX_BODY:
@@ -150,16 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/', '/index.html'):
             self.send_bytes(200, INDEX.read_bytes(), 'text/html; charset=utf-8')
         elif path == '/api/events':
-            with LOCK:
-                events = list(EVENTS)
-            try:
-                reported = self.server.evidence.events()
-            except (OSError, sqlite3.Error) as exc:
-                self.evidence_storage_error(exc)
-                return
-            events.extend(reported)
-            events.sort(key=lambda event: datetime.fromisoformat(event['time']).astimezone(timezone.utc))
-            self.send_json(200, {'mode': 'mixed' if reported else 'demo', 'events': events})
+            self.serve_event_feed(url.query)
         elif path == '/api/charts':
             with LOCK:
                 snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
@@ -182,6 +176,48 @@ class Handler(BaseHTTPRequestHandler):
     def evidence_storage_error(self, error):
         logging.getLogger(__name__).error('Evidence storage failed: %s', error)
         self.send_json(500, {'error': '中台证据存储失败，请重试', 'code': 'storage_error'})
+
+    def serve_event_feed(self, query):
+        params = parse_qs(query, keep_blank_values=True)
+        incremental = 'after' in params
+        cursor = 0
+        legacy_after = None
+        limit = 100
+        if incremental:
+            try:
+                cursor = int(params['after'][0])
+                limit = int(params.get('limit', ['100'])[0])
+                legacy_after = params.get('legacy_after', [None])[0]
+                if not 0 <= cursor <= 2**53 - 1 or not 1 <= limit <= 100:
+                    raise ValueError
+                if legacy_after is not None and not LEGACY_EVENT_ID.fullmatch(legacy_after):
+                    raise ValueError
+            except ValueError:
+                self.send_json(400, {'error': '事件游标或每页数量无效'})
+                return
+        with LOCK:
+            events = list(EVENTS)
+        legacy_cursor = events[-1]['id'] if events else None
+        if legacy_after is not None:
+            for index, event in enumerate(events):
+                if event['id'] == legacy_after:
+                    events = events[index + 1:]
+                    break
+        reported = []
+        delta = {'next_cursor': cursor, 'legacy_cursor': legacy_cursor, 'has_more': False} if incremental else {}
+        try:
+            if incremental:
+                reported, next_cursor, more = self.server.evidence.event_page(cursor, limit)
+                delta.update(next_cursor=next_cursor, has_more=more)
+            else:
+                reported = self.server.evidence.events()
+        except (OSError, sqlite3.Error) as exc:
+            logging.getLogger(__name__).error('Evidence event feed unavailable: %s', exc)
+            delta['evidence_error'] = 'storage_error'
+        events.extend(reported)
+        events.sort(key=lambda event: datetime.fromisoformat(
+            event.get('time_utc', event['time'])).astimezone(timezone.utc))
+        self.send_json(200, {'mode': 'mixed' if reported or cursor else 'demo', 'events': events, **delta})
 
     def serve_evidence(self, path, query):
         store = self.server.evidence
@@ -331,12 +367,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/charts':
                 self.write_charts(*parse_charts(data))
                 return
+            received_at = datetime.now(timezone.utc)
             event = {
                 'id': 'EVT-API-' + uuid.uuid4().hex[:12].upper(),
                 'source': field(data, 'source', 'TRON1-01', 64),
                 'location': field(data, 'location', 'ST-01 · 待确认点位', 100),
                 'title': field(data, 'title', '新上报图片 · 待分析', 120),
-                'time': datetime.now().astimezone().strftime('%Y-%m-%d %H:%M:%S'),
+                'time': received_at.astimezone().strftime('%Y-%m-%d %H:%M:%S'),
+                'time_utc': received_at.isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
                 'image': parse_image(data.get('image')),
             }
         except (ValueError, RecursionError) as exc:
@@ -348,6 +386,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(201, {'id': event['id'], 'status': 'accepted', 'mode': 'demo'})
 
     def capture_evidence(self):
+        # Require a non-simple request even when the caller supplies no Origin header.
+        origin = self.headers.get('Origin')
+        site = self.headers.get('Sec-Fetch-Site')
+        try:
+            origin_url = urlsplit(origin) if origin is not None else None
+            allowed_origin = origin_url is None or (
+                origin_url.scheme in ('http', 'https') and origin_url.hostname is not None and
+                origin_url.username is None and
+                not origin_url.path and not origin_url.query and not origin_url.fragment and
+                origin_url.netloc.lower() == self.headers.get('Host', '').lower()
+            )
+        except ValueError:
+            allowed_origin = False
+        if (self.headers.get('X-RoadWatch-Capture') != '1' or
+                site not in (None, 'same-origin') or not allowed_origin):
+            self.send_json(403, {'error': '抓拍请求须来自中台同源页面或带抓拍请求头的 API 客户端',
+                                 'code': 'capture_origin'})
+            return
         if self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'):
             self.send_json(400, {'error': '抓拍接口需要空请求体'})
             return
@@ -377,6 +433,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {'error': str(exc)})
         except EvidenceConflict as exc:
             self.send_json(409, {'error': str(exc)})
+        except EvidenceImageError as exc:
+            self.send_json(409, {'error': str(exc), 'code': 'evidence_image_invalid'})
         except (OSError, sqlite3.Error) as exc:
             self.evidence_storage_error(exc)
         else:

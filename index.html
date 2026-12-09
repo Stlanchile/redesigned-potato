@@ -1232,7 +1232,15 @@ cabinet:{title:'配电柜指示灯状态异常',location:'团山隧道 · P04 �
 water:{title:'排水区域疑似渗水痕迹',location:'团山隧道 · P03 排水设施',kind:'环境异常',desc:'排水区域墙面存在深色痕迹，需确认是否为持续渗水。',confidence:'88.3%',box:'疑似渗水 88.3%',perception:'示例检测结果：排水沟上方墙面出现深色水痕样区域，已记录点位。',evidence:'模拟视觉模型结果 · 88.3%（示例）',pTool:'detect_water_trace',pResult:'疑似水痕 · 待复核',decision:'单帧图片无法判断是否持续渗水或仅为历史水渍，建议对同一点位追加图像并人工检查排水状态。',dEvidence:'示例历史巡检记录：排水沟通畅；不能替代现场检查。',dTool:'compare_inspection_history',dResult:'形成追加检查建议',taskDraft:'生成排水设施复检工单，记录待复核项及现场图片。',taskTool:'draft_reinspection_order',taskResult:'排水工单草案',action:'复拍水痕区域 · 检查排水状态',verify:'模拟人工确认：排水复检结果已记录，事件关闭。'},
 upload:{title:'新上报图片 · 待分析',location:'团山隧道 · 待确认点位',kind:'待分析',desc:'机器人上报新图像，等待检测与人工复核。',confidence:'—',box:'',perception:'已接收并登记图像证据。当前 Demo 未接入真实视觉模型，无法自动识别图像中的异常。',evidence:'已登记上报元数据和图片；未执行模型推理。',pTool:'register_image_evidence',pResult:'图片已登记',decision:'当前缺少实际模型检测结果和专业知识依据，不能作出异常类别或风险判断。建议将图像提交人工复核。',dEvidence:'真实模型与知识库未接入；不推断图片内容。',dTool:'check_evidence_availability',dResult:'依据不足 · 请求人工确认',taskDraft:'生成通用图片复核工单草案，等待操作人员审批。',taskTool:'draft_manual_review',taskResult:'人工复核工单草案',action:'人工查看上报图片 · 回填实际检查结果',verify:'操作人员在 Demo 中确认流程结束；这不代表图片实际异常已经处置。'}};
 const BASE='roadwatch-web-demo-v042'; const stageLabels=['待分析','协同分析中','协同分析中','待审批','待复核','已闭环'];
-const currentTime=()=>new Date().toLocaleString('sv-SE',{hour12:false,timeZone:'Asia/Shanghai'}).replace('T',' ');const timeShort=t=>String(t||'').slice(11,19)||'--:--:--';
+const shanghaiClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium',hourCycle:'h23'});
+const currentTime=()=>shanghaiClock.format(new Date());
+function displayTime(value){
+  const time=String(value||'');
+  if(!/T.+(?:Z|[+-]\d\d:\d\d)$/.test(time))return time;
+  const instant=new Date(time);
+  return Number.isNaN(instant.getTime())?time:shanghaiClock.format(instant);
+}
+const timeShort=t=>displayTime(t).slice(11,19)||'--:--:--';
 function seed(){const ago=m=>new Date(Date.now()-m*60000).toLocaleString('sv-SE',{hour12:false,timeZone:'Asia/Shanghai'}).replace('T',' ');return [{id:'EVT-26001',sample:'crack',title:SCENARIOS.crack.title,location:SCENARIOS.crack.location,source:'TRON1-01',time:ago(4),stage:0,audit:[{label:'接收机器人模拟上报',time:ago(4)}]},{id:'EVT-26002',sample:'cabinet',title:SCENARIOS.cabinet.title,location:SCENARIOS.cabinet.location,source:'TRON1-01',time:ago(8),stage:3,audit:[{label:'接收机器人模拟上报',time:ago(8)},{label:'模拟协同分析完成，待人工审批',time:ago(7.9)}]},{id:'EVT-26003',sample:'water',title:SCENARIOS.water.title,location:SCENARIOS.water.location,source:'TRON1-01',time:ago(20),stage:5,audit:[{label:'接收机器人模拟上报',time:ago(20)},{label:'模拟处置已确认归档',time:ago(17)}]}]}
 let events;try{events=JSON.parse(localStorage.getItem(BASE)||'null');if(!Array.isArray(events))events=seed()}catch{events=seed()}
 for(const e of events)if(e.stage===1||e.stage===2){e.stage=0;delete e.knowledgeRefs;delete e.order}
@@ -1422,8 +1430,8 @@ function timeline(e){if(tab==='trace'){return `${stageMeter(e)}<div class="v4-ti
 
 function result(e){const s=scenario(e),o=orderFor(e);if(e.stage===5)return `<div class="decision-result success">${icon('check')}<div><b>模拟闭环已确认</b><p>${esc(s.verify)}</p>${o?`<button class="small" data-action="open-order">${icon('file','sm')}查看已归档工单</button>`:''}</div></div>`;if(e.stage===4)return `<div class="decision-result">${icon('clock')}<div><b>决策智能体 · ${esc(MESSAGE_STATES[orderState(e)])}</b><p>已模拟下发至 ${esc(recipient(o.recipient).name)} · 处置及回执状态见消息中心</p><button class="small" data-action="open-order">${icon('file','sm')}查看工单与回执</button></div></div>`;if(e.stage===3)return `<div class="decision-result approval">${icon('shield')}<div><b>决策智能体 · 待人工授权</b><p>工单草案已生成 · ${esc(recipient(o.recipient).name)} · 等待操作员确认</p><button class="small" data-action="open-order">${icon('file','sm')}查看 / 调整工单</button></div></div>`;return `<div class="decision-result">${icon('info')}<div><b>${running.has(e.id)?'智能体协同处理中':'等待协同分析'}</b><p>${running.has(e.id)?'按阶段展示图像感知、知识库检索、工程研判、任务草案及复盘关注建议。':'启动后展示检测、任务方案和历史关联分析。'}</p></div></div>`}
 function actions(e){const busy=running.has(e.id);let action=e.stage===0||e.stage<3?`<button class="primary" data-action="run" ${busy?'disabled':''}>${icon('play','sm')}${busy?'运行中…':'启动协同处置'}</button>`:e.stage===3?`<button class="small" data-action="run">${icon('refresh','sm')}重新分析</button><button class="primary" data-action="approve">${icon('check','sm')}授权决策智能体下发</button>`:e.stage===4?`<button class="primary" data-action="open-order">${icon('file','sm')}进入消息中心</button>${orderFor(e).feedback?`<button class="teal" data-action="close-event">${icon('check','sm')}确认复核闭环</button>`:''}`:`<button class="small" data-action="copy">${icon('copy','sm')}复制摘要</button><button class="primary" data-action="home">${icon('back','sm')}返回指挥中心</button>`;return `<div class="actions"><span class="action-caption">${icon('shield','sm')} 人机协同 · 全程留痕</span><div class="action-buttons">${action}</div></div>`}
-function detail(e){const s=scenario(e);return `<div class="page-heading detail-heading"><div><div class="eyebrow">OPERATIONS CENTER / EVENT DISPOSITION</div><div class="detail-title"><button class="ghost icon-only back" data-action="home" aria-label="返回指挥中心">${icon('back')}</button><h1>${esc(e.title)}</h1>${badge(e)}</div><p><span class="mono">${esc(e.id)}</span> &nbsp;·&nbsp; ${esc(e.location)} &nbsp;·&nbsp; ${esc(e.time)}</p></div><div class="heading-actions"><button data-action="export">${icon('download','sm')}导出事件</button><button data-action="home">${icon('dashboard','sm')}返回指挥中心</button></div></div>
-<div class="detail-layout"><section class="column"><div class="panel evidence-panel"><div class="panel-h"><div><h2>现场检测证据</h2><div class="subtitle">${e.sample?'模拟机器人采集图像':isRobotEvidence(e)?evidenceSource(e)+' · 原图':'机器人 / 本地上报图像'}</div></div><div class="flex">${e.sample?`<button class="small ${annotation?'active':''}" data-action="annotation">${icon('scan','sm')}${!isMarked(e)?'检测标注 待生成':annotation?'检测标注 开':'检测标注 关'}</button>`:''}<span class="tag demo">${e.sample?'模拟样本':'上报图片'}</span></div></div><div class="evidence-image" data-rw-evidence="${esc(e.sample||'')}"><img src="${imgFor(e)}" alt="${esc(e.title)}"><span class="image-label"><span class="dot"></span>${esc(e.source)} · ${e.sample?'模拟采集':'图像证据'}</span>${detectionOverlay(e)}<span class="img-sample">${e.sample?'团山隧道 · 喻家湖路侧':'上报图片 · 未连接识别模型'}</span><span class="img-time">${esc(timeShort(e.time))}</span><button class="expand small" data-action="expand">${icon('expand','sm')} 查看原图</button></div><div class="evidence-caption"><div><strong>图像证据 · ${esc(e.evidence_id||e.id)}</strong>${esc(!isMarked(e)&&e.sample?"已接收原始图像，等待感知智能体生成模拟检测结果。":s.desc)}<div class="caption-detail">${e.sample?'标注和置信度为示例值，不能作为实际风险判断依据。':'当前仅展示图像与上报元数据，不自动识别图片内容。'}</div></div><span class="tag ${e.sample?'warn':'demo'}">${esc(s.kind)}</span></div><div class="meta-grid"><div class="meta-cell"><small>上报终端</small><strong class="mono">${esc(e.source)}</strong></div><div class="meta-cell"><small>巡检点位</small><strong>${esc(e.location)}</strong></div><div class="meta-cell"><small>${e.sample?'示例模型置信度':'检测置信度'}</small><strong>${isMarked(e)?s.confidence:"—"}</strong></div><div class="meta-cell"><small>${isRobotEvidence(e)?'中台接收时间（UTC）':'采集时间'}</small><strong class="mono">${esc(e.received_at||e.time)}</strong></div>${isRobotEvidence(e)?`<div class="meta-cell"><small>巡检任务 / 点位来源</small><strong>${esc(e.mission_id||'未关联任务')} · 人工标注</strong></div><div class="meta-cell"><small>初步风险 / 上报人员</small><strong>${esc(e.risk_label)} · ${esc(e.reported_by||'未登记')}</strong></div>`:''}</div></div><div class="panel left-note"><div class="flex"><h3>${icon('clock','sm')} 关联历史记录</h3><span class="spacer"></span><span class="tag demo">近30天 · 演示</span></div>${historyFor(e).length?`<div class="history-list">${historyFor(e).slice(0,4).map(h=>`<div class="history-row"><span class="mono">${esc(h.id)}</span><span>${esc(h.date)}</span><span class="history-text">${esc(h.summary)}</span></div>`).join('')}</div>`:'<p>暂无同点位、同类别的可匹配历史记录。</p>'}</div>
+function detail(e){const s=scenario(e);return `<div class="page-heading detail-heading"><div><div class="eyebrow">OPERATIONS CENTER / EVENT DISPOSITION</div><div class="detail-title"><button class="ghost icon-only back" data-action="home" aria-label="返回指挥中心">${icon('back')}</button><h1>${esc(e.title)}</h1>${badge(e)}</div><p><span class="mono">${esc(e.id)}</span> &nbsp;·&nbsp; ${esc(e.location)} &nbsp;·&nbsp; ${esc(displayTime(e.time))}</p></div><div class="heading-actions"><button data-action="export">${icon('download','sm')}导出事件</button><button data-action="home">${icon('dashboard','sm')}返回指挥中心</button></div></div>
+<div class="detail-layout"><section class="column"><div class="panel evidence-panel"><div class="panel-h"><div><h2>现场检测证据</h2><div class="subtitle">${e.sample?'模拟机器人采集图像':isRobotEvidence(e)?evidenceSource(e)+' · 原图':'机器人 / 本地上报图像'}</div></div><div class="flex">${e.sample?`<button class="small ${annotation?'active':''}" data-action="annotation">${icon('scan','sm')}${!isMarked(e)?'检测标注 待生成':annotation?'检测标注 开':'检测标注 关'}</button>`:''}<span class="tag demo">${e.sample?'模拟样本':'上报图片'}</span></div></div><div class="evidence-image" data-rw-evidence="${esc(e.sample||'')}"><img src="${imgFor(e)}" alt="${esc(e.title)}"><span class="image-label"><span class="dot"></span>${esc(e.source)} · ${e.sample?'模拟采集':'图像证据'}</span>${detectionOverlay(e)}<span class="img-sample">${e.sample?'团山隧道 · 喻家湖路侧':'上报图片 · 未连接识别模型'}</span><span class="img-time">${esc(timeShort(e.time))}</span><button class="expand small" data-action="expand">${icon('expand','sm')} 查看原图</button></div><div class="evidence-caption"><div><strong>图像证据 · ${esc(e.evidence_id||e.id)}</strong>${esc(!isMarked(e)&&e.sample?"已接收原始图像，等待感知智能体生成模拟检测结果。":s.desc)}<div class="caption-detail">${e.sample?'标注和置信度为示例值，不能作为实际风险判断依据。':'当前仅展示图像与上报元数据，不自动识别图片内容。'}</div></div><span class="tag ${e.sample?'warn':'demo'}">${esc(s.kind)}</span></div><div class="meta-grid"><div class="meta-cell"><small>上报终端</small><strong class="mono">${esc(e.source)}</strong></div><div class="meta-cell"><small>巡检点位</small><strong>${esc(e.location)}</strong></div><div class="meta-cell"><small>${e.sample?'示例模型置信度':'检测置信度'}</small><strong>${isMarked(e)?s.confidence:"—"}</strong></div><div class="meta-cell"><small>${isRobotEvidence(e)?'中台接收时间（UTC）':'采集时间'}</small><strong class="mono">${esc(isRobotEvidence(e)?e.received_at:displayTime(e.time))}</strong></div>${isRobotEvidence(e)?`<div class="meta-cell"><small>巡检任务 / 点位来源</small><strong>${esc(e.mission_id||'未关联任务')} · 人工标注</strong></div><div class="meta-cell"><small>初步风险 / 上报人员</small><strong>${esc(e.risk_label)} · ${esc(e.reported_by||'未登记')}</strong></div>`:''}</div></div><div class="panel left-note"><div class="flex"><h3>${icon('clock','sm')} 关联历史记录</h3><span class="spacer"></span><span class="tag demo">近30天 · 演示</span></div>${historyFor(e).length?`<div class="history-list">${historyFor(e).slice(0,4).map(h=>`<div class="history-row"><span class="mono">${esc(h.id)}</span><span>${esc(h.date)}</span><span class="history-text">${esc(h.summary)}</span></div>`).join('')}</div>`:'<p>暂无同点位、同类别的可匹配历史记录。</p>'}</div>
 </section>
 <section class="column"><div class="panel right-panel"><div class="panel-h"><div><h2>智能体协同工作台</h2><div class="subtitle">感知检测 → 工程决策与知识增强 → 反思与预测</div></div><span class="tag demo">演示流程 · 非真实推理</span></div>${chain(e)}<div class="tabs" role="tablist">${[['trace','协同工作流'],['tools','工具调用记录']].map(([k,v])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}" class="${tab===k?'active':''}">${v}</button>`).join('')}</div>${timeline(e)}${result(e)}${actions(e)}${candidate(e)?`<div class="knowledge-status">${icon('layers','sm')}<span>维护经验 · ${candidate(e).status==='approved'?'已审核入库':candidate(e).status==='rejected'?'已拒绝':'等待审核入库'}</span><button data-action="knowledge" class="small">查看知识库</button></div>`:''}<p class="explain">逐步展示的内容为预编写的模拟研判摘要与工具返回，并非真实模型内部思维链。历史研判为本地规则，不代表真实预测或设备控制。</p></div><div class="panel audit-panel"><details><summary>事件审计日志</summary>${(e.audit||[]).slice(-5).reverse().map(x=>`<div class="audit-row"><span class="dot"></span><b>${esc(x.label)}</b><time>${esc(timeShort(x.time))}</time></div>`).join('')}</details></div></section></div><footer class="footer"><span>路域智巡 · 智能体事件处置工作台</span><span>原型流程演示 · 人工审批为演示确认 · 不触发真实设备动作</span></footer>`}
 function audit(e,label){(e.audit??=[]).push({label,time:currentTime()});save()}
@@ -1444,33 +1452,46 @@ async function submitImage(ev){ev.preventDefault();const file=document.getElemen
 function exportEvent(e){if(!e)return;const data={...e,mode:'demo',scenario:scenario(e),historical_analysis:reflection(e),knowledge_candidate:candidate(e),work_order:orderFor(e),demo_execution_summaries:[0,1,2].map(i=>({agent:AGENTS[i].name,steps:phaseSteps(e,i).slice(0,visibleSteps(e,i))})),decision_trace:records(e).filter((_,i)=>e.stage>i).map(r=>({agent:r.agent.name,tool:r.tool,result:r.result,summary:r.body,evidence:r.evidence})),image:imgFor(e)};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=e.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('事件 JSON 已导出。')}
 async function copySummary(e){const s=scenario(e);const text=`【演示事件 ${e.id}】\n${e.title}\n点位：${e.location}\n状态：${status(e)}\n感知：${s.perception}\n决策：${s.decision}\n任务：${s.taskDraft}\n复盘：${reflection(e).body}\n${s.verify}`;try{await navigator.clipboard.writeText(text);toast('处置摘要已复制。')}catch{const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();try{if(document.execCommand('copy'))toast('处置摘要已复制。');else toast('浏览器未允许复制，请使用导出事件。')}finally{a.remove()}}}
 function resetModal(){overlay.innerHTML=`<div class="modal-backdrop" data-dismiss="true"><section class="modal" role="dialog" aria-modal="true"><div class="panel-h"><h2>重置演示数据</h2><button class="ghost icon-only" data-action="dismiss">${icon('close')}</button></div><div class="modal-body"><p>恢复三个初始模拟事件，清除当前浏览器中新上报的图片、工单、消息与新增知识。服务端本次会话的上报事件仍可能重新同步。</p><div class="modal-footer"><button data-action="dismiss">取消</button><button class="primary" data-action="confirm-reset">确认重置</button></div></div></section></div>`}
-document.addEventListener('click',ev=>{const el=ev.target.closest('[data-action],[data-event],[data-range],[data-filter],[data-tab],[data-sample]');if(!el){if(ev.target.dataset.dismiss==='true')dismiss();return}if(el.dataset.event){goDetail(el.dataset.event);return}if(el.dataset.range){range=el.dataset.range;render();return}if(el.dataset.filter){filter=el.dataset.filter;render();return}if(el.dataset.tab){tab=el.dataset.tab;render();return}if(el.dataset.sample){createEvent(el.dataset.sample,null,'TRON1-01');dismiss();goHome();toast('模拟机器人上报成功，已创建新事件。');return}const a=el.dataset.action,e=current();switch(a){case'home':goHome();break;case'current':if(e){goDetail(e.id);return}if(events.length)goDetail(events[0].id);else toast('暂无可处置事件。');break;case'upload':uploadModal();break;case'knowledge':knowledgeModal();break;case'messages':navigate('messages');break;case'open-order':if(e)navigate('messages',orderFor(e)?.id);break;case'open-kb-item':navigate('knowledge',el.dataset.kbId);break;case'kb-add':knowledgeEditor();break;case'kb-edit':knowledgeEditor(el.dataset.kbId);break;case'kb-category':kbCategory=el.dataset.key;selectedKnowledge=null;render();break;case'kb-select':selectedKnowledge=el.dataset.kbId;setRouteHash('knowledge',selectedKnowledge);renderKnowledge();break;case'msg-status':msgStatus=el.dataset.key;selectedMessage=null;render();break;case'msg-select':selectedMessage=el.dataset.msgId;setRouteHash('messages',selectedMessage);renderMessages();break;case'draft-save':{const x=messageEvent();if(x&&saveDraft(x,true))render();break}case'msg-approve':approve(messageEvent());break;case'msg-ack':ackOrder(messageEvent());break;case'msg-feedback':submitFeedback(messageEvent());break;case'msg-example-feedback':{const x=messageEvent();if(x)document.getElementById('feedback-content').value=feedbackExample(x);break}case'msg-close':closeEvent(messageEvent());break;case'msg-read':readNotice(selectedMessage);break;case'kb-approve':reviewKnowledge(el.dataset.kbId,'approved');break;case'kb-reject':reviewKnowledge(el.dataset.kbId,'rejected');break;case'dismiss':dismiss();break;case'run':run(e);break;case'approve':approve(e);break;case'close-event':closeEvent(e);break;case'annotation':annotation=!annotation;render();break;case'expand':if(e)overlay.innerHTML=`<div class="lightbox" data-dismiss="true"><img src="${imgFor(e)}" alt="原始图像"><button data-action="dismiss">${icon('close')} 关闭</button></div>`;break;case'export':exportEvent(e);break;case'copy':copySummary(e);break;case'reset':resetModal();break;case'confirm-reset':events=seed();extraKnowledge=[];drillRead=false;running.clear();liveRuns.clear();openedLayers.clear();filter='all';kbCategory=kbState=msgStatus=msgKind='all';kbQuery=msgQuery='';selectedKnowledge=selectedMessage=activeId=null;save();dismiss();goHome();toast('演示数据已重置。');break}});
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-action],[data-event],[data-range],[data-filter],[data-tab],[data-sample]');if(!el){if(ev.target.dataset.dismiss==='true')dismiss();return}if(el.dataset.event){goDetail(el.dataset.event);return}if(el.dataset.range){range=el.dataset.range;render();return}if(el.dataset.filter){filter=el.dataset.filter;render();return}if(el.dataset.tab){tab=el.dataset.tab;render();return}if(el.dataset.sample){createEvent(el.dataset.sample,null,'TRON1-01');dismiss();goHome();toast('模拟机器人上报成功，已创建新事件。');return}const a=el.dataset.action,e=current();switch(a){case'home':goHome();break;case'current':if(e){goDetail(e.id);return}if(events.length)goDetail(events[0].id);else toast('暂无可处置事件。');break;case'upload':uploadModal();break;case'knowledge':knowledgeModal();break;case'messages':navigate('messages');break;case'open-order':if(e)navigate('messages',orderFor(e)?.id);break;case'open-kb-item':navigate('knowledge',el.dataset.kbId);break;case'kb-add':knowledgeEditor();break;case'kb-edit':knowledgeEditor(el.dataset.kbId);break;case'kb-category':kbCategory=el.dataset.key;selectedKnowledge=null;render();break;case'kb-select':selectedKnowledge=el.dataset.kbId;setRouteHash('knowledge',selectedKnowledge);renderKnowledge();break;case'msg-status':msgStatus=el.dataset.key;selectedMessage=null;render();break;case'msg-select':selectedMessage=el.dataset.msgId;setRouteHash('messages',selectedMessage);renderMessages();break;case'draft-save':{const x=messageEvent();if(x&&saveDraft(x,true))render();break}case'msg-approve':approve(messageEvent());break;case'msg-ack':ackOrder(messageEvent());break;case'msg-feedback':submitFeedback(messageEvent());break;case'msg-example-feedback':{const x=messageEvent();if(x)document.getElementById('feedback-content').value=feedbackExample(x);break}case'msg-close':closeEvent(messageEvent());break;case'msg-read':readNotice(selectedMessage);break;case'kb-approve':reviewKnowledge(el.dataset.kbId,'approved');break;case'kb-reject':reviewKnowledge(el.dataset.kbId,'rejected');break;case'dismiss':dismiss();break;case'run':run(e);break;case'approve':approve(e);break;case'close-event':closeEvent(e);break;case'annotation':annotation=!annotation;render();break;case'expand':if(e)overlay.innerHTML=`<div class="lightbox" data-dismiss="true"><img src="${imgFor(e)}" alt="原始图像"><button data-action="dismiss">${icon('close')} 关闭</button></div>`;break;case'export':exportEvent(e);break;case'copy':copySummary(e);break;case'reset':resetModal();break;case'confirm-reset':events=seed();resetEventFeed();extraKnowledge=[];drillRead=false;running.clear();liveRuns.clear();openedLayers.clear();filter='all';kbCategory=kbState=msgStatus=msgKind='all';kbQuery=msgQuery='';selectedKnowledge=selectedMessage=activeId=null;save();dismiss();goHome();toast('演示数据已重置。');break}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-event]')){e.preventDefault();goDetail(e.target.dataset.event)}});
 window.addEventListener('hashchange',applyRoute);
 window.addEventListener('popstate',applyRoute);
 function setClock(){document.getElementById('clock').textContent=currentTime().slice(0,19)}setClock();setInterval(setClock,1000);
-function ingestApiEvent(item){
-  if(typeof item?.id!=='string'||events.some(e=>e.id===item.id))return false;
-  const evidence=isRobotEvidence(item);
-  if(!evidence&&!validImage(item.image))return false;
-  const e={
-    id:item.id,sample:null,image:evidence?null:item.image,
-    title:typeof item.title==='string'?item.title.slice(0,120):SCENARIOS.upload.title,
-    location:typeof item.location==='string'?item.location.slice(0,100):SCENARIOS.upload.location,
-    source:typeof item.source==='string'?item.source.slice(0,64):'TRON1-01',
-    time:typeof item.time==='string'?item.time.slice(0,30):currentTime(),stage:0,
-    audit:[{label:evidence?'人工上报巡检证据':'通过本地 API 接收机器人图像',time:currentTime()}]
-  };
-  if(evidence){
-    for(const key of ['evidence_id','source_type','received_at','mission_id','category_label','description','risk_label','reported_by']){
-      if(typeof item[key]==='string')e[key]=item[key];
+let evidenceCursor=0,legacyCursor=null,eventFeedGeneration=0,eventPoll=null;
+function resetEventFeed(){
+  evidenceCursor=0;legacyCursor=null;eventFeedGeneration++;
+}
+function ingestApiEvents(items){
+  if(!items.length)return 0;
+  const ids=new Set(events.map(e=>e.id)),incoming=[];
+  for(const item of items){
+    if(typeof item?.id!=='string'||ids.has(item.id))continue;
+    const evidence=isRobotEvidence(item),time=item.time_utc||item.time;
+    if(!evidence&&!validImage(item.image))continue;
+    const e={
+      id:item.id,sample:null,image:evidence?null:item.image,
+      title:typeof item.title==='string'?item.title.slice(0,120):SCENARIOS.upload.title,
+      location:typeof item.location==='string'?item.location.slice(0,100):SCENARIOS.upload.location,
+      source:typeof item.source==='string'?item.source.slice(0,64):'TRON1-01',
+      time:typeof time==='string'?time.slice(0,30):currentTime(),stage:0,
+      audit:[{label:evidence?'人工上报巡检证据':'通过本地 API 接收机器人图像',time:currentTime()}]
+    };
+    if(evidence){
+      for(const key of ['evidence_id','source_type','received_at','mission_id','category_label','description','risk_label','reported_by']){
+        if(typeof item[key]==='string')e[key]=item[key];
+      }
     }
+    ids.add(e.id);
+    incoming.push(e);
   }
-  events.unshift(e);
-  return true;
+  if(incoming.length){
+    incoming.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+    events=incoming.concat(events);
+  }
+  return incoming.length;
 }
 window.receiveInspectionEvent=item=>{
-  if(!ingestApiEvent(item))return;
+  if(!ingestApiEvents([item]))return;
   save();filter='all';
   if(workspace==='home')render();else renderNav();
 };
@@ -1478,30 +1499,44 @@ window.openInspectionEvent=async id=>{
   if(!events.some(e=>e.id===id))await poll();
   goDetail(id);
 };
-async function poll(){
-  if(!/^https?:$/.test(location.protocol))return;
+async function refreshEventFeed(generation){
+  const items=[];
+  let more=false,reachable=false,evidenceError=false;
   try{
-    const response=await fetch('/api/events',{cache:'no-store',signal:AbortSignal.timeout(2200)});
-    if(!response.ok)return;
-    const json=await response.json();
-    if(!Array.isArray(json.events))return;
-    const old=connected;
-    connected=true;
-    document.getElementById('connection-text').textContent='本地 API 已连接';
-    let count=0;
-    for(const item of json.events)if(ingestApiEvent(item))count++;
-    if(count){
-      save();filter='all';toast(`收到 ${count} 条机器人上报事件。`);
-      if(workspace==='home'&&location.hash.startsWith('#event/')){applyRoute(true);return}
-    }
-    if(count||!old){if(workspace==='home'||workspace==='event')render();else renderNav()}
+    do{
+      const query=new URLSearchParams({after:String(evidenceCursor)});
+      if(legacyCursor)query.set('legacy_after',legacyCursor);
+      const response=await fetch('/api/events?'+query,{cache:'no-store',signal:AbortSignal.timeout(2200)});
+      if(!response.ok)break;
+      const json=await response.json();
+      if(generation!==eventFeedGeneration)return;
+      if(!Array.isArray(json.events))break;
+      reachable=true;
+      evidenceError=Boolean(json.evidence_error);
+      items.push(...json.events);
+      more=json.has_more===true&&Number.isSafeInteger(json.next_cursor)&&json.next_cursor>evidenceCursor;
+      if(Number.isSafeInteger(json.next_cursor)&&json.next_cursor>=evidenceCursor)evidenceCursor=json.next_cursor;
+      if(typeof json.legacy_cursor==='string'||json.legacy_cursor===null)legacyCursor=json.legacy_cursor;
+    }while(more);
   }catch{
-    if(connected){
-      connected=false;
-      document.getElementById('connection-text').textContent='本地演示 · API 断开';
-      if(workspace==='home'||workspace==='event')render();else renderNav();
-    }
+    // A later page can fail after earlier pages were received successfully.
   }
+  if(generation!==eventFeedGeneration)return;
+  const changed=connected!==reachable;
+  connected=reachable;
+  document.getElementById('connection-text').textContent=reachable?
+    (evidenceError?'图片上报可用 · 证据库暂不可读':'本地 API 已连接'):'本地演示 · API 断开';
+  const count=ingestApiEvents(items);
+  if(count){
+    save();filter='all';toast(`收到 ${count} 条机器人上报事件。`);
+    if(workspace==='home'&&location.hash.startsWith('#event/')){applyRoute(true);return}
+  }
+  if(count||changed){if(workspace==='home'||workspace==='event')render();else renderNav()}
+}
+function poll(){
+  if(!/^https?:$/.test(location.protocol))return;
+  if(!eventPoll)eventPoll=refreshEventFeed(eventFeedGeneration).finally(()=>{eventPoll=null});
+  return eventPoll;
 }
 
 // V0.5.1: work-order records, notifications and persistent knowledge workspace.

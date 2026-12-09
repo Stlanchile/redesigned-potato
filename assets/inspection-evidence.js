@@ -3,15 +3,16 @@
 
   const FIELDS = ['mission_id', 'inspection_point_id', 'category', 'description', 'risk_level', 'reported_by'];
 
-  async function jsonRequest(path, signal, method = 'GET', data) {
-    const options = {method, signal, cache: 'no-store'};
+  async function jsonRequest(path, signal, {method = 'GET', data, headers = {}} = {}) {
+    const options = {method, signal, headers, cache: 'no-store'};
     if (data !== undefined) {
-      options.headers = {'Content-Type': 'application/json'};
+      headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(data);
     }
     const response = await fetch(path, options);
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || `中台 HTTP ${response.status}`);
+    if (!response.ok) throw Object.assign(new Error(result.error || `中台 HTTP ${response.status}`),
+      {code: result.code});
     return result;
   }
 
@@ -202,7 +203,10 @@
         const result = await request(signal);
         if (!operation.signal.aborted) success(result);
       } catch (error) {
-        if (!operation.signal.aborted) this.message(`${failure}：${error.message}`, true);
+        if (!operation.signal.aborted) {
+          const prefix = error.code === 'evidence_image_invalid' ? '事件未创建' : failure;
+          this.message(`${prefix}：${error.message}`, true);
+        }
       } finally {
         if (this.operation === operation) {
           this.operation = null;
@@ -228,7 +232,8 @@
     capture() {
       const path = this.getCapturePath();
       if (!path) return;
-      this.perform('正在抓拍…', '抓拍失败', signal => jsonRequest(path, signal, 'POST'), record => {
+      const options = {method: 'POST', headers: {'X-RoadWatch-Capture': '1'}};
+      this.perform('正在抓拍…', '抓拍失败', signal => jsonRequest(path, signal, options), record => {
         this.record = record;
         this.showRecord();
         this.message('抓拍成功，原图已保存。');
@@ -245,7 +250,7 @@
       const input = this.annotation();
       const path = '/api/evidence/' + this.record.evidence_id;
       this.perform('正在保存登记信息…', '登记保存失败，已抓拍原图仍保留',
-        signal => jsonRequest(path, signal, 'PATCH', input), record => {
+        signal => jsonRequest(path, signal, {method: 'PATCH', data: input}), record => {
           this.record = record;
           this.showRecord();
           this.message('原图和登记信息均已保存。');
@@ -256,7 +261,7 @@
       if (!this.record || this.record.event_id || !this.form.reportValidity()) return;
       const input = {...this.annotation(), evidence_id: this.record.evidence_id};
       this.perform('正在上报事件…', '上报失败，原图已保存，可重试',
-        signal => jsonRequest('/api/events', signal, 'POST', input), ({id, event}) => {
+        signal => jsonRequest('/api/events', signal, {method: 'POST', data: input}), ({id, event}) => {
           this.record = {...this.record, ...input, event_id: id, status: 'reported'};
           this.showRecord();
           this.message(`上报成功，事件 ${id} 已进入待研判。`);

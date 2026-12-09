@@ -22,7 +22,8 @@ CATEGORIES = {
 RISKS = {'unassessed': '未评估', 'low': '低', 'medium': '中', 'high': '高'}
 SCHEMA_PATH = Path(__file__).with_name('evidence_schema.sql')
 SELECT = """
-    SELECT evidence.*, evidence_events.id AS event_id, evidence_events.reported_at
+    SELECT evidence.*, evidence_events.id AS event_id, evidence_events.reported_at,
+           evidence_events.rowid AS event_cursor
     FROM evidence LEFT JOIN evidence_events USING (evidence_id)
 """
 FIELD_SIZES = {
@@ -32,6 +33,10 @@ FIELD_SIZES = {
 
 
 class EvidenceConflict(Exception):
+    pass
+
+
+class EvidenceImageError(OSError):
     pass
 
 
@@ -136,6 +141,7 @@ class EvidenceStore:
         if row is None:
             return None
         result = dict(row)
+        result.pop('event_cursor')
         result['status'] = 'reported' if result['event_id'] else 'captured'
         result['image_url'] = '/api/evidence/' + result['evidence_id'] + '/image'
         return result
@@ -183,11 +189,17 @@ class EvidenceStore:
         record = self.get(evidence_id)
         if record is None:
             return None
-        with self._path(record['file_path']).open('rb') as image:
-            data = image.read(record['file_size'] + 1)
+        return record['mime_type'], self._read_original(record)
+
+    def _read_original(self, record):
+        try:
+            with self._path(record['file_path']).open('rb') as image:
+                data = image.read(record['file_size'] + 1)
+        except FileNotFoundError as exc:
+            raise EvidenceImageError('证据原图缺失，请恢复文件或重新抓拍') from exc
         if len(data) != record['file_size'] or hashlib.sha256(data).hexdigest() != record['sha256']:
-            raise OSError('stored evidence image failed its integrity check')
-        return record['mime_type'], data
+            raise EvidenceImageError('证据原图校验失败，请恢复文件或重新抓拍')
+        return data
 
     @staticmethod
     def _annotate(db, evidence_id, values, current):
@@ -231,6 +243,7 @@ class EvidenceStore:
                 if any(row[key] != value for key, value in values.items()):
                     raise EvidenceConflict('该证据已用其他登记内容上报')
                 return self._event(self._record(row)), False
+            self._read_original(row)
             self._annotate(db, evidence_id, values, row)
             db.execute('INSERT INTO evidence_events VALUES (?, ?, ?)',
                        ('EVT-API-' + uuid.uuid4().hex[:12].upper(), evidence_id, utc_now()))
@@ -242,3 +255,14 @@ class EvidenceStore:
                 return []
             rows = db.execute(SELECT + ' WHERE evidence_events.id IS NOT NULL ORDER BY reported_at, event_id')
             return [self._event(self._record(row)) for row in rows]
+
+    def event_page(self, after, limit):
+        with self._db() as db:
+            if db is None:
+                return [], after, False
+            # Event rows are append-only. Their rowids already exist in V0.3 databases.
+            rows = db.execute(SELECT + ' WHERE evidence_events.rowid > ? ORDER BY evidence_events.rowid LIMIT ?',
+                              (after, limit + 1)).fetchall()
+            page = rows[:limit]
+            next_cursor = page[-1]['event_cursor'] if page else after
+            return [self._event(self._record(row)) for row in page], next_cursor, len(rows) > limit

@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -35,13 +36,15 @@ class EvidenceTests(unittest.TestCase):
             with running(RoadWatchServer(('127.0.0.1', 0), config, root)) as server:
                 yield robot, server, root
 
-    def request(self, server, path, method='GET', data=None, *, raw=False):
+    def request(self, server, path, method='GET', data=None, *, raw=False, headers=None):
         conn = HTTPConnection('127.0.0.1', server.server_port, timeout=8)
         try:
+            headers = {} if headers is None else headers.copy()
             if data is None:
-                conn.request(method, path)
+                conn.request(method, path, headers=headers)
             else:
-                conn.request(method, path, json.dumps(data), {'Content-Type': 'application/json'})
+                headers['Content-Type'] = 'application/json'
+                conn.request(method, path, json.dumps(data), headers)
             with conn.getresponse() as response:
                 body = response.read()
                 return response.status, response.getheader('Content-Type'), body if raw else json.loads(body)
@@ -49,7 +52,8 @@ class EvidenceTests(unittest.TestCase):
             conn.close()
 
     def capture(self, server):
-        return self.request(server, '/api/robots/TRON1-01/capture', 'POST')
+        return self.request(server, '/api/robots/TRON1-01/capture', 'POST',
+                            headers={'X-RoadWatch-Capture': '1'})
 
     def listing(self, server):
         return self.request(server, '/api/evidence')[2]['evidence']
@@ -128,6 +132,22 @@ class EvidenceTests(unittest.TestCase):
                 code, _, result = self.capture(server)
                 self.assertEqual((code, result['code']), (503, 'offline'))
 
+    def test_capture_requires_a_non_simple_same_origin_request(self):
+        with self.fixture() as (robot, server, _):
+            path = '/api/robots/TRON1-01/capture'
+            same_origin = f'http://127.0.0.1:{server.server_port}'
+            marker = {'X-RoadWatch-Capture': '1'}
+            for headers in ({}, {**marker, 'Origin': 'null'},
+                            {**marker, 'Origin': 'http://127.0.0.1:1'},
+                            {**marker, 'Sec-Fetch-Site': 'cross-site'},
+                            {**marker, 'Sec-Fetch-Site': 'same-site'}):
+                code, _, response = self.request(server, path, 'POST', headers=headers)
+                self.assertEqual((code, response['code']), (403, 'capture_origin'))
+            self.assertEqual(robot.frame_requests, 0)
+            headers = {**marker, 'Origin': same_origin, 'Sec-Fetch-Site': 'same-origin'}
+            self.assertEqual(self.request(server, path, 'POST', headers=headers)[0], 201)
+            self.assertEqual(robot.frame_requests, 1)
+
     def test_storage_failure_does_not_register_partial_file(self):
         with self.fixture() as (_, server, root):
             with patch('evidence_store.os.fsync', side_effect=OSError('fixture disk write failed')):
@@ -194,6 +214,83 @@ class EvidenceTests(unittest.TestCase):
             with sqlite3.connect(root / 'evidence.sqlite3') as db:
                 db.execute('DROP TRIGGER reject_event')
             self.assertEqual(self.request(server, '/api/events', 'POST', data)[0], 201)
+
+    def test_first_report_requires_an_intact_original(self):
+        with self.fixture() as (_, server, root):
+            _, _, record = self.capture(server)
+            path = root / record['file_path']
+            data = {'evidence_id': record['evidence_id'], **REPORT}
+            path.unlink()
+            for substitute in (None, bytes(len(JPEG))):
+                if substitute is not None:
+                    path.write_bytes(substitute)
+                code, _, result = self.request(server, '/api/events', 'POST', data)
+                self.assertEqual((code, result['code']), (409, 'evidence_image_invalid'))
+                self.assertIsNone(self.listing(server)[0]['event_id'])
+            path.write_bytes(JPEG)
+            code, _, created = self.request(server, '/api/events', 'POST', data)
+            self.assertEqual(code, 201)
+            path.unlink()
+            code, _, replay = self.request(server, '/api/events', 'POST', data)
+            self.assertEqual((code, replay['id']), (200, created['id']))
+
+    def write_legacy_event(self, server):
+        payload = {'image': 'data:image/png;base64,' + base64.b64encode(PNG).decode()}
+        code, _, result = self.request(server, '/api/events', 'POST', payload)
+        self.assertEqual(code, 201)
+        return result['id']
+
+    def test_evidence_db_failure_does_not_break_the_legacy_feed(self):
+        with self.fixture() as (_, server, root):
+            root.mkdir()
+            database = root / 'evidence.sqlite3'
+            database.write_text('corrupt evidence database')
+            legacy_id = self.write_legacy_event(server)
+            for query in ('', '?after=0'):
+                code, _, feed = self.request(server, '/api/events' + query)
+                self.assertEqual(code, 200)
+                self.assertEqual(feed['evidence_error'], 'storage_error')
+                self.assertIn(legacy_id, {item['id'] for item in feed['events']})
+            self.assertEqual(feed['next_cursor'], 0)
+            database.unlink()
+            _, _, record = self.capture(server)
+            self.assertEqual(self.request(server, '/api/events', 'POST',
+                                          {'evidence_id': record['evidence_id'], **REPORT})[0], 201)
+            _, _, recovered = self.request(server, '/api/events?after=0&legacy_after=' + legacy_id)
+            self.assertNotIn('evidence_error', recovered)
+            self.assertEqual([item['evidence_id'] for item in recovered['events']], [record['evidence_id']])
+
+    def test_event_feed_uses_independent_evidence_and_legacy_cursors(self):
+        with self.fixture() as (_, server, _):
+            reported = []
+            for _ in range(3):
+                _, _, record = self.capture(server)
+                code, _, result = self.request(server, '/api/events', 'POST',
+                                               {'evidence_id': record['evidence_id'], **REPORT})
+                self.assertEqual(code, 201)
+                reported.append(result['id'])
+            legacy_id = self.write_legacy_event(server)
+            start = self.request(server, '/api/events?after=0&limit=2')[2]
+            self.assertTrue(start['has_more'])
+            self.assertEqual(start['legacy_cursor'], legacy_id)
+            self.assertEqual([item['id'] for item in start['events'] if 'evidence_id' in item], reported[:2])
+            legacy = next(item for item in start['events'] if item['id'] == legacy_id)
+            self.assertTrue(legacy['time_utc'].endswith('Z'))
+            next_query = f"/api/events?after={start['next_cursor']}&legacy_after={legacy_id}"
+            page = self.request(server, next_query)[2]
+            self.assertFalse(page['has_more'])
+            self.assertEqual([item['id'] for item in page['events']], reported[2:])
+            empty_query = f"/api/events?after={page['next_cursor']}&legacy_after={legacy_id}"
+            self.assertEqual(self.request(server, empty_query)[2]['events'], [])
+            new_legacy = self.write_legacy_event(server)
+            self.assertEqual([item['id'] for item in self.request(server, empty_query)[2]['events']],
+                             [new_legacy])
+            # Losing the cursor outside the retained legacy buffer replays the remaining window.
+            old_cursor = f"/api/events?after={page['next_cursor']}&legacy_after=EVT-API-000000000000"
+            self.assertIn(new_legacy, [item['id'] for item in self.request(server, old_cursor)[2]['events']])
+            self.assertEqual(self.request(server, '/api/events?after=-1')[0], 400)
+            snapshot = self.request(server, '/api/events')[2]
+            self.assertCountEqual([item['id'] for item in snapshot['events'] if 'evidence_id' in item], reported)
 
     def test_restart_and_legacy_upload_client(self):
         with tempfile.TemporaryDirectory() as temporary, running(MockRobot(scenario='png')) as robot:
