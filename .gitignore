@@ -1,2 +1,4 @@
 /data/evidence/
+/data/rag/
+/.env
 __pycache__/
