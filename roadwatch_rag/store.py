@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -11,7 +12,7 @@ from incident_agents.contracts import BOOLEAN, STRING, array, choices, object_sc
 from robot_gateway import utc_now
 
 from .bundled import BUNDLED_ENTRIES, BUNDLED_VERSION
-from .embeddings import Embedder, RagError, unit_vectors
+from .embeddings import ApiEmbedder, Embedder, RagError, unit_vectors
 
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / 'data' / 'rag' / 'knowledge.sqlite3'
@@ -59,6 +60,11 @@ class RagStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db:
             db.executescript(SCHEMA.read_text(encoding='utf-8'))
+
+    @classmethod
+    def from_env(cls):
+        return cls(os.environ.get('RAG_DB_PATH') or DEFAULT_DB, ApiEmbedder.from_env(),
+                   float(os.environ.get('RAG_MIN_SIMILARITY', DEFAULT_MIN_SIMILARITY)))
 
     @contextmanager
     def _db(self, *, write=False):
@@ -152,6 +158,19 @@ class RagStore:
         document['fixture'] = bool(row['fixture'])
         document['evidence_refs'] = json.loads(row['evidence_refs'])
         return document
+
+    def pending_lessons(self, after: str = '', limit: int = 50) -> tuple[list[dict], str | None]:
+        if not 1 <= limit <= 100:
+            raise ValueError('Lesson page size must be between 1 and 100')
+        with self._db() as db:
+            rows = db.execute(
+                'SELECT document_id, title, body, fixture, incident_id, work_order_id, evidence_refs '
+                "FROM documents WHERE status = 'pending_review' AND work_order_id IS NOT NULL "
+                'AND document_id > ? ORDER BY document_id LIMIT ?', (after, limit + 1),
+            ).fetchall()
+        lessons = [dict(row, fixture=bool(row['fixture']), evidence_refs=json.loads(row['evidence_refs']))
+                   for row in rows[:limit]]
+        return lessons, rows[limit - 1]['document_id'] if len(rows) > limit else None
 
     def submit_lesson(self, candidate: dict) -> str:
         validate(LESSON, candidate)

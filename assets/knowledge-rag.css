@@ -1,0 +1,15 @@
+.rag-panel { margin-bottom: 16px; }
+.rag-panel-body { padding: 14px 16px; }
+.rag-search, .rag-review-toolbar, .rag-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rag-search .search-input { flex: 1 1 230px; min-width: 0; }
+.rag-status, .rag-review-status { margin: 8px 0 0; }
+.rag-status:empty, .rag-review-status:empty { display: none; }
+.rag-results { display: grid; gap: 8px; }
+.rag-card { margin-top: 8px; padding: 12px; border: 1px solid #dde6ef; border-radius: 8px; }
+.rag-card h3, .rag-card p { margin: 0 0 6px; }
+.rag-meta { font-size: 12px; overflow-wrap: anywhere; }
+.rag-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rag-review { margin-top: 12px; border-top: 1px solid #e4ebf2; padding-top: 10px; }
+.rag-review summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.rag-review-toolbar, .rag-actions, .rag-more { margin-top: 8px; }
+.rag-review-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

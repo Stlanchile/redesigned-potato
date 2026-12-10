@@ -2,11 +2,10 @@
 
 import argparse
 import json
-import os
 import sqlite3
 
-from .embeddings import ApiEmbedder, RagError
-from .store import DEFAULT_DB, DEFAULT_MIN_SIMILARITY, RagStore
+from .embeddings import RagError
+from .store import RagStore
 
 
 def main():
@@ -19,8 +18,7 @@ def main():
     search.add_argument('--exclude-incident')
     args = parser.parse_args()
     try:
-        store = RagStore(os.environ.get('RAG_DB_PATH') or DEFAULT_DB, ApiEmbedder.from_env(),
-                         float(os.environ.get('RAG_MIN_SIMILARITY', DEFAULT_MIN_SIMILARITY)))
+        store = RagStore.from_env()
         if args.command == 'seed':
             result = {'inserted': store.seed()}
         elif args.command == 'index':

@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, urlsplit
 from evidence_store import (
     CATEGORIES, EVIDENCE_ID, RISKS, EvidenceConflict, EvidenceImageError, EvidenceStore, validate_annotation,
 )
+from roadwatch_rag import EmbeddingError, IndexNotReady, RagError, RagStore, ReviewConflict
+from roadwatch_rag.store import DEFAULT_DB as DEFAULT_RAG_DB
 from robot_gateway import CaptureError, HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
@@ -54,7 +56,7 @@ MAX_BODY = 4_500_000
 ASSET_DIR = INDEX.parent / 'assets'
 for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
              'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css',
-             'inspection-evidence.js', 'inspection-evidence.css'):
+             'inspection-evidence.js', 'inspection-evidence.css', 'knowledge-rag.js', 'knowledge-rag.css'):
     mime = 'text/css' if name.endswith('.css') else 'text/javascript'
     EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
 for photo in EVIDENCE_DIR.glob('*.jpg'):
@@ -69,6 +71,8 @@ IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
 DEFAULT_EVIDENCE_ROOT = INDEX.parent / 'data' / 'evidence'
 EVIDENCE_ROUTE = re.compile(r'/api/evidence/(EV-[0-9A-F]{32})(/image)?\Z')
 LEGACY_EVENT_ID = re.compile(r'EVT-API-[0-9A-F]{12}\Z')
+LESSON_ID = re.compile(r'EXP-[0-9a-f]{32}\Z')
+LESSON_REVIEW_ROUTE = re.compile(r'/api/knowledge/lessons/(EXP-[0-9a-f]{32})/review\Z')
 
 def parse_image(value):
     if not isinstance(value, str) or len(value) > MAX_BODY:
@@ -158,6 +162,12 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
             self.send_json(200, snapshot)
+        elif path == '/api/knowledge/lessons':
+            after = parse_qs(url.query, keep_blank_values=True).get('after', [''])[0]
+            if after and not LESSON_ID.fullmatch(after):
+                self.send_json(400, {'error': '经验游标无效'})
+                return
+            self.serve_knowledge('lessons', after=after)
         elif path == '/api/robots' or path.startswith('/api/robots/'):
             self.serve_robot(path)
         elif path == '/api/evidence' or path.startswith('/api/evidence/'):
@@ -350,6 +360,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        review = LESSON_REVIEW_ROUTE.fullmatch(path)
+        if path == '/api/knowledge/search' or review:
+            if not self.same_origin():
+                self.send_json(403, {'error': '请从中台同源页面访问维护知识库'})
+                return
+            data = self.read_json(4096)
+            if data is not None:
+                self.serve_knowledge('review' if review else 'search', data=data,
+                                     lesson_id=review.group(1) if review else '')
+            return
         robot = self.server.robot
         if path == f'/api/robots/{robot.config.robot_id}/capture':
             self.capture_evidence()
@@ -385,8 +405,46 @@ class Handler(BaseHTTPRequestHandler):
             del EVENTS[:-MAX_EVENTS]
         self.send_json(201, {'id': event['id'], 'status': 'accepted', 'mode': 'demo'})
 
-    def capture_evidence(self):
-        # Require a non-simple request even when the caller supplies no Origin header.
+    def serve_knowledge(self, operation, *, data=None, after='', lesson_id=''):
+        try:
+            if operation == 'search':
+                query = field(data, 'query', None, 600)
+            elif operation == 'review':
+                action = data.get('action')
+                if action not in ('approve', 'reject'):
+                    raise ValueError('请选择审核通过或拒绝')
+                reviewer = field(data, 'reviewer', None, 64)
+            store = self.server.knowledge_store()
+            if operation == 'lessons':
+                lessons, cursor = store.pending_lessons(after)
+                result = {'lessons': lessons, 'next_cursor': cursor}
+            elif operation == 'search':
+                results = []
+                for hit in store.search(query):
+                    document = store.get_document(hit['document_id'], int(hit['version']))
+                    if document is None:
+                        raise RagError('Cited version is missing')
+                    results.append({**hit, 'title': document['title'], 'text': document['body'],
+                                    'source': document['source'], 'category': document['category']})
+                result = {'results': results}
+            else:
+                status = store.review_lesson(lesson_id, approve=action == 'approve', reviewer=reviewer)
+                result = {'document_id': lesson_id, 'status': status}
+        except ValueError as exc:
+            self.send_json(400, {'error': str(exc)})
+        except ReviewConflict:
+            self.send_json(409, {'error': '该经验已完成审核，请刷新列表', 'code': 'review_conflict'})
+        except IndexNotReady:
+            self.send_json(503, {'error': '请先为当前模型构建知识索引', 'code': 'index_not_ready'})
+        except EmbeddingError:
+            self.send_json(502, {'error': '嵌入服务不可用，请检查模型配置后重试', 'code': 'embedding_error'})
+        except (RagError, OSError, sqlite3.Error) as exc:
+            logging.getLogger(__name__).warning('Knowledge service unavailable: %s', exc)
+            self.send_json(503, {'error': '维护知识服务不可用，请检查知识库配置', 'code': 'knowledge_unavailable'})
+        else:
+            self.send_json(200, result)
+
+    def same_origin(self):
         origin = self.headers.get('Origin')
         site = self.headers.get('Sec-Fetch-Site')
         try:
@@ -399,8 +457,11 @@ class Handler(BaseHTTPRequestHandler):
             )
         except ValueError:
             allowed_origin = False
-        if (self.headers.get('X-RoadWatch-Capture') != '1' or
-                site not in (None, 'same-origin') or not allowed_origin):
+        return allowed_origin and site in (None, 'same-origin')
+
+    def capture_evidence(self):
+        # Require a non-simple request even when the caller supplies no Origin header.
+        if self.headers.get('X-RoadWatch-Capture') != '1' or not self.same_origin():
             self.send_json(403, {'error': '抓拍请求须来自中台同源页面或带抓拍请求头的 API 客户端',
                                  'code': 'capture_origin'})
             return
@@ -461,13 +522,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(409 if stale else 200, snapshot)
 
 class RoadWatchServer(ThreadingHTTPServer):
-    def __init__(self, address, robot_config, evidence_root=None):
+    def __init__(self, address, robot_config, evidence_root=None, rag_store=None):
         if evidence_root is None:
             evidence_root = os.environ.get('EVIDENCE_DATA_DIR') or DEFAULT_EVIDENCE_ROOT
         self.evidence = EvidenceStore(evidence_root)
+        self.rag_store = rag_store
+        self.rag_lock = threading.Lock()
         super().__init__(address, Handler)
         self.robot = RobotGateway(robot_config)
         self.robot.start()
+
+    def knowledge_store(self):
+        with self.rag_lock:
+            if self.rag_store is None:
+                if not Path(os.environ.get('RAG_DB_PATH') or DEFAULT_RAG_DB).is_file():
+                    raise IndexNotReady('Initialize the knowledge database with the RAG CLI')
+                try:
+                    self.rag_store = RagStore.from_env()
+                except ValueError as exc:
+                    raise RagError('Invalid RAG environment settings') from exc
+            return self.rag_store
 
     def server_close(self):
         if hasattr(self, 'robot'):

@@ -30,7 +30,7 @@ python server.py
 
 TRON1 接入默认关闭。实时视频配置和验收见 [机器人接入 V0.2](docs/robot-gateway-v0.2.md)。抓拍、原图持久化、证据登记和事件上报见 [巡检证据 V0.3](docs/inspection-evidence-v0.3.md)。
 
-### 维护知识检索后端
+### 维护知识语义检索
 
 将 `.env.rag.example` 中的设置加入本地 `.env`。默认使用 OpenAI 的 `text-embedding-3-small`，通过 `OPENAI_API_KEY` 或 `RAG_EMBEDDING_API_KEY` 提供密钥。本地部署时，将 `RAG_EMBEDDING_BASE_URL` 改为兼容 OpenAI 的 `/v1` 地址，并设置已安装的 `RAG_EMBEDDING_MODEL`。
 
@@ -41,11 +41,12 @@ set +a
 python3 -m roadwatch_rag seed
 python3 -m roadwatch_rag index
 python3 -m roadwatch_rag search '配电柜红灯亮了，需要核对什么？'
+python3 server.py
 ```
 
 初始语料包含当前系统内置的六条维护知识与六条演练案例。SQLite 默认写入 `data/rag/knowledge.sqlite3`。切换嵌入地址或模型后，运行 `index` 构建对应索引。检索返回最多三条带版本的摘录，可通过 `RAG_MIN_SIMILARITY` 调整最低相似度。
 
-智能体调用方可使用 `answer_request` 返回知识摘录，将复盘产物交给 `RagStore.submit_lesson`，再通过 `review_lesson` 审核。经验在审核通过且嵌入成功后可供后续事件检索。现有维护知识库页面仍使用浏览器演练流程。
+启动后打开「维护知识库」中的「语义检索」查询正文、来源和版本。「服务端经验审核」显示通过 `RagStore.submit_lesson` 提交的经验，审核通过且嵌入成功后可检索。下方本地知识条目继续供浏览器演练使用。智能体调用方可使用 `answer_request` 获取相同索引中的摘录。
 
 ## 2. 工作页面
 
