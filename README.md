@@ -30,6 +30,20 @@ python server.py
 
 TRON1 接入默认关闭。实时视频配置和验收见 [机器人接入 V0.2](docs/robot-gateway-v0.2.md)。抓拍、原图持久化、证据登记和事件上报见 [巡检证据 V0.3](docs/inspection-evidence-v0.3.md)。
 
+### Swarm 工作台前端开发
+
+Swarm 回放使用 React 19、Vite 和 Tailwind CSS 4，回放按钮使用 [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs)。安装 Node.js 22.12 或更新版本后，在仓库根目录运行：
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+python3 server.py
+```
+
+打开 `http://127.0.0.1:8765/swarm.html` 查看构建结果。保留 Python 服务运行，在另一个终端执行 `npm --prefix frontend run dev`，再打开 Vite 显示的本地地址加 `/swarm.html`，即可使用热更新。开发服务将资源和 API 请求转发到 Python；如果 Python 使用其他端口，请通过 `ROADWATCH_SERVER_URL` 指定地址。
+
+未构建时，Python 仍会提供原有的 Swarm 回放；直接打开仓库根目录的 `swarm.html` 或 `index.html` 也可继续离线演示。
+
 ### 维护知识语义检索
 
 将 `.env.rag.example` 中的设置加入本地 `.env`。默认使用 OpenAI 的 `text-embedding-3-small`，通过 `OPENAI_API_KEY` 或 `RAG_EMBEDDING_API_KEY` 提供密钥。本地部署时，将 `RAG_EMBEDDING_BASE_URL` 改为兼容 OpenAI 的 `/v1` 地址，并设置已安装的 `RAG_EMBEDDING_MODEL`。

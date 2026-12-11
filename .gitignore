@@ -1,4 +1,6 @@
 /data/evidence/
 /data/rag/
 /.env
+/frontend/dist/
+/frontend/node_modules/
 __pycache__/

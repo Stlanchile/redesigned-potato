@@ -25,6 +25,8 @@ from roadwatch_rag.store import DEFAULT_DB as DEFAULT_RAG_DB
 from robot_gateway import CaptureError, HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
+SWARM_DIST = INDEX.parent / 'frontend' / 'dist'
+SWARM_ASSET = re.compile(r'/swarm-assets/([A-Za-z0-9_-]+\.(js|css))\Z')
 EVIDENCE_DIR = INDEX.parent / 'assets' / 'demo-evidence'
 EVIDENCE_ROUTES = {
     f'/assets/demo-evidence/{name}': (EVIDENCE_DIR / name, mime)
@@ -56,7 +58,8 @@ MAX_BODY = 4_500_000
 ASSET_DIR = INDEX.parent / 'assets'
 for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
              'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css',
-             'inspection-evidence.js', 'inspection-evidence.css', 'knowledge-rag.js', 'knowledge-rag.css'):
+             'inspection-evidence.js', 'inspection-evidence.css', 'knowledge-rag.js', 'knowledge-rag.css',
+             'swarm.js', 'swarm-replay.js', 'swarm.css'):
     mime = 'text/css' if name.endswith('.css') else 'text/javascript'
     EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
 for photo in EVIDENCE_DIR.glob('*.jpg'):
@@ -156,6 +159,21 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         if path in ('/', '/index.html'):
             self.send_bytes(200, INDEX.read_bytes(), 'text/html; charset=utf-8')
+        elif path == '/swarm.html':
+            try:
+                page = (SWARM_DIST / 'swarm.html').read_bytes()
+            except FileNotFoundError:
+                page = INDEX.with_name('swarm.html').read_bytes()
+            self.send_bytes(200, page, 'text/html; charset=utf-8')
+        elif asset := SWARM_ASSET.fullmatch(path):
+            file = SWARM_DIST / 'swarm-assets' / asset[1]
+            mime = 'text/css' if asset[2] == 'css' else 'text/javascript'
+            try:
+                content = file.read_bytes()
+            except FileNotFoundError:
+                self.send_json(404, {'error': 'asset not found'})
+            else:
+                self.send_bytes(200, content, mime + '; charset=utf-8')
         elif path == '/api/events':
             self.serve_event_feed(url.query)
         elif path == '/api/charts':
