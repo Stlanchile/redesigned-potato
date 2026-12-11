@@ -18,31 +18,31 @@ from incident_agents.contracts import ContractError, EvidenceUnavailable
 from robot_gateway import utc_now
 from .evidence import observations
 from .graph import build_graph, initial_state
-from .provider import Multimodal, ModelError, integer
+from .provider import Multimodal, ModelError
+from roadwatch_config import load
 
 
 class Conflict(ValueError):
     pass
 
 
-def limits():
+def limits(settings=None):
+    s = settings or load()
     return {
-        key: integer(var, value, minimum, maximum)
-        for key, var, value, minimum, maximum in (
-            ('evidence', 'MAX_EVIDENCE_ROUNDS', 3, 0, 12),
-            ('knowledge', 'MAX_KNOWLEDGE_ROUNDS', 3, 0, 12),
-            ('model', 'MAX_MODEL_CALLS', 12, 1, 64),
-            ('image_bytes', 'MAX_IMAGE_BYTES', 8000000, 1, 32000000),
-            ('tools', 'MAX_TOOL_CALLS', 16, 1, 128),
-            ('steps', 'MAX_GRAPH_STEPS', 80, 4, 512),
-            ('seconds', 'MAX_ACTIVE_SECONDS', 600, 1, 7200),
-            ('evidence_items', 'MAX_EVIDENCE_ITEMS', 12, 2, 64),
-        )
+        'evidence': s['langgraph.max_evidence_rounds'],
+        'knowledge': s['langgraph.max_knowledge_rounds'],
+        'model': s['langgraph.max_model_calls'],
+        'image_bytes': s['model.max_image_bytes'],
+        'tools': s['langgraph.max_tool_calls'],
+        'steps': s['langgraph.max_graph_steps'],
+        'seconds': s['langgraph.max_active_seconds'],
+        'evidence_items': s['langgraph.max_evidence_items'],
     }
 
 
 class Runtime:
-    def __init__(self, root, evidence, rag, models=None):
+    def __init__(self, root, evidence, rag, models=None, settings=None):
+        self.settings = settings
         root = Path(root)
         root.mkdir(exist_ok=True, parents=True)
         self.owner = (root / 'runtime.lock').open('a')
@@ -50,7 +50,7 @@ class Runtime:
         self.path = root / 'operations.sqlite3'
         self.evidence, self.rag, self.models = evidence, rag, models
         self.lock = threading.RLock()
-        self.pool = ThreadPoolExecutor(4, thread_name_prefix='roadwatch')
+        self.pool = ThreadPoolExecutor(settings["swarm.workers"] if settings else 4, thread_name_prefix='roadwatch')
         self.active = set()
         self.closed = False
         with self.db() as db:
@@ -109,9 +109,9 @@ class Runtime:
             raise KeyError('需要已上报的机器人证据事件')
         if not self.models:
             for name in ('analysis', 'summarize'):
-                Multimodal(name, None)
+                Multimodal(name, None, settings=self.settings)
         sid = 'SWARM-' + uuid4().hex
-        state = initial_state(sid, record, limits())
+        state = initial_state(sid, record, limits(self.settings))
         with self.db(True) as db:
             existing = db.execute('SELECT id FROM sessions WHERE incident=?', (incident,)).fetchone()
             if existing:
@@ -267,7 +267,7 @@ class Runtime:
         if self.models:
             audit('started', {'model': 'mock_model'})
             return self.models(name, state)
-        return Multimodal(name, audit)
+        return Multimodal(name, audit, settings=self.settings)
 
     def run(self, name, state, fn):
         # A cancellation and the external lesson insert must have a definite order.
@@ -449,6 +449,8 @@ class Runtime:
             if bool(refs) != (action in ('feedback', 'supply_photo')):
                 raise ValueError('补拍和处置反馈需要新的现场证据')
             state = json.loads(row['initial'])
+            if self.settings and self.settings.profile == 'production' and state['fixture']:
+                raise Conflict('生产环境禁止授权演练工单')
             if refs:
                 at = db.execute(
                     "SELECT at FROM events WHERE sid=? AND type='approval.required' ORDER BY seq DESC LIMIT 1",

@@ -8,3 +8,11 @@ __pycache__/
 /data/swarm/
 /.venv/
 /.env.swarm
+/.env.*
+!/.env*.example
+/config/production.toml
+/config/*.local.toml
+*.sqlite3*
+*.pem
+*.key
+/data/production/

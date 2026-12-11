@@ -1,0 +1,12 @@
+[security]
+mode = "session"
+secure_cookie = true
+
+[storage]
+swarm_dir = "data/production/swarm"
+
+[evidence]
+data_dir = "data/production/evidence"
+
+[rag]
+db_path = "data/production/rag/knowledge.sqlite3"

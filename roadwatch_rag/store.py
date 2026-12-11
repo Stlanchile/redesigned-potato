@@ -2,7 +2,7 @@
 
 import json
 import math
-import os
+from roadwatch_config import load
 import re
 import sqlite3
 from contextlib import closing, contextmanager
@@ -67,9 +67,13 @@ class RagStore:
             db.executescript(SCHEMA.read_text(encoding='utf-8'))
 
     @classmethod
-    def from_env(cls):
-        return cls(os.environ.get('RAG_DB_PATH') or DEFAULT_DB, ApiEmbedder.from_env(),
-                   float(os.environ.get('RAG_MIN_SIMILARITY', DEFAULT_MIN_SIMILARITY)))
+    def from_env(cls, settings=None):
+        settings = settings or load()
+        store = cls(settings['rag.db_path'], ApiEmbedder.from_env(settings),
+                   settings['rag.min_similarity'])
+        store.limit = settings['rag.limit']
+        store.allow_fixtures = settings.profile != 'production'
+        return store
 
     @contextmanager
     def _db(self, *, write=False):
@@ -150,13 +154,16 @@ class RagStore:
             )
         return len(vectors)
 
+    limit = 3
+    allow_fixtures = True
+
     def search(self, query: str, *, exclude_incident_id: str | None = None, include_fixture: bool = True,
                require_corpus: bool = False) -> list[dict]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError('Search needs a nonempty query')
         with self._db() as db:
             documents = self._latest(db)
-        if not include_fixture:
+        if not include_fixture or not self.allow_fixtures:
             documents = [row for row in documents if not row['fixture']]
         if any(row['vector'] is None for row in documents):
             raise IndexNotReady('Run the index build for the configured embedding endpoint and model')
@@ -177,7 +184,7 @@ class RagStore:
                 ranked.append((score, row))
         ranked.sort(key=lambda match: (-match[0], match[1]['category'] == 'case',
                                        match[1]['document_id']))
-        return [excerpt(row) for _, row in ranked[:3]]
+        return [excerpt(row) for _, row in ranked[:self.limit]]
 
     def get_document(self, document_id: str, version: int) -> dict | None:
         """Resolve an exact cited version, even after it leaves the search index."""

@@ -1,0 +1,5 @@
+[swarm]
+enabled = true
+default_mode = "live"
+[security]
+mode = "local_trusted"

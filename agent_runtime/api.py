@@ -20,7 +20,7 @@ def serve(handler):
     if rt is None:
         return handler.send_json(503, {'error': 'Live Swarm 未启用'})
     if not handler.operator_authorized():
-        return handler.send_json(403, {'error': '需要同源访问和部署操作令牌'})
+        return handler.send_json(403, {'error': '当前操作需要认证'})
     url = urlsplit(handler.path)
     route = ROUTE.fullmatch(url.path)
     if not route:
@@ -108,7 +108,7 @@ def stream(handler, rt, sid, cursor, events):
     handler.end_headers()
     heartbeat = 0
     try:
-        while not rt.closed:
+        while not rt.closed and handler.operator_authorized():
             for event in events:
                 cursor = event['sequence']
                 handler.wfile.write(
@@ -116,7 +116,7 @@ def stream(handler, rt, sid, cursor, events):
                 )
             if time.monotonic() >= heartbeat:
                 handler.wfile.write(b': heartbeat\n\n')
-                heartbeat = time.monotonic() + 8
+                heartbeat = time.monotonic() + handler.server.settings['sse.heartbeat_seconds']
             handler.wfile.flush()
             if not events:
                 time.sleep(0.35)

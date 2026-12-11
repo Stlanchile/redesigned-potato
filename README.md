@@ -1,6 +1,8 @@
 # 路域智巡 · 隧道巡检与联动 V0.6.0
 
-### Live Swarm V0.8.0
+### Live Swarm V0.8.1
+
+单机展演和多席位部署使用服务端 Profile。配置可通过 `.venv/bin/python -m roadwatch_config check` 检查。[部署说明](docs/deployment.md) · [配置参考](docs/configuration.md)
 
 已上报的机器人证据事件可通过 `/swarm.html?mode=live` 进入 LangGraph 工作台。模型授权、知识索引、人工审批和断点恢复的配置见 [Live Swarm 启动与联调](docs/swarm-langgraph-v0.8.md)。
 

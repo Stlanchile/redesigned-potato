@@ -19,7 +19,7 @@ export function WorkspaceHeader({ workspace, completed, live, incidentId }) {
             <Icon name="arrowLeft" /><span>返回事件</span>
           </a>
         </GlassButton>
-        <a className="rw-link" href={live ? '/swarm.html' : '/swarm.html?mode=live'}>{live ? 'Replay' : 'Live'}</a>
+        <a className="rw-link" href={live ? '/swarm.html?mode=replay' : '/swarm.html?mode=live'}>{live ? 'Replay' : 'Live'}</a>
         <FullscreenButton target={workspace} label="工作台" />
       </div>
     </header>

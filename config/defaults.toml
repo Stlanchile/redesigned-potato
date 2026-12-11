@@ -1,0 +1,71 @@
+[robot]
+enabled = false
+id = "TRON1-01"
+source = "robot"
+base_url = "http://10.192.1.2:8765"
+status_interval = 2
+connect_timeout = 3
+read_timeout = 10
+max_frame_age = 5
+reconnect_max_delay = 15
+
+[evidence]
+max_image_bytes = 33554432
+data_dir = "data/evidence"
+
+[rag]
+embedding_base_url = "https://api.openai.com/v1"
+embedding_model = ""
+embedding_api_key = ""
+min_similarity = 0.4
+db_path = "data/rag/knowledge.sqlite3"
+limit = 3
+openai_key = ""
+
+[swarm]
+enabled = false
+workers = 4
+default_mode = "replay"
+
+[security]
+operator_token = ""
+mode = "token"
+session_secret = ""
+login_password = ""
+session_seconds = 3600
+secure_cookie = true
+
+[model]
+provider = "openai_compatible"
+base_url = ""
+api_key = ""
+analysis_model = ""
+summarize_model = ""
+timeout_seconds = 60
+max_retries = 2
+max_image_bytes = 8000000
+
+[privacy]
+allow_external_evidence_upload = false
+
+[langgraph]
+max_evidence_rounds = 3
+max_knowledge_rounds = 3
+max_model_calls = 12
+max_graph_steps = 80
+max_tool_calls = 16
+max_active_seconds = 600
+max_evidence_items = 12
+
+[storage]
+swarm_dir = "data/swarm"
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[sse]
+heartbeat_seconds = 8
+
+[logging]
+level = "INFO"

@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 
-export async function request(path, token, body, signal) {
-  const headers = {Authorization: 'Bearer ' + token};
+export async function request(path, body, signal) {
+  const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch('/api/swarm/sessions' + path, {
     method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal,
@@ -11,7 +11,7 @@ export async function request(path, token, body, signal) {
   return data;
 }
 
-export function useLiveSession(id, token) {
+export function useLiveSession(id) {
   const [events, setEvents] = useState([]);
   const [session, setSession] = useState(null);
   const [error, setError] = useState('');
@@ -19,16 +19,16 @@ export function useLiveSession(id, token) {
     setEvents([]);
     setSession(null);
     setError('');
-    if (!id || !token) return;
+    if (!id) return;
     const ctl = new AbortController();
     let cursor = 0;
     let timer;
     async function subscribe() {
       try {
-        const snapshot = await request('/' + id, token, null, ctl.signal);
+        const snapshot = await request('/' + id, null, ctl.signal);
         setSession(snapshot);
         const response = await fetch('/api/swarm/sessions/' + id + '/stream', {
-          headers: {Authorization: 'Bearer ' + token, 'Last-Event-ID': String(cursor)}, signal: ctl.signal,
+          headers: {'Last-Event-ID': String(cursor)}, signal: ctl.signal,
         });
         if (!response.ok) throw new Error('事件订阅失败');
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -53,7 +53,7 @@ export function useLiveSession(id, token) {
           if (batch.length) {
             setEvents(previous => [...previous, ...batch]);
             if (batch.some(e => /^(session|approval|workorder)\./.test(e.type))) {
-              setSession(await request('/' + id, token, null, ctl.signal));
+              setSession(await request('/' + id, null, ctl.signal));
             }
           }
         }
@@ -64,6 +64,6 @@ export function useLiveSession(id, token) {
     }
     subscribe();
     return () => { ctl.abort(); clearTimeout(timer); };
-  }, [id, token]);
+  }, [id]);
   return {events, session, setSession, error};
 }

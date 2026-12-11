@@ -4,7 +4,7 @@ import json
 import signal
 import tempfile
 from pathlib import Path
-from uuid import uuid4
+from roadwatch_config import load
 from robot_gateway import RobotConfig
 from server import RoadWatchServer
 from test_robot_gateway import running
@@ -19,13 +19,13 @@ def run():
         rt.rag().seed()
         rt.rag().build_index()
         config = RobotConfig(enabled=True, source='mock', base_url=f'http://127.0.0.1:{robot.server_port}')
-        with running(RoadWatchServer(('127.0.0.1', 0), config, Path(temp) / 'evidence')) as server:
+        with running(RoadWatchServer(('127.0.0.1', 0), config, Path(temp) / 'evidence',
+                                     settings=load(overrides={'security.mode':'local_trusted'}))) as server:
             server.swarm = rt
-            server.swarm_token = uuid4().hex
             url = f'http://127.0.0.1:{server.server_port}'
             with urlopen(
                 Request(
-                    url + '/api/robots/TRON1-01/capture', data=b'', headers={'X-RoadWatch-Capture': '1'}
+                    url + '/api/robots/TRON1-01/capture', data=b'', headers={'X-RoadWatch-Capture': '1', 'Origin': url}
                 )
             ) as response:
                 ref = json.load(response)['evidence_id']
@@ -34,7 +34,6 @@ def run():
                 json.dumps(
                     dict(
                         url=url,
-                        token=server.swarm_token,
                         incident=event['id'],
                         point='P04-CAB',
                     )

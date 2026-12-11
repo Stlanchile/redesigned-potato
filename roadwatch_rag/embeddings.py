@@ -2,7 +2,7 @@
 
 import json
 import math
-import os
+from roadwatch_config import load
 from dataclasses import dataclass, field
 from typing import Protocol, Sequence
 from urllib.error import URLError
@@ -54,14 +54,15 @@ class ApiEmbedder:
         object.__setattr__(self, 'model', self.model.strip())
 
     @classmethod
-    def from_env(cls):
-        base_url = os.environ.get('RAG_EMBEDDING_BASE_URL', OPENAI_URL)
+    def from_env(cls, settings=None):
+        settings = settings or load()
+        base_url = settings['rag.embedding_base_url']
         hosted = base_url.strip().rstrip('/') == OPENAI_URL
         default_model = DEFAULT_MODEL if hosted else ''
-        key = os.environ.get('RAG_EMBEDDING_API_KEY', '')
+        key = settings['rag.embedding_api_key']
         if hosted and not key:
-            key = os.environ.get('OPENAI_API_KEY', '')
-        return cls(base_url, os.environ.get('RAG_EMBEDDING_MODEL', default_model), key)
+            key = settings['rag.openai_key']
+        return cls(base_url, (settings['rag.embedding_model'] or default_model), key)
 
     @property
     def profile(self) -> str:

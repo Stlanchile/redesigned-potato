@@ -1,6 +1,6 @@
 # Swarm API
 
-基础路径为 `/api/swarm/sessions`。所有 Swarm 接口要求同源请求和 `Authorization: Bearer <部署操作令牌>`。JSON 请求体上限为 16 KiB。默认关闭 Live，此时返回 503。
+基础路径为 `/api/swarm/sessions`。所有 Swarm 接口使用配置的 local_trusted、session 或 token 认证，包括 SSE。token 客户端使用 Authorization Bearer 请求头。JSON 请求体上限为 16 KiB。默认关闭 Live，此时返回 503。
 
 | 方法 | 相对路径 | 响应 |
 |---|---|---|

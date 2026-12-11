@@ -2,7 +2,7 @@
 
 import base64
 import json
-import os
+from roadwatch_config import load
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
@@ -15,20 +15,15 @@ class ModelError(RuntimeError):
     pass
 
 
-def integer(name, default, minimum, maximum):
-    value = int(os.environ.get('SWARM_' + name, default))
-    if not minimum <= value <= maximum:
-        raise ValueError('Invalid SWARM_' + name)
-    return value
-
-
 class Multimodal:
-    def __init__(self, agent, audit, opener=None):
-        self.model = os.getenv('SWARM_' + agent.upper() + '_MODEL', '').strip()
-        self.url = os.getenv('SWARM_MODEL_BASE_URL', '').rstrip('/')
+    def __init__(self, agent, audit, opener=None, settings=None):
+        self.settings = settings
+        config = settings or load()
+        self.model = config['model.' + agent + '_model'].strip()
+        self.url = config['model.base_url'].rstrip('/')
         parsed = urlsplit(self.url)
         if (
-            os.getenv('SWARM_MODEL_PROVIDER', 'openai_compatible') != 'openai_compatible'
+            config['model.provider'] != 'openai_compatible'
             or not self.model
             or parsed.scheme not in ('http', 'https')
             or not parsed.hostname
@@ -39,14 +34,15 @@ class Multimodal:
             raise ModelError('模型服务未配置或配置无效')
         self.audit = audit
         self.open = opener or build_opener(NoRedirect()).open
-        self.retries = integer('MODEL_MAX_RETRIES', 2, 0, 5)
-        self.timeout = integer('MODEL_TIMEOUT_SECONDS', 60, 1, 300)
+        self.retries = config['model.max_retries']
+        self.timeout = config['model.timeout_seconds']
 
     def __call__(self, instructions, inputs, schema, images):
+        config = self.settings or load()
         parts = [{'type': 'text', 'text': json.dumps(inputs, ensure_ascii=False)}]
-        if images and os.getenv('SWARM_ALLOW_EXTERNAL_EVIDENCE_UPLOAD', 'false').lower() != 'true':
+        if images and not config['privacy.allow_external_evidence_upload']:
             raise ModelError('部署配置未授权发送现场图像')
-        if sum(len(i.data) for i in images.values()) > integer('MAX_IMAGE_BYTES', 8000000, 1, 32000000):
+        if sum(len(i.data) for i in images.values()) > config['model.max_image_bytes']:
             raise ModelError('图像超出上传预算')
         for key, image in images.items():
             data = base64.b64encode(image.data).decode('ascii')
@@ -65,7 +61,7 @@ class Multimodal:
             },
         }
         headers = {'Content-Type': 'application/json'}
-        if key := os.getenv('SWARM_MODEL_API_KEY'):
+        if key := config['model.api_key']:
             headers['Authorization'] = 'Bearer ' + key
         request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
         for attempt in range(self.retries + 1):

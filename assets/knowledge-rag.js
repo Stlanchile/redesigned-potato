@@ -10,12 +10,12 @@
     return node;
   }
 
-  async function request(path, data, signal, token) {
+  async function request(path, data, signal) {
     const response = await fetch(path, {
       signal,
       ...(data && {
         method: 'POST',
-        headers: {'Content-Type': 'application/json', ...(token && {Authorization: 'Bearer ' + token})},
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(data)
       })
     });
@@ -92,7 +92,7 @@
     const list = review.querySelector('.rag-lessons');
     const refresh = review.querySelector('.rag-refresh');
     const more = review.querySelector('.rag-more');
-    let usesToken = false;
+    let authenticatedReview = false;
     let nextCursor;
     let loaded = false;
 
@@ -111,8 +111,8 @@
         const button = element('button', action === 'approve' ? 'teal' : 'small', label);
         button.type = 'button';
         button.addEventListener('click', async () => {
-          if (!reviewer.value.trim()) {
-            reviewStatus.textContent = usesToken ? '请输入部署操作令牌。' : '请填写审核人。';
+          if (!authenticatedReview && !reviewer.value.trim()) {
+            reviewStatus.textContent = '请填写审核人。';
             reviewer.focus();
             return;
           }
@@ -121,8 +121,7 @@
           reviewStatus.textContent = '正在提交审核…';
           try {
             await request(`/api/knowledge/lessons/${encodeURIComponent(lesson.document_id)}/review`,
-              usesToken ? {action} : {action, reviewer: reviewer.value.trim()}, undefined,
-              usesToken ? reviewer.value.trim() : undefined);
+              authenticatedReview ? {action} : {action, reviewer: reviewer.value.trim()});
             card.remove();
             reviewStatus.textContent = action === 'approve' ? '已入库，可在语义检索中查找。' : '已拒绝。';
           } catch (error) {
@@ -145,14 +144,8 @@
       try {
         const params = new URLSearchParams(after ? {after} : {});
         const data = await request('/api/knowledge/lessons?' + params);
-        const requiresToken = data.review_authorization === 'operator_token';
-        if (requiresToken !== usesToken) {
-          usesToken = requiresToken;
-          reviewer.value = '';
-          reviewer.type = usesToken ? 'password' : 'text';
-          reviewer.maxLength = usesToken ? 1024 : 64;
-          reviewer.parentElement.firstChild.textContent = usesToken ? '部署操作令牌 ' : '审核人 ';
-        }
+        authenticatedReview = data.review_authorization === 'operator';
+        reviewer.parentElement.hidden = authenticatedReview;
         if (!after) list.replaceChildren();
         list.append(...data.lessons.map(lessonCard));
         nextCursor = data.next_cursor;

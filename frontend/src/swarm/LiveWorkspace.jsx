@@ -67,9 +67,8 @@ function Entry({event}) {
 
 export function LiveWorkspace() {
   const workspace = useRef(null);
-  const [token,setToken] = useState(() => sessionStorage.getItem('rw.operator') || '');
-  const [draft,setDraft] = useState(token);
   const [id,setId] = useState(() => new URLSearchParams(location.search).get('session') || '');
+  const [available,setAvailable] = useState(false);
   const [sessions,setSessions] = useState([]);
   const [incidents,setIncidents] = useState([]);
   const [incident,setIncident] = useState('');
@@ -78,7 +77,7 @@ export function LiveWorkspace() {
   const [note,setNote] = useState('');
   const [ref,setRef] = useState('');
   const [evidence,setEvidence] = useState(null);
-  const {session,setSession,events,error:streamError} = useLiveSession(id,token);
+  const {session,setSession,events,error:streamError} = useLiveSession(id);
   const pending = session?.pending_action;
   const scroller = useRef(null);
   const following = useRef(true);
@@ -88,9 +87,10 @@ export function LiveWorkspace() {
   useEffect(() => { following.current = true; },[id]);
   useEffect(() => {
     let current = true;
-    if (token) Promise.all([request('',token),fetch('/api/events').then(r => r.json())])
+    Promise.all([request(''),fetch('/api/events').then(r => r.json())])
       .then(([history,feed]) => {
         if (!current) return;
+        setAvailable(true);
         setSessions(history);
         const available = feed.events.filter(e => e.evidence_id);
         setIncidents(available);
@@ -98,7 +98,7 @@ export function LiveWorkspace() {
         setError('');
       }).catch(err => current && setError(err.message));
     return () => {current=false};
-  }, [token,id]);
+  }, [id]);
   function select(value) {
     const url = new URL(location.href);
     url.searchParams.set('session',value);
@@ -110,20 +110,20 @@ export function LiveWorkspace() {
     setBusy(true); setError('');
     try {
       if (action === 'start') {
-        const created = await request('',token,{incident_id:incident});
+        const created = await request('',{incident_id:incident});
         select(created.session_id);
       } else if (['retry','cancel'].includes(action)) {
-        setSession(await request('/'+id+'/'+action,token,{}));
+        setSession(await request('/'+id+'/'+action,{}));
       } else {
         const {interrupt_id,work_order_id,expected_version} = pending;
-        setSession(await request('/'+id+'/actions',token,{action,interrupt_id,work_order_id,expected_version,
+        setSession(await request('/'+id+'/actions',{action,interrupt_id,work_order_id,expected_version,
           action_id:crypto.randomUUID?.() || String(Date.now())+'-'+Math.random(),note,
           evidence_refs:['feedback','supply_photo'].includes(action)?[ref.trim()]:[]}));
         setNote(''); setRef('');
       }
     } catch (err) {
       setError(err.message);
-      if (id) try { setSession(await request('/'+id,token)); } catch { /* keep action error */ }
+      if (id) try { setSession(await request('/'+id)); } catch { /* keep action error */ }
     } finally {setBusy(false);}
   }
   const meta = events.find(e => e.type === 'session.created')?.payload || {};
@@ -152,16 +152,13 @@ export function LiveWorkspace() {
     <main className="rw-grid"><CameraViewport evidence={evidence} onEvidence={setEvidence}/>
       <TunnelMap locationFocus={mapFocus} task={task} selectedEvidenceId={evidence?.id} onEvidence={setEvidence} onMessage={focus}/>
       <section className="rw-panel rw-agents rw-live"><header className="rw-swarm-head"><h2>Agent Swarm · Live</h2>
-        <details className="rw-live-settings" open={!session}><summary>连接与会话</summary>
-        <form onSubmit={e => {e.preventDefault(); sessionStorage.setItem('rw.operator',draft); setToken(draft);}}>
-          <input type="password" aria-label="部署操作令牌" placeholder="部署操作令牌" value={draft} onChange={e => setDraft(e.target.value)}/>
-          <button>连接</button></form>
-        {token && <div><select aria-label="已上报事件" value={incident} onChange={e => setIncident(e.target.value)}>
+        {available && <details className="rw-live-settings" open={!session}><summary>巡检会话</summary>
+        <div><select aria-label="已上报事件" value={incident} onChange={e => setIncident(e.target.value)}>
           {!incidents.length && <option value="">暂无已上报的机器人事件</option>}
           {incidents.map(e => <option key={e.id} value={e.id}>{e.id} · {e.location}</option>)}</select>
           <button disabled={busy || !incident} onClick={() => act('start')}>启动会话</button>
           <select aria-label="历史会话" value={id} disabled={busy} onChange={e => select(e.target.value)}><option value="">历史会话</option>
-            {sessions.map(s => <option key={s.session_id} value={s.session_id}>{s.incident_id}</option>)}</select></div>}</details>
+            {sessions.map(s => <option key={s.session_id} value={s.session_id}>{s.incident_id}</option>)}</select></div></details>}
         {session && <p>{session.incident_id} · {statuses[session.status]} · {meta.execution === 'real_model'?'真实模型配置':meta.execution === 'mock_model'?'Mock Model':'读取来源中'} · {sources || '证据来源待加载'} · {task.nodeId || '位置未知'}</p>}
         <ul className="rw-roster" aria-label="实时智能体状态">{['sense','analysis','handle','summarize'].map(agent =>
           <li key={agent}><AgentAvatar id={agent} active={presence[agent]==='started' && session?.status==='running'}/>

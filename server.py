@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""RoadWatch local demo. Standard library only. Not a production service."""
+"""RoadWatch inspection dashboard and Live Swarm HTTP server."""
+from roadwatch_config import load, live_problem, check_storage
+from roadwatch_config import auth
 import argparse
 import base64
 import binascii
-import hmac
 import json
 import logging
-import os
 import re
 import signal
 import sqlite3
@@ -22,7 +22,6 @@ from evidence_store import (
     CATEGORIES, EVIDENCE_ID, RISKS, EvidenceConflict, EvidenceImageError, EvidenceStore, validate_annotation,
 )
 from roadwatch_rag import EmbeddingError, IndexNotReady, RagError, RagStore, ReviewConflict
-from roadwatch_rag.store import DEFAULT_DB as DEFAULT_RAG_DB
 from robot_gateway import CaptureError, HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
@@ -72,7 +71,6 @@ CHARTS: dict[str, Any] = {}
 CHART_REVISION = 0
 LOCK = threading.Lock()
 IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
-DEFAULT_EVIDENCE_ROOT = INDEX.parent / 'data' / 'evidence'
 EVIDENCE_ROUTE = re.compile(r'/api/evidence/(EV-[0-9A-F]{32})(/image)?\Z')
 LEGACY_EVENT_ID = re.compile(r'EVT-API-[0-9A-F]{12}\Z')
 LESSON_ID = re.compile(r'EXP-[0-9a-f]{32}\Z')
@@ -158,11 +156,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path == '/api/runtime/capabilities':
+            return self.send_json(200, self.server.settings.capabilities())
+        if path == '/auth/login' and self.server.settings['security.mode'] == 'session':
+            return self.send_bytes(200, auth.LOGIN, 'text/html; charset=utf-8')
         if path.startswith('/api/swarm/'):
             return self.serve_swarm()
         if path in ('/', '/index.html'):
             self.send_bytes(200, INDEX.read_bytes(), 'text/html; charset=utf-8')
         elif path == '/swarm.html':
+            if not url.query and self.server.settings['swarm.default_mode'] == 'live':
+                self.send_response(302)
+                self.send_header('Location', '/swarm.html?mode=live')
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                return
             try:
                 page = (SWARM_DIST / 'swarm.html').read_bytes()
             except FileNotFoundError:
@@ -361,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     def do_PATCH(self):
+        if self.server.protect_writes and not self.operator_authorized():
+            return self.send_json(403, {"error": "当前操作需要认证"})
         match = EVIDENCE_ROUTE.fullmatch(urlsplit(self.path).path)
         if not match or match.group(2):
             self.send_json(404, {'error': 'not found'})
@@ -381,6 +391,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == '/auth/login':
+            return auth.login(self)
+        if self.server.protect_writes and not self.operator_authorized():
+            return self.send_json(403, {'error': '当前操作需要认证'})
         if path.startswith('/api/swarm/'):
             return self.serve_swarm()
         review = LESSON_REVIEW_ROUTE.fullmatch(path)
@@ -436,9 +450,9 @@ class Handler(BaseHTTPRequestHandler):
                 action = data.get('action')
                 if action not in ('approve', 'reject'):
                     raise ValueError('请选择审核通过或拒绝')
-                if self.server.swarm is not None:
+                if self.server.swarm is not None or self.server.settings["swarm.enabled"] or self.server.protect_writes:
                     if not self.operator_authorized():
-                        return self.send_json(403, {'error': '审核需要部署操作令牌'})
+                        return self.send_json(403, {'error': '当前操作需要认证'})
                     reviewer = '部署授权操作席'
                 else:
                     reviewer = field(data, 'reviewer', None, 64)
@@ -446,8 +460,8 @@ class Handler(BaseHTTPRequestHandler):
             if operation == 'lessons':
                 lessons, cursor = store.pending_lessons(after)
                 result = {'lessons': lessons, 'next_cursor': cursor}
-                if self.server.swarm is not None:
-                    result['review_authorization'] = 'operator_token'
+                if self.server.swarm is not None or self.server.settings["swarm.enabled"] or self.server.protect_writes:
+                    result['review_authorization'] = 'operator'
             elif operation == 'search':
                 results = []
                 for hit in store.search(query):
@@ -475,13 +489,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, result)
 
     def operator_authorized(self):
-        expected = 'Bearer ' + self.server.swarm_token
-        supplied = self.headers.get('Authorization', '')
-        return self.same_origin() and hmac.compare_digest(supplied.encode(), expected.encode())
+        return auth.authorized(self)
 
     def serve_swarm(self):
         if getattr(self.server, 'swarm', None) is None:
-            return self.send_json(503, {'error': 'Live Swarm 未启用'})
+            return self.send_json(503, {'error': self.server.live_error})
         from agent_runtime.api import serve
         return serve(self)
 
@@ -512,6 +524,8 @@ class Handler(BaseHTTPRequestHandler):
         robot = self.server.robot
         try:
             image = robot.capture()
+            if len(image.data) > self.server.settings['evidence.max_image_bytes']:
+                return self.send_json(413, {'error': '抓拍图像超过证据大小限制'})
             evidence = self.server.evidence.capture(robot.config, image)
         except CaptureError as exc:
             code = {
@@ -563,31 +577,36 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(409 if stale else 200, snapshot)
 
 class RoadWatchServer(ThreadingHTTPServer):
-    def __init__(self, address, robot_config, evidence_root=None, rag_store=None):
-        if evidence_root is None:
-            evidence_root = os.environ.get('EVIDENCE_DATA_DIR') or DEFAULT_EVIDENCE_ROOT
-        self.evidence = EvidenceStore(evidence_root)
+    def __init__(self, address, robot_config, evidence_root=None, rag_store=None, settings=None):
+        self.settings = settings or load(overrides={'server.host': address[0], 'server.port': address[1]})
+        s = self.settings
+        if s['security.mode'] == 'local_trusted' and address[0] not in ('localhost', '127.0.0.1'):
+            raise ValueError('local_trusted requires loopback binding')
+        self.swarm_token = s['security.operator_token']
+        self.sessions = auth.Sessions(s)
+        self.protect_writes = s['security.mode'] != 'token' or s['swarm.enabled'] or s.profile == 'production'
+        check_storage(s, evidence_root)
+        from roadwatch_rag.embeddings import ApiEmbedder
+        ApiEmbedder.from_env(s)
+        self.evidence = EvidenceStore(evidence_root or s['evidence.data_dir'])
         self.rag_store = rag_store
         self.rag_lock = threading.Lock()
+        self.live_error = live_problem(s)
+        self.swarm = None
         super().__init__(address, Handler)
         self.robot = RobotGateway(robot_config)
-        self.swarm = None
-        if os.getenv('SWARM_ENABLED', 'false').lower() == 'true':
+        if not self.live_error:
             from agent_runtime.runtime import Runtime
-            self.swarm_token = os.getenv('SWARM_OPERATOR_TOKEN', '').strip()
-            if len(self.swarm_token) < 24:
-                raise ValueError('Configure SWARM_OPERATOR_TOKEN (at least 24 characters)')
-            self.swarm = Runtime(os.getenv('SWARM_DATA_DIR') or INDEX.parent / 'data/swarm',
-                                 self.evidence, self.knowledge_store)
+            self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store, settings=s)
         self.robot.start()
 
     def knowledge_store(self):
         with self.rag_lock:
             if self.rag_store is None:
-                if not Path(os.environ.get('RAG_DB_PATH') or DEFAULT_RAG_DB).is_file():
+                if not Path(self.settings['rag.db_path']).is_file():
                     raise IndexNotReady('Initialize the knowledge database with the RAG CLI')
                 try:
-                    self.rag_store = RagStore.from_env()
+                    self.rag_store = RagStore.from_env(self.settings)
                 except ValueError as exc:
                     raise RagError('Invalid RAG environment settings') from exc
             return self.rag_store
@@ -606,17 +625,22 @@ def stop_on_sigterm(_signum, _frame):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--host', default='127.0.0.1')
-    parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--host', default=None)
+    parser.add_argument('--port', type=int, default=None)
     args = parser.parse_args()
     try:
-        robot_config = RobotConfig.from_env()
+        settings = load(overrides={'server.' + k: v for k,v in vars(args).items() if v is not None})
+        args.host, args.port = settings['server.host'], settings['server.port']
+        robot_config = RobotConfig.from_env(settings)
     except ValueError as exc:
         parser.error(str(exc))
-    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
-    if args.host not in ('127.0.0.1', 'localhost'):
+    logging.basicConfig(level=settings["logging.level"], format='%(asctime)s %(levelname)s %(message)s')
+    if settings["security.mode"] == "token" and args.host not in ('127.0.0.1', 'localhost'):
         print('WARNING: demo server has no authentication or TLS. Use an isolated trusted LAN only.')
-    server = RoadWatchServer((args.host, args.port), robot_config)
+    if settings.conflicts:
+        logging.info('Configuration overrides: %s', ', '.join(settings.conflicts))
+    server = RoadWatchServer((args.host, args.port), robot_config, settings=settings)
+    logging.info('profile=%s auth=%s live=%s', settings.profile, settings['security.mode'], server.live_error or 'enabled')
     signal.signal(signal.SIGTERM, stop_on_sigterm)
     print(f'RoadWatch Demo: http://{args.host}:{server.server_port}/', flush=True)
     try:

@@ -77,7 +77,16 @@ async function seat(url, width, height, fallback = false) {
     if (event.level === 'error' && !/Failed to load resource: net::ERR_ABORTED/.test(event.message)) failures.push(event.message);
   });
   await win.loadURL(url);
-  const js = script => win.webContents.executeJavaScript(script, true);
+  const js = async script => {
+    try {
+      return await win.webContents.executeJavaScript(script, true);
+    } catch (error) {
+      throw new Error('Renderer check failed: ' + script, {cause: error});
+    }
+  };
+  if (url.startsWith('http')) {
+    await settle(() => js("Boolean(document.querySelector('.rw-workspace'))"), Boolean, 'React workspace mount');
+  }
   const click = selector => js(`(() => {
     const target = document.querySelector(${JSON.stringify(selector)});
     if (typeof target.click === 'function') target.click();

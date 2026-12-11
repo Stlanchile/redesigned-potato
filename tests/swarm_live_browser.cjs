@@ -40,8 +40,7 @@ async function run() {
       el.dispatchEvent(new Event('input',{bubbles:true}));
     })()`);
     await win.loadURL(config.url+'/swarm.html?mode=live');
-    await enter('部署操作令牌',config.token);
-    await click('连接');
+    assert.equal(await js("document.querySelector('input[type=password]') === null"),true);
     await click('启动会话');
     await wait(btn('审批')+' !== undefined');
     const count = await js("document.querySelectorAll('.rw-message-item').length");

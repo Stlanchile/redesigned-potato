@@ -3,7 +3,7 @@ import http.client
 import json
 import logging
 import math
-import os
+from roadwatch_config import load
 import re
 import socket
 import struct
@@ -38,18 +38,16 @@ class RobotConfig:
     source: str = 'robot'
 
     @classmethod
-    def from_env(cls):
-        defaults = cls()
-        robot_id = os.getenv('ROBOT_ID', defaults.robot_id)
+    def from_env(cls, settings=None):
+        settings = settings or load()
+        robot_id = settings['robot.id']
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', robot_id):
             raise ValueError('ROBOT_ID must be 1–64 URL-safe letters, digits, underscores or hyphens')
-        enabled = os.getenv('ROBOT_ENABLED', 'false').lower()
-        if enabled not in ('true', 'false'):
-            raise ValueError('ROBOT_ENABLED must be true or false')
-        source = os.getenv('ROBOT_SOURCE', defaults.source)
+        enabled = settings['robot.enabled']
+        source = settings['robot.source']
         if source not in ('robot', 'mock'):
             raise ValueError('ROBOT_SOURCE must be robot or mock')
-        base_url = os.getenv('ROBOT_BASE_URL', defaults.base_url)
+        base_url = settings['robot.base_url']
         try:
             url = urlsplit(base_url)
             if (url.scheme != 'http' or not url.hostname or url.username is not None or
@@ -63,14 +61,11 @@ class RobotConfig:
         for name in ('status_interval', 'connect_timeout', 'read_timeout',
                      'max_frame_age', 'reconnect_max_delay'):
             key = 'ROBOT_' + name.upper()
-            try:
-                value = float(os.getenv(key, getattr(defaults, name)))
-            except ValueError:
-                value = math.nan
+            value = settings['robot.' + name]
             if not math.isfinite(value) or not 0 < value <= 3600:
                 raise ValueError(f'{key} must be a number greater than 0 and at most 3600')
             values[name] = value
-        return cls(robot_id, enabled == 'true', base_url, source=source, **values)
+        return cls(robot_id, enabled, base_url, source=source, **values)
 
 
 @dataclass(frozen=True)
