@@ -3,6 +3,7 @@
 import argparse
 import base64
 import binascii
+import hmac
 import json
 import logging
 import os
@@ -157,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path.startswith('/api/swarm/'):
+            return self.serve_swarm()
         if path in ('/', '/index.html'):
             self.send_bytes(200, INDEX.read_bytes(), 'text/html; charset=utf-8')
         elif path == '/swarm.html':
@@ -378,6 +381,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path.startswith('/api/swarm/'):
+            return self.serve_swarm()
         review = LESSON_REVIEW_ROUTE.fullmatch(path)
         if path == '/api/knowledge/search' or review:
             if not self.same_origin():
@@ -431,11 +436,18 @@ class Handler(BaseHTTPRequestHandler):
                 action = data.get('action')
                 if action not in ('approve', 'reject'):
                     raise ValueError('请选择审核通过或拒绝')
-                reviewer = field(data, 'reviewer', None, 64)
+                if self.server.swarm is not None:
+                    if not self.operator_authorized():
+                        return self.send_json(403, {'error': '审核需要部署操作令牌'})
+                    reviewer = '部署授权操作席'
+                else:
+                    reviewer = field(data, 'reviewer', None, 64)
             store = self.server.knowledge_store()
             if operation == 'lessons':
                 lessons, cursor = store.pending_lessons(after)
                 result = {'lessons': lessons, 'next_cursor': cursor}
+                if self.server.swarm is not None:
+                    result['review_authorization'] = 'operator_token'
             elif operation == 'search':
                 results = []
                 for hit in store.search(query):
@@ -461,6 +473,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(503, {'error': '维护知识服务不可用，请检查知识库配置', 'code': 'knowledge_unavailable'})
         else:
             self.send_json(200, result)
+
+    def operator_authorized(self):
+        expected = 'Bearer ' + self.server.swarm_token
+        supplied = self.headers.get('Authorization', '')
+        return self.same_origin() and hmac.compare_digest(supplied.encode(), expected.encode())
+
+    def serve_swarm(self):
+        if getattr(self.server, 'swarm', None) is None:
+            return self.send_json(503, {'error': 'Live Swarm 未启用'})
+        from agent_runtime.api import serve
+        return serve(self)
 
     def same_origin(self):
         origin = self.headers.get('Origin')
@@ -548,6 +571,14 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.rag_lock = threading.Lock()
         super().__init__(address, Handler)
         self.robot = RobotGateway(robot_config)
+        self.swarm = None
+        if os.getenv('SWARM_ENABLED', 'false').lower() == 'true':
+            from agent_runtime.runtime import Runtime
+            self.swarm_token = os.getenv('SWARM_OPERATOR_TOKEN', '').strip()
+            if len(self.swarm_token) < 24:
+                raise ValueError('Configure SWARM_OPERATOR_TOKEN (at least 24 characters)')
+            self.swarm = Runtime(os.getenv('SWARM_DATA_DIR') or INDEX.parent / 'data/swarm',
+                                 self.evidence, self.knowledge_store)
         self.robot.start()
 
     def knowledge_store(self):
@@ -562,6 +593,8 @@ class RoadWatchServer(ThreadingHTTPServer):
             return self.rag_store
 
     def server_close(self):
+        if getattr(self, 'swarm', None):
+            self.swarm.close()
         if hasattr(self, 'robot'):
             self.robot.close()
         super().server_close()

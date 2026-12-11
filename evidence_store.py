@@ -173,6 +173,39 @@ class EvidenceStore:
             raise
         return record
 
+    def incident_record(self, event_id):
+        with self._db() as db:
+            if db is None:
+                return None
+            return self._record(db.execute(SELECT + ' WHERE evidence_events.id=?', (event_id,)).fetchone())
+
+    def related_ids(self, event_id):
+        with self._db() as db:
+            return [r[0] for r in db.execute(
+                'SELECT evidence_id FROM evidence_followups WHERE event_id=? ORDER BY rowid', (event_id,)
+            )] if db is not None else []
+
+    def attach(self, db, event_id, refs, *, after, maximum):
+        """Join the caller's operation transaction so an accepted action owns its captures."""
+        db.execute('ATTACH DATABASE ? AS captures', (str(self.database),))
+        original = db.execute(SELECT + ' WHERE evidence_events.id=?', (event_id,)).fetchone()
+        if not original:
+            raise ValueError('未知事件')
+        count = db.execute('SELECT count(*) FROM captures.evidence_followups WHERE event_id=?',
+                           (event_id,)).fetchone()[0]
+        if count + len(refs) + 1 > maximum:
+            raise ValueError('事件证据数量超限')
+        for ref in refs:
+            row = self._find(db, ref)
+            if (not row or row['event_id'] or row['capture_requested_at'] < after or
+                    any(row[k] != original[k] for k in
+                        ('robot_id', 'mission_id', 'inspection_point_id', 'source_type'))):
+                raise ValueError('回传证据须为本次操作后同机器人、任务和点位的新抓拍')
+            self._read_original(row)
+            if db.execute('SELECT 1 FROM captures.evidence_followups WHERE evidence_id=?', (ref,)).fetchone():
+                raise ValueError('回传证据已有关联，请提供新的抓拍')
+            db.execute('INSERT INTO captures.evidence_followups VALUES (?,?)', (ref, event_id))
+
     def list(self, limit, offset):
         with self._db() as db:
             if db is None:
@@ -215,6 +248,8 @@ class EvidenceStore:
             row = self._find(db, evidence_id)
             if row is None:
                 return None
+            if db.execute('SELECT 1 FROM evidence_followups WHERE evidence_id=?', (evidence_id,)).fetchone():
+                raise EvidenceConflict('证据已作为事件补证锁定')
             if row['event_id']:
                 raise EvidenceConflict('证据已关联事件，登记内容已锁定')
             self._annotate(db, evidence_id, values, row)
@@ -239,6 +274,8 @@ class EvidenceStore:
             row = self._find(db, evidence_id)
             if row is None:
                 return None, False
+            if db.execute('SELECT 1 FROM evidence_followups WHERE evidence_id=?', (evidence_id,)).fetchone():
+                raise EvidenceConflict('证据已作为事件补证锁定')
             if row['event_id']:
                 if any(row[key] != value for key, value in values.items()):
                     raise EvidenceConflict('该证据已用其他登记内容上报')

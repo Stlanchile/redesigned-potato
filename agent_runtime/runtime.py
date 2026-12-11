@@ -1,0 +1,515 @@
+"""One server owns a runtime directory. SQLite journals committed business turns."""
+
+import fcntl
+import json
+import sqlite3
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
+from langsmith import tracing_context
+
+from incident_agents.contracts import ContractError, EvidenceUnavailable
+from robot_gateway import utc_now
+from .evidence import observations
+from .graph import build_graph, initial_state
+from .provider import Multimodal, ModelError, integer
+
+
+class Conflict(ValueError):
+    pass
+
+
+def limits():
+    return {
+        key: integer(var, value, minimum, maximum)
+        for key, var, value, minimum, maximum in (
+            ('evidence', 'MAX_EVIDENCE_ROUNDS', 3, 0, 12),
+            ('knowledge', 'MAX_KNOWLEDGE_ROUNDS', 3, 0, 12),
+            ('model', 'MAX_MODEL_CALLS', 12, 1, 64),
+            ('image_bytes', 'MAX_IMAGE_BYTES', 8000000, 1, 32000000),
+            ('tools', 'MAX_TOOL_CALLS', 16, 1, 128),
+            ('steps', 'MAX_GRAPH_STEPS', 80, 4, 512),
+            ('seconds', 'MAX_ACTIVE_SECONDS', 600, 1, 7200),
+            ('evidence_items', 'MAX_EVIDENCE_ITEMS', 12, 2, 64),
+        )
+    }
+
+
+class Runtime:
+    def __init__(self, root, evidence, rag, models=None):
+        root = Path(root)
+        root.mkdir(exist_ok=True, parents=True)
+        self.owner = (root / 'runtime.lock').open('a')
+        fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.path = root / 'operations.sqlite3'
+        self.evidence, self.rag, self.models = evidence, rag, models
+        self.lock = threading.RLock()
+        self.pool = ThreadPoolExecutor(4, thread_name_prefix='roadwatch')
+        self.active = set()
+        self.closed = False
+        with self.db() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,incident TEXT UNIQUE,initial TEXT,
+                status TEXT, pending TEXT, error TEXT, calls INTEGER DEFAULT 0, steps INTEGER DEFAULT 0,
+                active_seconds REAL DEFAULT 0, node_start REAL);
+            CREATE TABLE IF NOT EXISTS events(sid TEXT,seq INTEGER,at TEXT,type TEXT,payload TEXT,
+                PRIMARY KEY(sid,seq));
+            CREATE TABLE IF NOT EXISTS turns(sid TEXT,input TEXT,node TEXT,result TEXT,
+                PRIMARY KEY(sid,input,node));
+            CREATE TABLE IF NOT EXISTS messages(sid TEXT,id TEXT,body TEXT,PRIMARY KEY(sid,id));
+            CREATE TABLE IF NOT EXISTS orders(sid TEXT PRIMARY KEY,version INTEGER,body TEXT);
+            CREATE TABLE IF NOT EXISTS reports(sid TEXT PRIMARY KEY,body TEXT);
+            CREATE TABLE IF NOT EXISTS actions(sid TEXT,id TEXT,body TEXT,interrupt TEXT,command TEXT,
+                PRIMARY KEY(sid,id), UNIQUE(sid,interrupt));
+            """)
+        self.conn = sqlite3.connect(root / 'checkpoints.sqlite3', check_same_thread=False)
+        self.graph = build_graph(self, SqliteSaver(self.conn))
+        with self.db() as db:
+            # Charge unfinished execution up to the configured budget after abrupt shutdown.
+            db.execute(
+                'UPDATE sessions SET active_seconds=active_seconds+max(0,?-node_start),node_start=NULL WHERE node_start IS NOT NULL',
+                (time.time(),),
+            )
+            recover = db.execute("SELECT id FROM sessions WHERE status IN ('queued','running')").fetchall()
+        for row in recover:
+            self.schedule(row['id'])
+
+    @contextmanager
+    def db(self, write=False):
+        with closing(sqlite3.connect(self.path, timeout=10)) as conn:
+            conn.row_factory = sqlite3.Row
+            if write:
+                conn.execute('BEGIN IMMEDIATE')
+            with conn:
+                yield conn
+
+    @staticmethod
+    def emit(db, sid, kind, payload):
+        db.execute(
+            'INSERT INTO events SELECT ?,coalesce(max(seq),0)+1,?,?,? FROM events WHERE sid=?',
+            (sid, utc_now(), kind, json.dumps(payload), sid),
+        )
+
+    @staticmethod
+    def row(db, sid):
+        row = db.execute('SELECT * FROM sessions WHERE id=?', (sid,)).fetchone()
+        if not row:
+            raise KeyError('未知会话')
+        return row
+
+    def create_session(self, incident):
+        record = self.evidence.incident_record(incident)
+        if not record:
+            raise KeyError('需要已上报的机器人证据事件')
+        if not self.models:
+            for name in ('analysis', 'summarize'):
+                Multimodal(name, None)
+        sid = 'SWARM-' + uuid4().hex
+        state = initial_state(sid, record, limits())
+        with self.db(True) as db:
+            existing = db.execute('SELECT id FROM sessions WHERE incident=?', (incident,)).fetchone()
+            if existing:
+                return existing['id']
+            db.execute(
+                "INSERT INTO sessions(id,incident,initial,status) VALUES(?,?,?,'queued')",
+                (sid, incident, json.dumps(state)),
+            )
+            self.emit(
+                db,
+                sid,
+                'session.created',
+                {
+                    'execution': 'mock_model' if self.models else 'real_model',
+                    **{
+                        k: record[k]
+                        for k in (
+                            'source_type',
+                            'robot_id',
+                            'mission_id',
+                            'inspection_point_id',
+                            'evidence_id',
+                        )
+                    },
+                },
+            )
+            self.message(db, sid, state['messages'][0])
+        self.schedule(sid)
+        return sid
+
+    def get_session(self, sid):
+        with self.db() as db:
+            row = self.row(db, sid)
+            order = db.execute('SELECT version,body FROM orders WHERE sid=?', (sid,)).fetchone()
+            report = db.execute('SELECT 1 FROM reports WHERE sid=?', (sid,)).fetchone()
+            lesson = db.execute(
+                "SELECT result FROM turns WHERE sid=? AND node='submit_lesson'", (sid,)
+            ).fetchone()
+            return dict(
+                session_id=sid,
+                incident_id=row['incident'],
+                status=row['status'],
+                pending_action=json.loads(row['pending'] or 'null'),
+                error=row['error'],
+                work_order=json.loads(order['body']) if order else None,
+                work_order_version=order['version'] if order else None,
+                report_id='RPT-' + sid if report else None,
+                lesson_id=json.loads(lesson[0])['lesson_id'] if lesson else None,
+            )
+
+    def list_sessions(self):
+        with self.db() as db:
+            return [
+                dict(row)
+                for row in db.execute(
+                    'SELECT id AS session_id,incident AS incident_id,status FROM sessions ORDER BY rowid DESC'
+                )
+            ]
+
+    def records(self, sid, table):
+        with self.db() as db:
+            self.row(db, sid)
+            if table == 'report':
+                row = db.execute('SELECT body FROM reports WHERE sid=?', (sid,)).fetchone()
+                if not row:
+                    raise KeyError('报告尚未生成')
+                return json.loads(row[0])
+            return [
+                json.loads(row[0])
+                for row in db.execute('SELECT body FROM messages WHERE sid=? ORDER BY rowid', (sid,))
+            ]
+
+    def events(self, sid, after):
+        with self.db() as db:
+            session = self.row(db, sid)
+            provenance = json.loads(
+                db.execute(
+                    "SELECT payload FROM events WHERE sid=? AND type='session.created' LIMIT 1", (sid,)
+                ).fetchone()[0]
+            )
+            return [
+                dict(
+                    provenance={
+                        'execution': provenance['execution'],
+                        'evidence': provenance['source_type'],
+                    },
+                    schema_version=1,
+                    session_id=sid,
+                    incident_id=session['incident'],
+                    sequence=row['seq'],
+                    event_id=f'{sid}/{row["seq"]}',
+                    timestamp=row['at'],
+                    type=row['type'],
+                    payload=json.loads(row['payload']),
+                )
+                for row in db.execute(
+                    'SELECT * FROM events WHERE sid=? AND seq>? ORDER BY seq LIMIT 200', (sid, after)
+                )
+            ]
+
+    def message(self, db, sid, msg):
+        inserted = db.execute(
+            'INSERT OR IGNORE INTO messages VALUES(?,?,?)', (sid, msg['id'], json.dumps(msg))
+        ).rowcount
+        if not inserted:
+            return
+        self.emit(db, sid, 'agent.message', msg)
+        self.emit(db, sid, 'agent.handoff', {k: msg[k] for k in ('id', 'sender', 'recipient', 'kind')})
+        kind = msg['kind']
+        data = msg['payload']
+        if kind == 'work_order':
+            version = len(data['receipts']) + 1
+            db.execute('INSERT OR REPLACE INTO orders VALUES(?,?,?)', (sid, version, json.dumps(data)))
+            self.emit(db, sid, 'workorder.created' if version == 1 else 'workorder.updated', data)
+        elif kind == 'incident_report':
+            db.execute('INSERT INTO reports VALUES(?,?)', (sid, json.dumps(data)))
+            self.emit(db, sid, 'report.created', {'message_id': msg['id']})
+        elif kind == 'evidence_bundle':
+            for record in data['observations']:
+                self.emit(db, sid, 'evidence.loaded', record)
+            for gap in data['gaps']:
+                self.emit(db, sid, 'evidence.unavailable', gap)
+        elif kind == 'knowledge_result':
+            self.emit(
+                db,
+                sid,
+                'knowledge.retrieved' if data['excerpts'] else 'knowledge.unavailable',
+                {**data, 'detail': msg['text']},
+            )
+        elif kind in ('knowledge_request', 'evidence_request'):
+            self.emit(db, sid, kind.replace('_request', '.requested'), data)
+
+    def observations(self, state):
+        return observations(self.evidence, state)
+
+    def read(self, query):
+        raise EvidenceUnavailable('该传感器尚未接入')
+
+    def model(self, name, state):
+        sid = state['session_id']
+
+        def audit(event, data):
+            with self.db(True) as db:
+                row = self.row(db, sid)
+                if row['status'] != 'running':
+                    raise Conflict('会话未运行')
+                if event == 'started':
+                    if row['calls'] >= state['limits']['model']:
+                        raise ContractError('模型预算已用完')
+                    db.execute('UPDATE sessions SET calls=calls+1 WHERE id=?', (sid,))
+                self.emit(db, sid, 'model.' + event, {'agent': name, **data})
+
+        if self.models:
+            audit('started', {'model': 'mock_model'})
+            return self.models(name, state)
+        return Multimodal(name, audit)
+
+    def run(self, name, state, fn):
+        # A cancellation and the external lesson insert must have a definite order.
+        if name == 'submit_lesson':
+            with self.lock:
+                return self._run_turn(name, state, fn)
+        return self._run_turn(name, state, fn)
+
+    def _run_turn(self, name, state, fn):
+        sid, mid = state['session_id'], state['messages'][-1]['id']
+        with self.db(True) as db:
+            row = self.row(db, sid)
+            if row['status'] != 'running':
+                raise Conflict('会话未运行')
+            cached = db.execute(
+                'SELECT result FROM turns WHERE sid=? AND input=? AND node=?', (sid, mid, name)
+            ).fetchone()
+            if cached:
+                return json.loads(cached[0])
+            if (
+                row['steps'] >= state['limits']['steps']
+                or row['active_seconds'] >= state['limits']['seconds']
+            ):
+                raise ContractError('执行预算已用完')
+            if name in ('sense', 'rag', 'submit_lesson'):
+                used = db.execute(
+                    "SELECT count(*) FROM events WHERE sid=? AND type='tool.started'", (sid,)
+                ).fetchone()[0]
+                if used >= state['limits'].get('tools', 16):
+                    raise ContractError('工具调用预算已用完')
+            db.execute('UPDATE sessions SET steps=steps+1,node_start=? WHERE id=?', (time.time(), sid))
+            self.emit(db, sid, 'agent.started', {'agent': name})
+            if name in ('sense', 'rag', 'submit_lesson'):
+                self.emit(db, sid, 'tool.started', {'tool': name})
+        try:
+            result = fn()
+            with self.db(True) as db:
+                row = self.row(db, sid)
+                if row['status'] != 'running':
+                    raise Conflict('会话已取消')
+                if row['active_seconds'] + time.time() - row['node_start'] > state['limits']['seconds']:
+                    raise ContractError('执行时间预算已用完')
+                for msg in result.get('messages', []):
+                    self.message(db, sid, msg)
+                if 'lesson_id' in result:
+                    self.emit(db, sid, 'lesson.pending_review', {'lesson_id': result['lesson_id']})
+                db.execute('INSERT INTO turns VALUES(?,?,?,?)', (sid, mid, name, json.dumps(result)))
+                if name in ('sense', 'rag', 'submit_lesson'):
+                    latest = result.get('messages', [{}])[-1]
+                    unavailable = name == 'rag' and not latest['payload']['excerpts']
+                    unavailable |= name == 'sense' and not latest['payload']['observations']
+                    self.emit(
+                        db, sid, 'tool.unavailable' if unavailable else 'tool.completed', {'tool': name}
+                    )
+                self.emit(db, sid, 'agent.completed', {'agent': name})
+            return result
+        except Exception as exc:
+            with self.db(True) as db:
+                if self.row(db, sid)['status'] == 'running':
+                    self.emit(db, sid, 'agent.failed', {'agent': name, 'error': type(exc).__name__})
+                    if name in ('sense', 'rag', 'submit_lesson'):
+                        self.emit(db, sid, 'tool.failed', {'tool': name})
+            raise
+        finally:
+            with self.db(True) as db:
+                db.execute(
+                    'UPDATE sessions SET active_seconds=active_seconds+max(0,?-node_start),node_start=NULL WHERE id=?',
+                    (time.time(), sid),
+                )
+
+    def schedule(self, sid):
+        with self.lock:
+            if sid not in self.active and not self.closed:
+                self.active.add(sid)
+                self.pool.submit(self.worker, sid)
+
+    def worker(self, sid):
+        try:
+            with self.db(True) as db:
+                row = self.row(db, sid)
+                if row['status'] not in ('queued', 'running'):
+                    return
+                state = json.loads(row['initial'])
+                db.execute("UPDATE sessions SET status='running',error=NULL WHERE id=?", (sid,))
+                self.emit(db, sid, 'session.started', {})
+            cfg = {'configurable': {'thread_id': sid}, 'recursion_limit': state['limits']['steps'] + 8}
+            with tracing_context(enabled=False):
+                snapshot = self.graph.get_state(cfg)
+                value = None if snapshot.values else state
+                if snapshot.interrupts:
+                    iid = snapshot.interrupts[0].id
+                    with self.db() as db:
+                        action = db.execute(
+                            'SELECT command FROM actions WHERE sid=? AND interrupt=?', (sid, iid)
+                        ).fetchone()
+                    if action:
+                        value = Command(resume={iid: json.loads(action[0])})
+                if value is not None or (snapshot.next and not snapshot.interrupts):
+                    for update in self.graph.stream(value, cfg, stream_mode='updates', durability='sync'):
+                        with self.db(True) as db:
+                            if self.row(db, sid)['status'] != 'running':
+                                return
+                            for node in update:
+                                if node != '__interrupt__':
+                                    self.emit(db, sid, 'graph.updated', {'node': node})
+                snapshot = self.graph.get_state(cfg)
+            with self.db(True) as db:
+                if self.row(db, sid)['status'] != 'running':
+                    return
+                for msg in snapshot.values['messages']:
+                    self.message(db, sid, msg)
+                if snapshot.interrupts:
+                    wait = snapshot.interrupts[0]
+                    pending = dict(wait.value, interrupt_id=wait.id)
+                    status = (
+                        'waiting_evidence'
+                        if 'supply_photo' in pending['actions']
+                        else 'needs_review'
+                        if 'reason' in pending
+                        else 'waiting_human'
+                    )
+                    self.emit(db, sid, 'approval.required', pending)
+                elif snapshot.next:
+                    raise RuntimeError('Graph stopped without interrupt')
+                else:
+                    status, pending = 'completed', None
+                    self.emit(db, sid, 'session.completed', {})
+                db.execute(
+                    'UPDATE sessions SET status=?,pending=? WHERE id=?', (status, json.dumps(pending), sid)
+                )
+        except Exception as exc:
+            reason = (
+                str(exc) if isinstance(exc, (ModelError, ContractError, Conflict)) else type(exc).__name__
+            )
+            with self.db(True) as db:
+                if self.row(db, sid)['status'] != 'cancelled':
+                    db.execute(
+                        "UPDATE sessions SET status='failed',error=?,pending=NULL WHERE id=?", (reason, sid)
+                    )
+                    self.emit(db, sid, 'session.failed', {'reason': reason})
+        finally:
+            with self.lock:
+                self.active.discard(sid)
+                if self.get_session(sid)['status'] == 'queued':
+                    self.schedule(sid)
+
+    def resume_session(self, sid, body):
+        aid = body.get('action_id')
+        if not isinstance(aid, str) or not 1 <= len(aid) <= 100:
+            raise ValueError('需要 action_id')
+        with self.lock, self.db(True) as db:
+            row = self.row(db, sid)
+            previous = db.execute('SELECT body FROM actions WHERE sid=? AND id=?', (sid, aid)).fetchone()
+            if previous:
+                if json.loads(previous[0]) != body:
+                    raise Conflict('操作编号冲突')
+                return
+            pending = json.loads(row['pending'] or 'null')
+            if (
+                not pending
+                or row['status'] not in ('waiting_human', 'needs_review', 'waiting_evidence')
+                or pending['interrupt_id'] != body.get('interrupt_id')
+                or any(pending.get(k) != body.get(k) for k in ('expected_version', 'work_order_id'))
+            ):
+                raise Conflict('中断或工单版本已变化')
+            if 'expected_version' in pending and type(body.get('expected_version')) is not int:
+                raise ValueError('工单版本无效')
+            action, note, refs = body.get('action'), body.get('note'), body.get('evidence_refs', [])
+            if (
+                action not in pending['actions']
+                or not isinstance(note, str)
+                or not note.strip()
+                or len(note) > 2000
+                or not isinstance(refs, list)
+                or any(not isinstance(r, str) for r in refs)
+                or len(set(refs)) != len(refs)
+            ):
+                raise ValueError('操作、说明或证据编号无效')
+            if bool(refs) != (action in ('feedback', 'supply_photo')):
+                raise ValueError('补拍和处置反馈需要新的现场证据')
+            state = json.loads(row['initial'])
+            if refs:
+                at = db.execute(
+                    "SELECT at FROM events WHERE sid=? AND type='approval.required' ORDER BY seq DESC LIMIT 1",
+                    (sid,),
+                ).fetchone()[0]
+                self.evidence.attach(
+                    db, row['incident'], refs, after=at, maximum=state['limits']['evidence_items']
+                )
+                for ref in refs:
+                    self.emit(db, sid, 'evidence.created', {'id': ref, 'location': state['location']})
+            if action == 'accept':
+                order = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])
+                latest_feedback = order['receipts'][-1]
+                if latest_feedback['action'] != 'feedback' or not latest_feedback['evidence_refs']:
+                    raise Conflict('缺少有效回执')
+                linked = self.evidence.related_ids(row['incident'])
+                for ref in latest_feedback['evidence_refs']:
+                    if ref not in linked or self.evidence.read_image(ref) is None:
+                        raise Conflict('回执证据无效')
+            command = dict(
+                action_id=uuid4().hex,
+                client_action_id=aid,
+                action=action,
+                note=note,
+                update=dict(
+                    order_id=pending.get('work_order_id'),
+                    action=action,
+                    actor='部署授权操作席',
+                    at=utc_now(),
+                    note=note,
+                    evidence_refs=refs,
+                    fixture=state['fixture'] or bool(self.models),
+                ),
+            )
+            db.execute(
+                'INSERT INTO actions VALUES(?,?,?,?,?)',
+                (sid, aid, json.dumps(body), pending['interrupt_id'], json.dumps(command)),
+            )
+            self.emit(db, sid, 'approval.received', command)
+            db.execute("UPDATE sessions SET status='queued',pending=NULL WHERE id=?", (sid,))
+        self.schedule(sid)
+
+    def control(self, sid, operation):
+        with self.lock, self.db(True) as db:
+            row = self.row(db, sid)
+            if operation == 'cancel' and row['status'] not in ('completed', 'cancelled'):
+                if db.execute(
+                    "SELECT 1 FROM turns WHERE sid=? AND node='submit_lesson'", (sid,)
+                ).fetchone():
+                    raise Conflict('经验已登记，会话即将结束')
+                db.execute("UPDATE sessions SET status='cancelled',pending=NULL WHERE id=?", (sid,))
+                self.emit(db, sid, 'session.cancelled', {})
+                return
+            if operation != 'retry' or row['status'] != 'failed':
+                raise Conflict('会话状态不支持该操作')
+            db.execute("UPDATE sessions SET status='queued' WHERE id=?", (sid,))
+        self.schedule(sid)
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+        self.pool.shutdown(wait=True)
+        self.conn.close()
+        self.owner.close()

@@ -95,7 +95,8 @@ export function MapSearch({ select }) {
 
 export function MapInspector({ selection, task, inspectionAvailable, onInspection, onClose, selectEvidence, onMessage }) {
   const { item, event } = selection;
-  const alert = MapDataProvider.alert(item.incidentId);
+  const alert = task.live ? null : MapDataProvider.alert(item.incidentId);
+  const relatedIncident = task.live ? (item.id === task.nodeId && task.incidentId) : item.incidentId;
   const isTask = item.id === task.nodeId;
   const tunnel = MapDataProvider.route(item.tunnelId);
   const image = isTask && task.images.at(-1);
@@ -105,7 +106,7 @@ export function MapInspector({ selection, task, inspectionAvailable, onInspectio
     <section className="rw-map-pop rw-map-inspector" aria-label="地图点位详情" key={item.id}>
       <div className="rw-map-inspector-head">
         <div><span>{event ? '关联事件' : item.type ?? (item.keys ? '路网线路' : '拓扑点位')}</span>
-          <h3>{event ? alert.title : item.name}</h3>
+          <h3>{event ? (alert?.title ?? relatedIncident) : item.name}</h3>
         </div>
         <button type="button" className="rw-map-close" aria-label="关闭地图详情" title="关闭地图详情" onClick={onClose}><Icon name="close" size={17} /></button>
       </div>
@@ -114,7 +115,7 @@ export function MapInspector({ selection, task, inspectionAvailable, onInspectio
         <div><dt>状态</dt><dd>{isTask ? task.statusLabel : alert?.status ?? (item.keys ? '演练线路' : '无现场状态')}</dd></div>
         {tunnel && <div><dt>所属隧道</dt><dd>{tunnel.name}</dd></div>}
         {!item.keys && <div><dt>最近记录</dt><dd>{reading ? reading.type + ' · ' + reading.id : item.reading ?? '暂无现场数据'}</dd></div>}
-        {item.incidentId && <div><dt>关联事件</dt><dd>{item.incidentId}</dd></div>}
+        {relatedIncident && <div><dt>关联事件</dt><dd>{relatedIncident}</dd></div>}
       </dl>
       {isTask && task.query && <button type="button" className="rw-map-inspector-link"
         onClick={() => onMessage(task.query.messageId, 'tool')}><Icon name="signal" size={15} />{task.query.label}<Icon name="right" size={14} /></button>}

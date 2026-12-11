@@ -4,3 +4,7 @@
 /frontend/dist/
 /frontend/node_modules/
 __pycache__/
+
+/data/swarm/
+/.venv/
+/.env.swarm

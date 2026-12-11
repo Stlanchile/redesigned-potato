@@ -22,7 +22,7 @@ PLAN = object_schema(severity=choices(*SEVERITIES), findings=array(STRING),
                      evidence_refs=array(STRING), knowledge_refs=array(STRING),
                      gaps=array(STRING), steps=array(STEP))
 EXCERPT = object_schema(id=STRING, document_id=STRING, version=STRING, text=STRING, fixture=BOOLEAN)
-RAG_RESULT = object_schema(excerpts=array(EXCERPT))
+RAG_RESULT = object_schema(excerpts=array({'anyOf': [EXCERPT, object_schema(**EXCERPT['properties'], source=STRING)]}))
 REVIEWS = object_schema(severity=choices(*SEVERITIES), evidence_refs=array(STRING), gaps=array(STRING))
 DECISIONS = {
     'evidence_request': QUERY,
@@ -86,7 +86,7 @@ def analysis_turn(context: IncidentContext, incoming: Message, model: Model) -> 
     remaining = max(0, context.max_followups - len(requests))
     result = model(INSTRUCTIONS, {
         'incident_id': context.incident_id, 'location': context.location,
-        'latest_message': incoming.payload, 'observations': list(evidence.values()),
+        'latest_message': incoming.payload, 'latest_summary': incoming.text, 'observations': list(evidence.values()),
         'source_gaps': gaps, 'knowledge': list(knowledge.values()),
         'previous_evidence_requests': requests, 'remaining_evidence_requests': remaining,
     }, OUTPUT, {o.id: o.image for o in context.initial_evidence if o.id in evidence and o.image})

@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -30,6 +31,10 @@ class IndexNotReady(RagError):
     """Build the index for the current provider and model before searching."""
 
 
+class NoEligibleKnowledge(RagError):
+    """No approved material is eligible for this incident and execution mode."""
+
+
 class ReviewConflict(RagError):
     """The lesson has already received a conflicting review or submission."""
 
@@ -39,7 +44,7 @@ def excerpt(row: sqlite3.Row) -> dict:
         'id': f"{row['document_id']}@{row['version']}#1",
         'document_id': row['document_id'],
         'version': str(row['version']),
-        'text': embedding_text(row),
+        'text': embedding_text(row), 'source': row['source'],
         'fixture': bool(row['fixture']),
     }
 
@@ -96,6 +101,30 @@ class RagStore:
                 inserted += 1
         return inserted
 
+    def import_reviewed(self, document, reviewer):
+        """Register an already approved engineering source through the deployment CLI."""
+        fields = ('category', 'title', 'body', 'source')
+        if (not isinstance(document, dict) or set(document) != {'document_id', 'version', *fields}
+                or not isinstance(document['document_id'], str)
+                or not re.fullmatch(r'ENG-[A-Za-z0-9_-]{1,80}', document['document_id'])
+                or type(document['version']) is not int or not 0 < document['version'] <= 2147483647
+                or not reviewer.strip() or any(not isinstance(document[k], str) or
+                not document[k].strip() for k in fields)):
+            raise ValueError('Expected versioned ENG document, category, title, body, source and reviewer')
+        key = document['document_id'], document['version']
+        values = tuple(document[k] for k in fields) + (reviewer.strip(),)
+        with self._db(write=True) as db:
+            prior = db.execute('SELECT category,title,body,source,reviewed_by FROM documents '
+                               'WHERE document_id=? AND version=?', key).fetchone()
+            if prior:
+                if tuple(prior) != values:
+                    raise ReviewConflict('Changed documents require a new version')
+                return key
+            db.execute("INSERT INTO documents(document_id,version,category,title,body,source,reviewed_by,"
+                       "reviewed_at,fixture,status) VALUES(?,?,?,?,?,?,?,?,0,'approved')",
+                       (*key,*values,utc_now()))
+        return key
+
     def _latest(self, db):
         return db.execute(
             f'SELECT d.*, e.vector FROM documents d JOIN ({LATEST_APPROVED}) latest '
@@ -121,16 +150,21 @@ class RagStore:
             )
         return len(vectors)
 
-    def search(self, query: str, *, exclude_incident_id: str | None = None) -> list[dict]:
+    def search(self, query: str, *, exclude_incident_id: str | None = None, include_fixture: bool = True,
+               require_corpus: bool = False) -> list[dict]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError('Search needs a nonempty query')
         with self._db() as db:
             documents = self._latest(db)
+        if not include_fixture:
+            documents = [row for row in documents if not row['fixture']]
         if any(row['vector'] is None for row in documents):
             raise IndexNotReady('Run the index build for the configured embedding endpoint and model')
         candidates = [row for row in documents
                       if exclude_incident_id is None or row['incident_id'] != exclude_incident_id]
         if not candidates:
+            if require_corpus:
+                raise NoEligibleKnowledge()
             return []
         [vector] = unit_vectors(self.embedder, [query.strip()])
         ranked = []

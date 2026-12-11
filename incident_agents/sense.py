@@ -6,7 +6,7 @@ from .contracts import (
 )
 
 
-QUERY = object_schema(source=choices(*(s for s in SOURCES if s != 'photo')),
+QUERY = object_schema(source=choices(*SOURCES),
                       location=STRING, start=STRING, end=STRING,
                       question=STRING)
 
@@ -32,7 +32,7 @@ def sense_turn(context: IncidentContext, incoming: Message,
         except EvidenceUnavailable:
             readings = ()
         for reading in readings:
-            if reading.source != query.source:
+            if reading.source != query.source or reading.location != query.location:
                 raise ContractError('Evidence adapter returned a different source')
             if reading.observed_at is None:
                 gaps.append({'source': query.source, 'status': 'missing',

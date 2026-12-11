@@ -11,9 +11,11 @@ from .sense import evidence_records
 
 
 UPDATE = object_schema(order_id=STRING, action=choices(
-    'approve', 'acknowledge', 'feedback', 'return_for_followup', 'accept',
+    'approve', 'acknowledge', 'feedback', 'return_for_followup', 'accept', 'reject', 'request_review',
 ), actor=STRING, at=STRING, note=STRING, evidence_refs=array(STRING), fixture=BOOLEAN)
 TRANSITIONS = {
+    ('draft', 'reject'): 'rejected',
+    **{(s, 'request_review'): 'needs_review' for s in ('draft', 'approved', 'acknowledged', 'awaiting_acceptance')},
     ('draft', 'approve'): 'approved',
     ('approved', 'acknowledge'): 'acknowledged',
     ('acknowledged', 'feedback'): 'awaiting_acceptance',
@@ -58,6 +60,7 @@ def handle_turn(context: IncidentContext, incoming: Message) -> Message:
     if status == 'resolved':
         return reply(incoming, 'summarize', 'work_order', '操作员已验收，等待生成事件报告。', order)
     messages_by_status = {
+        'rejected': '当前方案已拒绝。', 'needs_review': '工单已转人工复核。',
         'approved': '工单已审批，等待签收。', 'acknowledged': '等待处置反馈。',
         'awaiting_acceptance': '已登记处置反馈和证据，等待验收。',
     }

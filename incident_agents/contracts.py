@@ -48,6 +48,8 @@ class Observation:
     status: str = 'available'
     image: Image | None = None
 
+    metadata: Json = field(default_factory=dict)
+
     def __post_init__(self):
         if self.source not in SOURCES or self.status not in ('available', 'stale', 'conflicting'):
             raise ContractError('Invalid observation source or status')
@@ -63,6 +65,7 @@ class Observation:
             'id': self.id, 'source': self.source, 'source_ref': self.source_ref,
             'location': self.location, 'observed_at': self.observed_at, 'text': self.text,
             'fixture': self.fixture, 'status': self.status,
+            **({'metadata': self.metadata} if self.metadata else {}),
         }
 
 

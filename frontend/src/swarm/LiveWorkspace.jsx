@@ -1,0 +1,185 @@
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {GlassButton} from '@/components/liquid-glass/glass-button';
+import {AgentAvatar, agentName} from './components/AgentRoster';
+import {WorkspaceHeader} from './components/WorkspaceHeader';
+import {CameraViewport} from './components/CameraViewport';
+import {TunnelMap} from './components/TunnelMap';
+import {request, useLiveSession} from './hooks/useLiveSession';
+import {workLabels} from './adapters/spatialReplay';
+
+const labels = {approve:'审批',reject:'拒绝方案',acknowledge:'签收',feedback:'提交现场回执',
+  return_for_followup:'退回补充',accept:'确认验收',request_review:'转人工复核',reassess:'重新研判',
+  record_review:'登记复核结论',supply_photo:'提交补拍证据'};
+const statuses = {queued:'等待执行',running:'执行中',waiting_human:'待人工操作',waiting_evidence:'待人工补证',
+  needs_review:'待人工复核',failed:'执行失败',cancelled:'已取消',completed:'会话结束'};
+const sourceLabels = {real_robot:'Real Robot', mock_robot:'Mock Evidence'};
+const toolStates = {'tool.started':'执行中','tool.completed':'已完成','tool.unavailable':'来源不可用','tool.failed':'失败'};
+
+function threadEntries(events) {
+  const entries = [];
+  const running = new Map();
+  for (const event of events) {
+    if (event.type === 'tool.started') {
+      running.set(event.payload.tool, entries.length);
+      entries.push(event);
+    } else if (event.type.startsWith('tool.') && running.has(event.payload.tool)) {
+      const index = running.get(event.payload.tool);
+      entries[index] = {...event, sequence:entries[index].sequence};
+      running.delete(event.payload.tool);
+    } else if (['agent.message','evidence.unavailable','knowledge.unavailable','lesson.pending_review'].includes(event.type)) {
+      entries.push(event);
+    }
+  }
+  return entries;
+}
+const tools = {sense:'读取现场证据',rag:'检索维护知识库',submit_lesson:'登记候选经验'};
+const focus = id => document.getElementById(id)?.scrollIntoView({block:'nearest'});
+
+function Entry({event}) {
+  const m = event.payload;
+  if (event.type !== 'agent.message') {
+    const title = tools[m.tool] || {'evidence.unavailable':'证据缺口','knowledge.unavailable':'知识检索',
+      'lesson.pending_review':'候选维护经验'}[event.type];
+    return <li className="rw-live-tool"><details><summary>{title} · {toolStates[event.type] ||
+      (event.type === 'lesson.pending_review' ? '待审核' : '无可用结果')}</summary>
+      <p>{m.detail || m.lesson_id || new Date(event.timestamp).toLocaleTimeString('zh-CN')}</p></details></li>;
+  }
+  const data = m.payload;
+  return <li className="rw-message-item" id={m.id}><article className="rw-message">
+    <AgentAvatar id={m.sender}/><div className="rw-message-body">
+      <div className="rw-message-meta"><strong>{agentName(m.sender)}</strong> → {agentName(m.recipient)}
+        <time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time></div>
+      <p>{m.text}</p>
+      {m.kind === 'work_order' && <details><summary>{data.order_id} · {workLabels[data.status] || data.status}</summary>
+        {data.plan.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action} · {step.completion_check}</p>)}
+        {data.receipts.map((r,i) => <p key={i}>{r.actor} · {r.fixture ? '演练回执' : '人工回执'} · {r.note} {r.evidence_refs.join(' ')}</p>)}</details>}
+      {m.kind === 'knowledge_result' && data.excerpts.map(k => <details key={k.id}><summary>{k.id} · {k.fixture?'演练知识':'已审核知识'}</summary>{k.source} · {k.text}</details>)}
+      {m.kind === 'incident_report' && <details><summary>事件报告</summary><pre>{data.report_markdown}</pre></details>}
+      {data.observations?.map(o => <a key={o.id} href={'/api/evidence/'+encodeURIComponent(o.id)+'/image'} target="_blank" rel="noreferrer">{o.id} · 原图</a>)}
+      {m.kind === 'plan' && <details><summary>{data.findings.join(' · ')} · {data.severity}</summary>
+        <p>依据 {data.evidence_refs.concat(data.knowledge_refs).join(' · ')}</p>
+        {data.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action}</p>)}</details>}
+      {m.kind === 'evidence_request' && <details><summary>{data.question}</summary>{data.source} · {data.location} · {data.start} — {data.end}</details>}
+      {m.kind === 'knowledge_request' && <p>{data.query}</p>}
+      {m.reply_to && <button className="rw-reference" onClick={() => focus(m.reply_to)}>查看前序消息</button>}
+    </div></article></li>;
+}
+
+export function LiveWorkspace() {
+  const workspace = useRef(null);
+  const [token,setToken] = useState(() => sessionStorage.getItem('rw.operator') || '');
+  const [draft,setDraft] = useState(token);
+  const [id,setId] = useState(() => new URLSearchParams(location.search).get('session') || '');
+  const [sessions,setSessions] = useState([]);
+  const [incidents,setIncidents] = useState([]);
+  const [incident,setIncident] = useState('');
+  const [error,setError] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [note,setNote] = useState('');
+  const [ref,setRef] = useState('');
+  const [evidence,setEvidence] = useState(null);
+  const {session,setSession,events,error:streamError} = useLiveSession(id,token);
+  const pending = session?.pending_action;
+  const scroller = useRef(null);
+  const following = useRef(true);
+  useLayoutEffect(() => {
+    if (following.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+  }, [events.length]);
+  useEffect(() => { following.current = true; },[id]);
+  useEffect(() => {
+    let current = true;
+    if (token) Promise.all([request('',token),fetch('/api/events').then(r => r.json())])
+      .then(([history,feed]) => {
+        if (!current) return;
+        setSessions(history);
+        const available = feed.events.filter(e => e.evidence_id);
+        setIncidents(available);
+        setIncident(prev => prev || available[0]?.id || '');
+        setError('');
+      }).catch(err => current && setError(err.message));
+    return () => {current=false};
+  }, [token,id]);
+  function select(value) {
+    const url = new URL(location.href);
+    url.searchParams.set('session',value);
+    history.replaceState(null,'',url);
+    setId(value); setEvidence(null); setNote(''); setRef('');
+  }
+  async function act(action) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      if (action === 'start') {
+        const created = await request('',token,{incident_id:incident});
+        select(created.session_id);
+      } else if (['retry','cancel'].includes(action)) {
+        setSession(await request('/'+id+'/'+action,token,{}));
+      } else {
+        const {interrupt_id,work_order_id,expected_version} = pending;
+        setSession(await request('/'+id+'/actions',token,{action,interrupt_id,work_order_id,expected_version,
+          action_id:crypto.randomUUID?.() || String(Date.now())+'-'+Math.random(),note,
+          evidence_refs:['feedback','supply_photo'].includes(action)?[ref.trim()]:[]}));
+        setNote(''); setRef('');
+      }
+    } catch (err) {
+      setError(err.message);
+      if (id) try { setSession(await request('/'+id,token)); } catch { /* keep action error */ }
+    } finally {setBusy(false);}
+  }
+  const meta = events.find(e => e.type === 'session.created')?.payload || {};
+  const point = meta.inspection_point_id;
+  const loadedPoint = events.some(e => e.type === 'evidence.loaded' && e.payload.location === point) ? point : null;
+  const mapFocus = useMemo(() => loadedPoint && {id:loadedPoint,reveal:false}, [loadedPoint,id]);
+  const presence = {};
+  for (const e of events) if (e.payload.agent && e.type.startsWith('agent.')) presence[e.payload.agent] = e.type.slice(6);
+  const located = events.filter(e => e.type === 'evidence.loaded' && e.payload.location === meta.inspection_point_id);
+  const images = located.map(e => ({id:e.event_id, evidence:{id:e.payload.id,imageUrl:'/api/evidence/'+e.payload.id+'/image',
+    alt:e.payload.text,type:e.payload.fixture?'Mock 抓拍':'机器人抓拍',robotId:meta.robot_id,location:e.payload.location}}));
+  const messages = events.filter(e => e.type === 'agent.message');
+  const order = messages.findLast(e => e.payload.kind === 'work_order');
+  const report = messages.findLast(e => e.payload.kind === 'incident_report');
+  const recent = messages.at(-1)?.payload;
+  const query = recent?.kind === 'evidence_request' && recent.payload.location === meta.inspection_point_id
+    ? {messageId:recent.id,label:'请求现场补证'} : null;
+  const task = {query,live:true,nodeId:meta.inspection_point_id,incidentId:session?.incident_id,robotId:meta.robot_id,images,
+    status:session?.work_order?.status,statusLabel:workLabels[session?.work_order?.status] || meta.inspection_point_id,
+    pulse:query?.messageId || report?.event_id || order?.event_id || located.at(-1)?.event_id,provenance:'demo',work:order?.payload,report:report?.payload};
+  const visible = useMemo(() => threadEntries(events),[events]);
+  const knowledge = events.flatMap(e => e.type === 'knowledge.retrieved' ? e.payload.excerpts : []);
+  const sources = [sourceLabels[meta.source_type],knowledge.some(k => k.fixture) && '演练知识',
+    knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
+  return <div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}/>
+    <main className="rw-grid"><CameraViewport evidence={evidence} onEvidence={setEvidence}/>
+      <TunnelMap locationFocus={mapFocus} task={task} selectedEvidenceId={evidence?.id} onEvidence={setEvidence} onMessage={focus}/>
+      <section className="rw-panel rw-agents rw-live"><header className="rw-swarm-head"><h2>Agent Swarm · Live</h2>
+        <details className="rw-live-settings" open={!session}><summary>连接与会话</summary>
+        <form onSubmit={e => {e.preventDefault(); sessionStorage.setItem('rw.operator',draft); setToken(draft);}}>
+          <input type="password" aria-label="部署操作令牌" placeholder="部署操作令牌" value={draft} onChange={e => setDraft(e.target.value)}/>
+          <button>连接</button></form>
+        {token && <div><select aria-label="已上报事件" value={incident} onChange={e => setIncident(e.target.value)}>
+          {!incidents.length && <option value="">暂无已上报的机器人事件</option>}
+          {incidents.map(e => <option key={e.id} value={e.id}>{e.id} · {e.location}</option>)}</select>
+          <button disabled={busy || !incident} onClick={() => act('start')}>启动会话</button>
+          <select aria-label="历史会话" value={id} disabled={busy} onChange={e => select(e.target.value)}><option value="">历史会话</option>
+            {sessions.map(s => <option key={s.session_id} value={s.session_id}>{s.incident_id}</option>)}</select></div>}</details>
+        {session && <p>{session.incident_id} · {statuses[session.status]} · {meta.execution === 'real_model'?'真实模型配置':meta.execution === 'mock_model'?'Mock Model':'读取来源中'} · {sources || '证据来源待加载'} · {task.nodeId || '位置未知'}</p>}
+        <ul className="rw-roster" aria-label="实时智能体状态">{['sense','analysis','handle','summarize'].map(agent =>
+          <li key={agent}><AgentAvatar id={agent} active={presence[agent]==='started' && session?.status==='running'}/>
+            <span>{agentName(agent)}<small>{({started:'运行中',failed:'失败',completed:'已完成'})[presence[agent]] || '待命'}</small></span></li>)}</ul>
+      </header><div className="rw-thread" aria-label="实时消息" ref={scroller} onScroll={e => {
+        const list = e.currentTarget;
+        following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
+      }}><ol>{visible.map(e => <Entry key={e.sequence} event={e}/>)}</ol></div>
+      <div className="rw-action-bar"><div>{error || streamError || session?.error ? <p role="alert">{error || streamError || session.error}</p>:null}
+        {pending && <><p>{pending.reason || workLabels[session.work_order?.status]}</p>
+          <input aria-label="操作说明" placeholder="操作说明" value={note} onChange={e => setNote(e.target.value)}/>
+          {pending.actions.some(a => ['feedback','supply_photo'].includes(a)) && <input aria-label="新抓拍证据编号" placeholder="同点位新抓拍 EV-…" value={ref} onChange={e => setRef(e.target.value)}/>}
+          <div className="rw-action-controls">{pending.actions.map(a => <GlassButton size="sm" key={a} disabled={busy || !note.trim()} onClick={() => act(a)}>{labels[a]}</GlassButton>)}</div></>}
+        {session?.status==='completed' && report && <button className="rw-link" onClick={() => {
+          const entry = document.getElementById(report.payload.id);
+          if (entry) {entry.querySelector('details').open = true; focus(entry.id);}
+        }}>查看验收报告</button>}
+        {session?.status==='failed' && <button disabled={busy} onClick={() => act('retry')}>重试失败节点</button>}
+        {session && !['cancelled','completed'].includes(session.status) && <button disabled={busy} onClick={() => act('cancel')}>取消会话</button>}
+      </div></div></section></main></div>;
+}

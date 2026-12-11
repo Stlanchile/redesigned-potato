@@ -29,4 +29,9 @@ CREATE TABLE IF NOT EXISTS evidence_events (
     reported_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS evidence_followups (
+    evidence_id TEXT PRIMARY KEY REFERENCES evidence(evidence_id),
+    event_id TEXT NOT NULL REFERENCES evidence_events(id)
+);
+CREATE INDEX IF NOT EXISTS followups_event ON evidence_followups(event_id);
 COMMIT;

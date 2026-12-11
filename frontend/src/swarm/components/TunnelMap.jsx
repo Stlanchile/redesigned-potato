@@ -121,6 +121,7 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
 
   function focusLocation(id, reveal = false) {
     const next = level === 'inspection' && localIds.has(id) ? 'inspection' : 'tunnel';
+    if (!MapDataProvider.scene(next, primaryTunnelId).nodes.some(n => n.id === id)) return;
     const node = positionIn(next, primaryTunnelId, id, 1.12);
     if (node) setSelection({ id, item: node });
     if (reveal) {
@@ -144,7 +145,7 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
 
   function follow(next) {
     setFollowing(next);
-    if (next) focusLocation(task.nodeId);
+    if (next && task.nodeId) focusLocation(task.nodeId);
   }
 
   async function leaveMapFullscreen() {
@@ -209,7 +210,7 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
   }
 
   const taskArea = following ? '正在跟随' : '当前任务';
-  const taskCaption = task.query?.label ?? (task.status ? task.statusLabel : 'P04 · CAB-01');
+  const taskCaption = task.query?.label ?? (task.status ? task.statusLabel : (task.live ? task.nodeId : 'P04 · CAB-01'));
 
   return (
     <section ref={panel} className="rw-panel rw-map" aria-labelledby="map-title" data-level={level}
@@ -229,10 +230,15 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
           }}>
           <g key={scene.id} ref={viewport.group} className="rw-map-scene">
             <g className="rw-map-content">
-              <MapLayers scene={scene} level={level} layers={layers} task={task} selection={selection}
-                taskRouteId={primaryTunnelId} selectedEvidenceId={selectedEvidenceId}
+              <MapLayers scene={scene} level={level} layers={task.live ? {...layers,incidents:false} : layers} task={task} selection={selection}
+                taskRouteId={task.live && !taskNode ? null : primaryTunnelId} selectedEvidenceId={selectedEvidenceId}
                 selectNode={selectNode} focusNode={focusNode} selectRoute={selectRoute}
                 selectIncident={selectIncident} selectEvidence={selectEvidence} />
+              {task.live && taskNode && layers.incidents && <g transform={`translate(${taskNode.x} ${taskNode.y})`}
+                role="button" tabIndex={0} aria-label={'关联现场事件 ' + task.incidentId}
+                onClick={() => selectNode(taskNode)} onKeyDown={e => {
+                  if (['Enter',' '].includes(e.key)) {e.preventDefault(); selectNode(taskNode);}
+                }}><circle r="7" fill="#267057" stroke="white" strokeWidth="2"/></g>}
             </g>
           </g>
         </svg>
@@ -241,8 +247,9 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
           focusLocation(task.nodeId);
         }} locateEvent={() => {
           onManual();
+          if (!task.nodeId || !MapDataProvider.scene('tunnel', primaryTunnelId).nodes.some(n => n.id === task.nodeId)) return;
           const node = positionIn(level === 'inspection' ? 'inspection' : 'tunnel', primaryTunnelId, task.nodeId, 1.12);
-          setSelection({ id: node.id, item: node, event: node.incidentId });
+          setSelection({ id: node.id, item: node, event: task.live ? task.incidentId : node.incidentId });
         }} fullscreen={toggle} active={active} popup={popup}
           onPopup={name => {
             if (name === 'search') onManual();
@@ -256,11 +263,11 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
         )}
         <div className="rw-map-provenance" aria-live="polite">
           <strong>{level === 'inspection' ? '局部演练示意' : '演练拓扑'}</strong>
-          <span>{level === 'inspection' && !live ? 'SLAM · 位姿未接入' : taskNode ? task.robotId + ' · 演练上报区域' : '示意坐标'}</span>
+          <span>{level === 'inspection' && !live ? 'SLAM · 位姿未接入' : taskNode ? task.robotId + (task.live ? ' · 人工登记点位' : ' · 演练上报区域') : '示意坐标'}</span>
         </div>
-        {level === 'tunnel' && tunnelId === primaryTunnelId && !selection && !popup && (
+        {level === 'tunnel' && tunnelId === primaryTunnelId && taskNode && localIds.has(taskNode.id) && !selection && !popup && (
           <button type="button" className="rw-map-local" onClick={() => openInspection(taskNode)}>
-            <Icon name="locate" size={15} />P04 局部巡检<Icon name="right" size={13} />
+            <Icon name="locate" size={15} />{task.live ? task.nodeId : 'P04'} 局部巡检<Icon name="right" size={13} />
           </button>
         )}
         {popup === 'search' && <MapSearch select={searchSelect} />}
