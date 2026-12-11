@@ -39,7 +39,7 @@ const RouteLayer = memo(function RouteLayer({ scene, showPaths, showAreas, showP
       ))}
       {scene.routes.map(route => {
         if (!(route.kind === 'patrol' ? showPatrol : showPaths)) return null;
-        const d = curvedPath(route.path);
+        const d = scene.id === 'network' ? curvedPath(route.path) : 'M' + route.path.map(point => point.join(' ')).join(' L');
         const interactive = scene.id === 'network';
         const action = () => selectRoute(route);
         return (

@@ -52,35 +52,47 @@ const stations = [
 ];
 
 const existingAssets = [
-  ['P01-PORT', '入口照明组', 42, 148, 123, '照明', '常规巡查'],
-  ['P02-LIN', 'L-07 衬砌边墙', 148, 285, 252, '衬砌', '两次模拟复测 2.1 → 3.4 mm', 'EVT-26001'],
-  ['P02-ARCH', 'L-07 拱肩水痕', 157, 299, 110, '衬砌', '模拟水痕范围 0.6 m²'],
-  ['P03-DRAIN', 'D-03 右侧排水沟', 298, 450, 276, '排水', '演练复检发现墙脚水痕', 'EVT-26003'],
-  ['P03-JOINT', 'J-03 衬砌—排水接缝', 300, 400, 268, '排水', '关联墙脚接缝和侧沟'],
-  ['P03-OUT', 'D-03 集水检查口', 287, 356, 272, '排水', '距交界约 13 m'],
-  [incident.locationId, 'CAB-01 配电柜组', 336, 573, 90, '配电', '演练指示灯待复核', incident.id],
-  ['P04-CABLE', 'CB-04 线缆桥架接头', 335, 510, 97, '电缆', '模拟温度 48°C，邻近均值 33°C'],
-  ['P05-EXIT', 'E-05 疏散通道门', 445, 721, 263, '疏散', '演练记录标为正常'],
-  ['P06-PORT', '出口标志组', 568, 838, 127, '照明', '演练记录标为正常'],
+  ['P01-PORT', '入口照明组', 42, 123, '照明', '常规巡查'],
+  ['P02-LIN', 'L-07 衬砌边墙', 148, 252, '衬砌', '两次模拟复测 2.1 → 3.4 mm', 'EVT-26001'],
+  ['P02-ARCH', 'L-07 拱肩水痕', 157, 293, '衬砌', '模拟水痕范围 0.6 m²'],
+  ['P03-DRAIN', 'D-03 右侧排水沟', 298, 276, '排水', '演练复检发现墙脚水痕', 'EVT-26003'],
+  ['P03-JOINT', 'J-03 衬砌—排水接缝', 300, 325, '排水', '关联墙脚接缝和侧沟'],
+  ['P03-OUT', 'D-03 集水检查口', 287, 302, '排水', '距交界约 13 m'],
+  [incident.locationId, 'CAB-01 配电柜组', 336, 90, '配电', '演练指示灯待复核', incident.id],
+  ['P04-CABLE', 'CB-04 线缆桥架接头', 335, 132, '电缆', '模拟温度 48°C，邻近均值 33°C'],
+  ['P05-EXIT', 'E-05 疏散通道门', 445, 104, '疏散', '演练记录标为正常'],
+  ['P06-PORT', '出口标志组', 568, 127, '照明', '演练记录标为正常'],
 ];
 
 const demoAssets = [
-  ['P04-ROOM', '附属机电仓', 326, 543, 144, '机房'],
-  ['P04-VENT', 'VF-04 通风设备', 344, 630, 99, '通风'],
-  ['P04-FIRE', 'FH-04 消防设施', 353, 577, 272, '消防'],
-  ['P04-SENSOR', 'AQ-04 环境监测', 371, 633, 257, '传感器'],
-  ['P05-SIGN', 'ES-05 疏散指示', 431, 729, 121, '疏散指示'],
+  ['P04-ROOM', '附属机电仓', 326, 144, '机房'],
+  ['P04-VENT', 'VF-04 通风设备', 344, 60, '通风'],
+  ['P04-FIRE', 'FH-04 消防设施', 353, 272, '消防'],
+  ['P04-SENSOR', 'AQ-04 环境监测', 371, 257, '传感器'],
+  ['P05-SIGN', 'ES-05 疏散指示', 431, 121, '疏散指示'],
 ];
 
-const links = [
-  [[251, 175], [251, 229]], [[389, 191], [389, 244]], [[668, 173], [668, 227]],
-];
-const leftBore = stations.map(([, , , x, y]) => [x, y]).concat([[864, 181]]);
+// Longitudinal positions follow the station intervals. Lateral offsets keep nearby assets selectable.
+const alignment = stations.map(([, , chain, x, y]) => ({ chain, x, y }));
+alignment.push({ chain: 600, x: 895, y: 181 });
+function borePoint(chain, offset = 0) {
+  const endIndex = alignment.findIndex(point => point.chain >= chain);
+  const end = alignment[endIndex];
+  const start = alignment[Math.max(0, endIndex - 1)];
+  const t = end === start ? 0 : (chain - start.chain) / (end.chain - start.chain);
+  return [start.x + t * (end.x - start.x), start.y + t * (end.y - start.y) + offset];
+}
+const links = [114, 227, 405].map(chain => [borePoint(chain), borePoint(chain, 54)]);
+const leftBore = alignment.map(({ x, y }) => [x, y]);
 const rightBore = leftBore.map(([x, y]) => [x, y + 54]);
-const facilities = [...existingAssets, ...demoAssets].map(([id, name, chain, x, y, type, reading, incidentId]) => ({
-  id, name, chain, x, y, type, reading, incidentId, kind: 'facility', tunnelId: primaryTunnelId,
+const facilities = [...existingAssets, ...demoAssets].map(([id, name, chain, y, type, reading, incidentId]) => ({
+  id, name, chain, x: borePoint(chain)[0], y, type, reading, incidentId, kind: 'facility', tunnelId: primaryTunnelId,
   provenance: reading ? 'existing' : 'demo',
 }));
+const assetPoint = id => {
+  const { x, y } = facilities.find(node => node.id === id);
+  return [x, y];
+};
 const stationNodes = stations.map(([id, name, chain, x, y, kind]) => ({
   id, name, chain, x, y, kind, tunnelId: primaryTunnelId, provenance: 'existing',
 }));
@@ -128,20 +140,21 @@ const network = {
 };
 
 const infrastructure = {
-  id: primaryTunnelId, bounds: detailBounds, nodes: mainNodes, anchor: [573, 113],
-  areas: [{ x: 478, y: 65, width: 190, height: 97, name: '附属机电仓' }],
+  id: primaryTunnelId, bounds: detailBounds, nodes: mainNodes, anchor: assetPoint(incident.locationId),
+  areas: [{ x: 478, y: 48, width: 155, height: 114, name: '附属机电仓' }],
   routes: [
     { id: 'left', path: leftBore, color: palette.blue, label: [99, 163], name: '左线' },
     { id: 'right', path: rightBore, color: palette.teal, label: [99, 262], name: '右线' },
     ...links.map((path, index) => ({ id: 'cross-' + index, path, kind: 'cross' })),
-    { id: 'power', path: [[480, 196], [543, 144], [573, 90]], kind: 'service' },
-    { id: 'vent', path: [[510, 97], [573, 90], [630, 99]], kind: 'service' },
-    { id: 'monitor', path: [[543, 248], [577, 272], [633, 257]], kind: 'service' },
-    ...[
-      [[148, 123], [148, 178]], [[299, 110], [299, 178]], [[285, 252], [285, 230]],
-      [[356, 272], [356, 239]], [[400, 268], [400, 246]], [[450, 276], [450, 249]],
-      [[729, 121], [729, 169]], [[721, 263], [721, 222]], [[838, 127], [838, 176]],
-    ].map((path, index) => ({ id: 'spur-' + index, path, kind: 'service' })),
+    { id: 'power', path: [borePoint(300), assetPoint('P04-ROOM'), assetPoint(incident.locationId)], kind: 'service' },
+    { id: 'vent', path: ['P04-CABLE', incident.locationId, 'P04-VENT'].map(assetPoint), kind: 'service' },
+    { id: 'monitor', path: [borePoint(353, 54), assetPoint('P04-FIRE'), assetPoint('P04-SENSOR')], kind: 'service' },
+    ...facilities.filter(node => node.provenance === 'existing' || node.id === 'P05-SIGN')
+      .filter(node => ![incident.locationId, 'P04-CABLE'].includes(node.id))
+      .map(node => ({
+        id: 'spur-' + node.id, kind: 'service',
+        path: [[node.x, node.y], borePoint(node.chain, node.y > borePoint(node.chain)[1] ? 54 : 0)],
+      })),
     { id: 'patrol', path: leftBore, kind: 'patrol' },
   ],
 };
@@ -150,8 +163,8 @@ const secondaryInfrastructure = Object.fromEntries(networkRoutes.filter(route =>
   const left = [[105, 190], [291, 159], [493, 167], [660, 198], [839, 174]];
   return [route.id, {
     id: route.id, bounds: detailBounds, nodes: [
-      { id: route.keys[0], name: '入口', x: 105, y: 190, kind: 'portal', tunnelId: route.id, provenance: 'demo' },
-      { id: route.keys.at(-1), name: '出口', x: 839, y: 174, kind: 'portal', tunnelId: route.id, provenance: 'demo' },
+      { id: route.keys[0], name: networkNames[route.keys[0]], x: 105, y: 190, kind: 'portal', tunnelId: route.id, provenance: 'demo' },
+      { id: route.keys.at(-1), name: networkNames[route.keys.at(-1)], x: 839, y: 174, kind: 'portal', tunnelId: route.id, provenance: 'demo' },
     ],
     routes: [
       { id: 'left', name: '左线', color: route.color, path: left, label: [109, 159] },
@@ -172,7 +185,7 @@ const inspection = {
     return { ...node, x, y };
   }),
   routes: [
-    { id: 'bore', path: [[104, 226], [275, 218], [506, 220], [696, 227], [842, 210]], color: palette.blue },
+    { id: 'bore', path: [[104, 226], localCoordinates.P04, [275, 218], [506, 220], [696, 227], [842, 210]], color: palette.blue },
     { id: 'access', path: [[275, 218], [331, 198], [414, 183], [492, 119]], kind: 'service' },
     { id: 'room', path: [[372, 113], [492, 119], [620, 111]], kind: 'service' },
     { id: 'monitor', path: [[489, 220], [534, 274], [672, 262], [696, 227]], kind: 'service' },
