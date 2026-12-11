@@ -1,0 +1,29 @@
+.rw-swarm-page {
+  --canvas: #edf0ee;
+  --surface: #fcfdfc;
+  --surface-raised: #fff;
+  --text-primary: #1d2623;
+  --text-secondary: #53625c;
+  --text-tertiary: #64716b;
+  --line: #e3e9e5;
+  --accent: #265a48;
+  --accent-soft: #eaf2ed;
+  --success: #23744d;
+  --warning: #91491c;
+  --danger: #a23e3e;
+  --agent-sense: #147768;
+  --agent-analysis: #6554a4;
+  --agent-handle: #8d541d;
+  --agent-summarize: #316d87;
+  --radius-panel: 26px;
+  --radius-card: 16px;
+  --radius-control: 11px;
+  --radius-pill: 999px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --motion-fast: 160ms;
+  --motion-normal: 260ms;
+  --motion-slow: 400ms;
+  --ease: cubic-bezier(.22, .76, .26, 1);
+}

@@ -1,199 +1,416 @@
-// Run after npm --prefix frontend run build with Electron 38 or later.
+// Build frontend/dist first, then run with Electron 38+ (Xvfb on headless Linux).
 const assert = require('node:assert/strict');
-const {once} = require('node:events');
+const { once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {pathToFileURL} = require('node:url');
-const {spawn} = require('node:child_process');
-const {app, BrowserWindow} = require('electron');
+const { pathToFileURL } = require('node:url');
+const { spawn } = require('node:child_process');
+const { app, BrowserWindow } = require('electron');
 
 const root = path.join(__dirname, '..');
+const screenshots = process.env.SWARM_SCREENSHOTS;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'roadwatch-swarm-browser-'));
+const children = new Set();
 app.setPath('userData', profile);
-app.on('quit', () => fs.rmSync(profile, {recursive: true, force: true}));
+app.on('quit', () => fs.rmSync(profile, { recursive: true, force: true }));
 app.on('window-all-closed', () => {});
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function ready(server) {
-  const url = await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('server did not start')), 5000);
-    server.once('exit', code => { clearTimeout(timeout); reject(new Error('server exited ' + code)); });
-    server.stdout.on('data', buffer => {
-      const match = buffer.toString().match(/http:\/\/127\.0\.0\.1:\d+/);
-      if (match) { clearTimeout(timeout); resolve(match[0]); }
+function startPython(args, env = {}) {
+  const child = spawn(process.env.PYTHON || 'python3', args, {
+    cwd: root,
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  children.add(child);
+  child.once('exit', () => children.delete(child));
+  return new Promise((resolve, reject) => {
+    let output = '', errors = '';
+    const timeout = setTimeout(() => reject(new Error('Python startup timed out: ' + errors)), 5000);
+    child.once('error', error => { clearTimeout(timeout); reject(error); });
+    child.once('exit', code => { clearTimeout(timeout); reject(new Error(`Python exited with ${code}: ${errors}`)); });
+    child.stderr.on('data', chunk => { errors = (errors + chunk).slice(-4000); });
+    child.stdout.on('data', chunk => {
+      output += chunk;
+      const match = output.match(/http:\/\/127\.0\.0\.1:\d+/);
+      if (match) { clearTimeout(timeout); resolve({ child, url: match[0] }); }
     });
   });
-  return url;
 }
 
-async function seat(url, width, height) {
-  const win = new BrowserWindow({width, height, show: false, webPreferences: {backgroundThrottling: false}});
+async function startSite(name, env = {}) {
+  return startPython(['server.py', '--port', '0'], {
+    ROBOT_ENABLED: 'false',
+    EVIDENCE_DATA_DIR: path.join(profile, name, 'evidence'),
+    RAG_DB_PATH: path.join(profile, name, 'rag.sqlite3'),
+    ...env,
+  });
+}
+
+async function stop(child) {
+  if (!children.has(child)) return;
+  const stopped = once(child, 'exit');
+  child.kill();
+  await stopped;
+}
+
+async function settle(read, check, label) {
+  const until = Date.now() + 12500;
+  let value;
+  while (Date.now() < until) {
+    value = await read();
+    if (check(value)) return value;
+    await delay(55);
+  }
+  assert.fail(label + ': ' + JSON.stringify(value));
+}
+
+async function seat(url, width, height, fallback = false) {
+  const win = new BrowserWindow({
+    width, height, frame: false, useContentSize: true, show: true,
+    webPreferences: { backgroundThrottling: false, webgl: !fallback },
+  });
   const failures = [];
   win.webContents.on('console-message', event => {
-    if (event.level === 'error') failures.push(event.message);
+    if (event.level === 'error' && !/Failed to load resource: net::ERR_ABORTED/.test(event.message)) failures.push(event.message);
   });
   await win.loadURL(url);
   const js = script => win.webContents.executeJavaScript(script, true);
-  await settle(async () => {
-    if (failures.length) assert.fail(failures.join('\n'));
-    return js("Boolean(document.querySelector('#handoff h3') && document.querySelector('.evidence-image img').naturalWidth)");
-  }, Boolean);
-  const state = () => js(`({
-    count: document.querySelector('progress').value,
-    total: document.querySelector('progress').max,
-    label: document.getElementById('phase').textContent,
-    play: document.getElementById('play').disabled || document.getElementById('play').getAttribute('aria-disabled') === 'true',
-    next: document.getElementById('next').getAttribute('aria-label') || document.getElementById('next').textContent,
-    title: document.querySelector('#handoff h3').textContent,
-    sources: Array.from(document.querySelectorAll('#sources strong'), el => el.textContent),
-    order: document.getElementById('order').hidden ? null : document.getElementById('order-status').textContent,
-    report: !document.getElementById('report').hidden,
-    current: document.querySelectorAll('#messages [aria-current=true]').length,
-    visible: document.querySelectorAll('#messages li:not([hidden])').length,
-    focus: document.activeElement.id,
-    image: document.querySelector('.evidence-image img').naturalWidth,
-    hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  })`);
-  const click = id => js(`document.getElementById('${id}').click()`);
-  return {win, failures, js, state, click};
+  const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const focus = selector => js(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+  const key = async keyCode => {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode });
+    await delay(50);
+  };
+  const photo = async (name, fullPage = false) => {
+    if (!screenshots) return;
+    fs.mkdirSync(screenshots, { recursive: true });
+    // The mobile page scrolls naturally. Expand the screenshot viewport through Chromium's
+    // capture API so the saved image shows all three regions in the same mobile layout.
+    await delay(450);
+    if (fullPage) {
+      const debuggerApi = win.webContents.debugger;
+      debuggerApi.attach('1.3');
+      try {
+        const height = await js('document.documentElement.scrollHeight');
+        const result = await debuggerApi.sendCommand('Page.captureScreenshot', {
+          format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 },
+        });
+        fs.writeFileSync(path.join(screenshots, name + '.png'), Buffer.from(result.data, 'base64'));
+      } finally {
+        debuggerApi.detach();
+      }
+      return;
+    }
+    const image = await win.webContents.capturePage();
+    assert.deepEqual(image.getSize(), { width, height });
+    fs.writeFileSync(path.join(screenshots, name + '.png'), image.toPNG());
+  };
+  return { win, js, click, focus, key, photo, failures, close: () => win.close() };
 }
 
-async function settle(read, check) {
-  for (let i = 0; i < 125; i++) {
-    const state = await read();
-    if (check(state)) return state;
-    await delay(80);
+function state({ js }) {
+  return js(`({
+    count: document.querySelector('progress')?.value,
+    total: document.querySelector('progress')?.max,
+    label: document.getElementById('phase')?.textContent,
+    focus: document.activeElement.id,
+    visible: document.querySelectorAll('#messages > li').length,
+    current: [...document.querySelectorAll('#messages [aria-current=true]')].map(button => button.textContent),
+    titles: [...document.querySelectorAll('[data-message-title]')].map(button => button.textContent),
+    sources: [...document.querySelectorAll('.rw-evidence-ref .rw-disclosure-meta')].map(item => item.textContent),
+    orders: [...document.querySelectorAll('[data-order]')].map(item => item.dataset.order),
+    report: Boolean(document.querySelector('.rw-report')),
+    disabled: ['play', 'next'].every(id => {
+      const button = document.getElementById(id);
+      return button.disabled || button.getAttribute('aria-disabled') === 'true';
+    }),
+    action: document.getElementById('operate')?.textContent,
+    camera: document.querySelector('.rw-camera')?.dataset.mode,
+    source: document.querySelector('.rw-view-chip')?.textContent,
+    cameraState: document.querySelector('.rw-device i')?.dataset.state,
+    image: document.querySelector('.rw-stack-image')?.getAttribute('src'),
+    width: document.querySelector('.rw-stack-image, .evidence-image img')?.naturalWidth,
+    stream: document.querySelector('.rw-stream-image')?.getAttribute('src'),
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  })`);
+}
+
+async function demoReady(page) {
+  return settle(() => state(page), view => view.count === 2 && view.camera === 'demo' && view.width > 0, 'demo');
+}
+
+async function checkDesktopLayout(page) {
+  assert.deepEqual(await page.js(`[...document.querySelector('.rw-grid').children].map(panel => panel.getAttribute('aria-labelledby'))`),
+    ['camera-title', 'map-title', 'swarm-title']);
+  assert.equal(await page.js(`[...document.querySelector('.rw-grid').children].every(panel => {
+    const rect = panel.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight &&
+      !panel.hasAttribute('data-glass-host');
+  })`), true);
+  assert.equal((await state(page)).overflow, false);
+}
+
+async function checkDesktop(site) {
+  const large = await seat(site + '/swarm.html', 1920, 1080);
+  await demoReady(large);
+  await checkDesktopLayout(large);
+  await large.photo('desktop-1920x1080');
+  large.close();
+
+  const page = await seat(site + '/swarm.html', 1280, 900);
+  let view = await demoReady(page);
+  await checkDesktopLayout(page);
+  assert.equal(view.total, 19);
+  assert.equal(view.visible, 2);
+  assert.deepEqual(view.current, ['提交首轮证据']);
+  assert.deepEqual(view.sources, ['PHOTO-01']);
+  assert.equal(await page.js("document.querySelectorAll('.rw-roster li').length"), 4);
+  assert.equal(await page.js("document.querySelectorAll('.rw-avatar[data-active=true]').length"), 0);
+  assert.equal(await page.js("document.querySelectorAll('.rw-message [data-glass-host]').length"), 0);
+  await page.photo('desktop-1280x900');
+
+  await page.click('.rw-evidence-open');
+  view = await state(page);
+  assert.equal(view.camera, 'evidence');
+  assert.equal(view.source, '演练证据');
+  assert.match(view.image, /cabinet-before\.jpg$/);
+  assert.equal(await page.js("document.querySelector('[data-location=P04-CAB]').dataset.active"), 'true');
+  let openedImage;
+  page.win.webContents.setWindowOpenHandler(({ url }) => { openedImage = url; return { action: 'deny' }; });
+  await page.click('[aria-label="证据查看"]');
+  await page.focus('.rw-evidence-menu a');
+  await page.click('.rw-evidence-menu a');
+  await settle(() => openedImage, Boolean, 'original image');
+  assert.equal(openedImage, site + '/assets/demo-evidence/cabinet-before.jpg');
+  assert.match(await page.js('document.activeElement.textContent'), /查看原图/);
+  await page.click('.rw-picture-top button');
+  assert.equal((await state(page)).camera, 'demo');
+
+  await page.focus('[data-location=P04-CAB]');
+  await page.key('Enter');
+  assert.match((await state(page)).focus, /-replay-2$/);
+  await page.click('[aria-label="图层"]');
+  await page.click('.rw-map-layers input');
+  assert.equal(await page.js("document.querySelectorAll('[data-location=P01]').length"), 0);
+  await page.click('.rw-map-layers input');
+  await page.click('[aria-label="图层"]');
+  const transform = () => page.js("document.querySelector('.rw-map-scene').style.transform");
+  const prior = await transform();
+  await page.click('[aria-label="放大地图"]');
+  assert.notEqual(await transform(), prior);
+  const zoomed = await transform();
+  await page.focus('.rw-map-svg');
+  await page.key('Right');
+  assert.notEqual(await transform(), zoomed);
+
+  await page.focus('#play');
+  await page.key('Right');
+  assert.equal((await state(page)).focus, 'next');
+  await page.click('#next');
+  assert.equal((await state(page)).count, 3);
+  await page.click('#EVT-26002-replay-3-title + p + details summary');
+  assert.match(await page.js("document.querySelector('.rw-disclosure[open]').textContent"), /11:10–11:12/);
+  await page.click('#messages li:nth-child(3) .rw-reference');
+  assert.deepEqual((await state(page)).current, ['提交首轮证据']);
+  await page.key('Up');
+  assert.deepEqual((await state(page)).current, ['接收机器人上报']);
+
+  await page.focus('#play');
+  await page.click('#play');
+  assert.equal(await page.js("document.querySelectorAll('.rw-roster [data-presence=回放执行中]').length"), 1);
+  await page.click('#play');
+  assert.equal((await state(page)).count, 4);
+  await delay(1150);
+  assert.equal((await state(page)).count, 4);
+  await page.click('#play');
+  await settle(() => state(page), view => view.count >= 8, 'knowledge result');
+  await page.photo('agent-thread');
+  view = await settle(() => state(page), view => view.count === 10 && view.disabled, 'approval gate');
+  assert.equal(view.focus, 'operate');
+  assert.deepEqual(view.sources, ['PHOTO-01', 'IOT-01', 'ELEC-01', 'KB-006 · v1']);
+  assert.deepEqual(view.orders, ['draft']);
+  assert.equal(view.report, false);
+  await page.click('#next');
+  await delay(1100);
+  assert.equal((await state(page)).count, 10);
+
+  await page.js("document.querySelector('.rw-thread').scrollTop = 0");
+  await delay(100);
+  await page.click('#operate');
+  await page.click('#next');
+  assert.equal(await page.js("Boolean(document.querySelector('.rw-latest'))"), true);
+  await page.click('.rw-latest');
+  assert.equal(await page.js("Boolean(document.querySelector('.rw-latest'))"), false);
+
+  await page.click('#reset');
+  await demoReady(page);
+  for (let count = 2; count < 10; count++) await page.click('#next');
+  await page.click('.rw-context-detail');
+  assert.match(await page.js("document.activeElement.closest('details')?.id"), /-order$/);
+  assert.equal(await page.js("document.querySelector('.rw-work-card').open"), true);
+  await page.photo('workorder-approval');
+
+  for (const [action, status, tone] of [
+    ['模拟审批', 'approved', '待处置'], ['模拟签收', 'acknowledged', '待处置'],
+    ['模拟提交回执', 'awaiting_acceptance', '待验证'], ['模拟验收', 'resolved', '已验收'],
+  ]) {
+    view = await state(page);
+    assert.equal(view.action, action);
+    assert.equal(view.disabled, true);
+    await page.focus('#operate');
+    await page.click('#operate');
+    assert.equal((await state(page)).focus, 'next');
+    await page.click('#next');
+    view = await state(page);
+    assert.equal(view.orders.at(-1), status);
+    assert.equal(await page.js("document.querySelector('[data-location=P04-CAB]').dataset.tone"), tone);
   }
-  assert.fail('timed out at ' + JSON.stringify(await read()));
+  await page.click('#next');
+  view = await state(page);
+  assert.equal(view.count, 19);
+  assert.equal(view.visible, 19);
+  assert.equal(view.focus, 'reset');
+  assert.equal(view.report, true);
+  assert.equal(view.sources.at(-1), 'RETURN-01');
+  assert.deepEqual(view.titles, await page.js('window.roadwatchSwarmReplay.replay.map(message => message.title)'));
+  await page.click('.rw-context-detail');
+  assert.equal(await page.js("document.activeElement === document.querySelector('.rw-report summary')"), true);
+  assert.match(await page.js("document.querySelector('.rw-report').textContent"), /维护经验 · 待审核/);
+  await page.photo('incident-completed');
+  await page.click('.rw-report .rw-link');
+  assert.match((await state(page)).image, /cabinet-after\.jpg$/);
+
+  await page.click('#reset');
+  view = await demoReady(page);
+  assert.deepEqual(view.orders, []);
+  assert.equal(view.report, false);
+  assert.equal(await page.js("document.querySelectorAll('.rw-thread details[open]').length"), 0);
+  await page.click('.rw-evidence-ref summary');
+  await page.photo('tool-invocation-expanded');
+  assert.deepEqual(page.failures, []);
+  const back = await page.js("document.querySelector('.rw-header a').href");
+  await page.win.loadURL(back);
+  assert.match(await page.js('document.querySelector("#app h1").textContent'), /配电柜/);
+  assert.doesNotMatch(await page.js('document.querySelector("#app").textContent'), /Swarm/);
+  page.close();
+}
+
+async function checkMobileAndOffline(site) {
+  const mobile = await seat(site + '/swarm.html', 320, 900);
+  assert.equal((await demoReady(mobile)).overflow, false);
+  await mobile.photo('mobile', true);
+  for (let count = 2; count < 14; count++) {
+    const view = await state(mobile);
+    await mobile.click(view.action ? '#operate' : '#next');
+  }
+  const view = await state(mobile);
+  assert.equal(view.action, '模拟提交回执');
+  assert.equal(view.overflow, false);
+  assert.equal(await mobile.js(`document.querySelector('.rw-replay-group').getBoundingClientRect().right <=
+    document.querySelector('.rw-action-bar').getBoundingClientRect().right`), true);
+  assert.deepEqual(mobile.failures, []);
+  mobile.close();
+
+  const offline = await seat(pathToFileURL(path.join(root, 'swarm.html')).href, 375, 900);
+  const legacy = () => offline.js(`({
+    count: document.querySelector('progress').value,
+    image: document.querySelector('.evidence-image img').naturalWidth,
+    report: !document.querySelector('#report').hidden,
+    approval: document.querySelector('#next').textContent,
+  })`);
+  await settle(legacy, view => view.count === 2 && view.image > 0, 'offline demo');
+  assert.equal(await offline.js("Array.from(document.scripts).every(s => !s.src || s.src.startsWith('file:'))"), true);
+  for (let count = 2; count < 19; count++) await offline.click('#next');
+  assert.equal((await legacy()).report, true);
+  await offline.click('#reset');
+  assert.equal((await legacy()).count, 2);
+  assert.deepEqual(offline.failures, []);
+  offline.close();
+}
+
+async function checkFallback(site) {
+  const page = await seat(site + '/swarm.html', 1280, 900, true);
+  await demoReady(page);
+  assert.equal(await page.js("document.createElement('canvas').getContext('webgl2') === null"), true);
+  assert.equal(await page.js("document.querySelectorAll('[data-glass-ready]').length"), 0);
+  const cdp = page.win.webContents.debugger;
+  cdp.attach('1.3');
+  await cdp.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await settle(() => page.js("matchMedia('(prefers-reduced-motion: reduce)').matches"), Boolean, 'reduced motion preference');
+  assert.ok(await page.js("parseFloat(getComputedStyle(document.querySelector('.rw-message')).animationDuration) < .001"));
+  cdp.detach();
+  assert.equal(await page.js("getComputedStyle(document.querySelector('.rw-replay-group')).backgroundColor"), 'rgb(255, 255, 255)');
+  await page.click('#next');
+  assert.equal((await state(page)).count, 3);
+  assert.deepEqual(page.failures, []);
+  page.close();
+}
+
+async function checkMock() {
+  const bridge = await startPython(['tests/mock_robot.py', '--port', '0', '--scenario', 'jpeg']);
+  const site = await startSite('mock', {
+    ROBOT_ENABLED: 'true', ROBOT_SOURCE: 'mock', ROBOT_ID: 'MOCK-TRON1', ROBOT_BASE_URL: bridge.url,
+  });
+  const page = await seat(site.url + '/swarm.html', 1280, 900);
+  const read = () => state(page);
+  let view = await settle(read, view => view.camera === 'mock' && view.cameraState === 'live' && view.stream, 'Mock video');
+  assert.equal(view.source, 'Mock 测试流');
+  assert.match(view.stream, /^blob:/);
+  assert.match(await page.js("document.querySelector('.rw-picture-meta').textContent"), /点位未知/);
+  await page.click('.rw-device summary');
+  assert.match(await page.js("document.querySelector('.rw-device-pop').textContent"), /ROS Topic.*JPEG|JPEG.*ROS Topic/);
+  await page.click('.rw-device summary');
+
+  await page.focus('[data-camera=capture]');
+  await page.click('[data-camera=capture]');
+  await settle(() => page.js(`document.querySelector('[data-evidence=feedback]')?.textContent`),
+    result => result?.includes('抓拍成功'), 'capture');
+  assert.deepEqual(await page.js(`['category','risk_level','description'].map(name =>
+    document.querySelector('.rw-inspection-dialog form').elements.namedItem(name).value
+  )`), ['', '', '']);
+  assert.equal(await page.js("document.querySelector('[data-evidence=report]').closest('form').checkValidity()"), false);
+  await page.click('[data-evidence=view]');
+  view = await settle(read, view => view.camera === 'evidence' && view.width > 0, 'captured original');
+  assert.match(view.image, /\/api\/evidence\/EV-[A-F0-9]+\/image$/);
+  assert.equal(view.source, 'Mock 抓拍');
+  assert.equal(view.count, 2);
+  await page.click('.rw-picture-top button');
+  assert.equal((await read()).camera, 'mock');
+  await page.click('[aria-label="画面全屏"]');
+  await settle(() => page.js('document.fullscreenElement?.className'), name => name?.includes('rw-camera'), 'camera fullscreen');
+  await page.click('[aria-label="退出画面全屏"]');
+
+  await stop(bridge.child);
+  view = await settle(read, view => view.cameraState === 'offline' && !view.stream, 'offline camera');
+  assert.doesNotMatch(view.source, /LIVE/);
+  assert.equal(view.count, 2);
+  await page.photo('robot-offline');
+  const port = new URL(bridge.url).port;
+  await startPython(['tests/mock_robot.py', '--port', port, '--scenario', 'png']);
+  await settle(read, view => view.cameraState === 'live' && view.stream, 'reconnected camera');
+  await settle(() => page.js("document.querySelector('.rw-device-pop')?.textContent"),
+    text => text?.includes('PNG'), 'PNG device status');
+  await page.click('[aria-label="切换至演练样本"]');
+  await demoReady(page);
+  assert.equal((await read()).stream, null);
+  await page.click('[aria-label="切换至实时接入"]');
+  await settle(read, view => view.cameraState === 'live' && view.stream, 'return to live mode');
+  assert.deepEqual(page.failures, []);
+  page.close();
 }
 
 app.whenReady().then(async () => {
-  const server = spawn('python3', ['server.py', '--port', '0'], {
-    cwd: root,
-    env: {...process.env, EVIDENCE_DATA_DIR: path.join(profile, 'evidence'), ROBOT_ENABLED: 'false'},
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  const stopped = once(server, 'exit');
   try {
-    const site = await ready(server);
-    const desktop = await seat(site + '/swarm.html', 1280, 900);
-    assert.equal(await desktop.js(`document.querySelector('[role=toolbar]').getAttribute('aria-label')`), '回放控制');
-    let state = await desktop.state();
-    assert.equal(state.count, 2);
-    assert.equal(state.total, 19);
-    assert.equal(state.current, 1);
-    assert.equal(state.visible, 2);
-    assert.deepEqual(state.sources, ['PHOTO-01']);
-    assert.ok(state.image > 0);
-    assert.equal(state.hasOverflow, false);
-    assert.deepEqual(await desktop.js(`Array.from(
-      document.querySelectorAll('.swarm-panel:has(> [data-glass-host])'),
-      panel => panel.getAttribute('aria-labelledby')
-    )`), ['evidence-title', 'sources-title', 'workspace-title']);
-    assert.equal(await desktop.js(`document.querySelectorAll(
-      ':is(.team, .meta-grid, .handoff, .message-log) [data-glass-host]'
-    ).length`), 0);
-    const involvedRoles = () => desktop.js("Array.from(document.querySelectorAll('.team .is-involved'), role => role.dataset.role)");
-    assert.deepEqual(await involvedRoles(), ['sense', 'analysis']);
-    let openedImage;
-    desktop.win.webContents.setWindowOpenHandler(({url}) => {
-      openedImage = url;
-      return {action: 'deny'};
-    });
-    await desktop.js(`
-      const link = document.querySelector('.evidence-image a[data-glass-host]');
-      link.focus();
-      link.click();
-    `);
-    await settle(() => openedImage, Boolean);
-    assert.equal(openedImage, site + '/assets/demo-evidence/cabinet-before.jpg');
-    assert.equal(await desktop.js("document.activeElement.textContent"), '查看原图');
-    await desktop.js(`document.getElementById('play').focus();
-      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));`);
-    assert.equal((await desktop.state()).focus, 'next');
-    await desktop.click('next');
-    assert.match((await desktop.state()).title, /请求告警/);
-    await desktop.js("document.querySelector('.reply').click()");
-    assert.match((await desktop.state()).title, /首轮证据/);
-    await desktop.js("document.querySelector('.reply').click()");
-    assert.deepEqual(await involvedRoles(), ['sense']);
-    await desktop.js("document.getElementById('play').focus()");
-    await desktop.click('play');
-    await delay(100);
-    await desktop.click('play');
-    assert.equal((await desktop.state()).count, 4);
-    await delay(1200);
-    assert.equal((await desktop.state()).count, 4);
-    await desktop.click('play');
-    state = await settle(desktop.state, current => current.count === 10 && current.play);
-    assert.equal(state.order, '待审批');
-    assert.equal(state.focus, 'next');
-    assert.deepEqual(state.sources, ['PHOTO-01', 'IOT-01', 'ELEC-01', 'KB-006 · v1']);
-    assert.equal(state.report, false);
-    await desktop.js("document.querySelector('#order summary').click()");
-    assert.equal(await desktop.js("document.getElementById('order').open"), true);
-    for (const [action, status] of [
-      ['模拟审批', '待签收'], ['模拟签收', '待回执'],
-      ['模拟提交回执', '待验收'], ['模拟验收', '已验收'],
-    ]) {
-      assert.equal((await desktop.state()).next, action);
-      await desktop.click('next');
-      await desktop.click('next');
-      assert.equal((await desktop.state()).order, status);
-    }
-    await desktop.click('next');
-    state = await desktop.state();
-    assert.equal(state.count, 19);
-    assert.equal(state.visible, 19);
-    assert.equal(state.current, 1);
-    assert.equal(state.report, true);
-    assert.equal(state.sources.at(-1), 'RETURN-01');
-    await desktop.js("Array.from(document.querySelectorAll('.reply')).at(-1).click()");
-    assert.equal(await desktop.js("document.getElementById('report').open"), true);
-    assert.equal(await desktop.js("document.getElementById('order').open"), true);
-    assert.equal(await desktop.js("document.activeElement === document.querySelector('#report summary')"), true);
-    assert.match(await desktop.js('document.querySelector("#report").textContent'), /维护经验 · 待审核/);
-    await desktop.click('reset');
-    state = await desktop.state();
-    assert.equal(state.count, 2);
-    assert.equal(state.order, null);
-    assert.equal(state.report, false);
-    assert.deepEqual(desktop.failures, []);
-    const backLink = await desktop.js("document.querySelector('.topbar a').href");
-    await desktop.win.loadURL(backLink);
-    assert.match(await desktop.js('document.querySelector("#app h1").textContent'), /配电柜/);
-    assert.doesNotMatch(await desktop.js('document.querySelector("#app").textContent'), /Swarm/);
-    desktop.win.close();
-
-    const mobile = await seat(site + '/swarm.html', 320, 900);
-    state = await mobile.state();
-    assert.equal(state.count, 2);
-    assert.ok(state.image > 0);
-    assert.equal(state.hasOverflow, false);
-    assert.equal(await mobile.js(`
-      const frame = document.querySelector('.evidence-image').getBoundingClientRect();
-      const linkBounds = document.querySelector('.evidence-image a').getBoundingClientRect();
-      linkBounds.left >= frame.left && linkBounds.right <= frame.right && linkBounds.bottom <= frame.bottom;
-    `), true);
-    for (let count = 2; count < 14; count++) await mobile.click('next');
-    assert.equal((await mobile.state()).next, '模拟提交回执');
-    assert.equal(await mobile.js(`
-      document.querySelector('[role=toolbar]').getBoundingClientRect().right <=
-      document.querySelector('.playback-controls').getBoundingClientRect().right
-    `), true);
-    assert.deepEqual(mobile.failures, []);
-    mobile.win.close();
-    const offline = await seat(pathToFileURL(path.join(root, 'swarm.html')).href, 375, 900);
-    await offline.click('next');
-    const fileState = await offline.state();
-    assert.equal(fileState.count, 3);
-    assert.ok(fileState.image > 0);
-    assert.deepEqual(offline.failures, []);
-    offline.win.close();
-    console.log('Swarm replay, keyboard navigation, approval gates, reset, mobile layout and offline demo passed.');
+    const site = await startSite('demo');
+    await checkDesktop(site.url);
+    await checkMobileAndOffline(site.url);
+    await checkFallback(site.url);
+    await checkMock();
+    console.log('Swarm desktop, mobile, offline, complete replay, keyboard and gates, evidence, map, CSS fallback and Mock camera checks passed.');
   } finally {
-    server.kill();
-    await stopped;
+    await Promise.all([...children].map(stop));
   }
 }).then(() => app.quit(), error => { console.error(error); app.exit(1); });

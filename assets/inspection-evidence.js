@@ -17,7 +17,7 @@
   }
 
   class InspectionEvidence {
-    constructor(points, getCapturePath) {
+    constructor(points, getCapturePath, {onView, onEvent} = {}) {
       this.getCapturePath = getCapturePath;
       this.items = [];
       this.dialog = document.createElement('dialog');
@@ -40,6 +40,7 @@
               <dt>证据编号</dt><dd data-evidence="id"></dd>
               <dt>数据来源</dt><dd data-evidence="source"></dd>
               <dt>中台接收时间（UTC）</dt><dd data-evidence="time"></dd>
+              ${onView ? '<dd><button type="button" class="small" data-evidence="view">在工作台查看</button></dd>' : ''}
             </dl>
           </div>
           <form>
@@ -71,7 +72,12 @@
       this.parts.event.addEventListener('click', () => {
         const id = this.record.event_id;
         this.close();
-        window.openInspectionEvent(id);
+        (onEvent || window.openInspectionEvent)(id);
+      });
+      this.parts.view?.addEventListener('click', () => {
+        const record = this.record;
+        this.close();
+        onView(record);
       });
       this.parts.history.addEventListener('change', () => this.select(this.parts.history.value));
       this.form.addEventListener('submit', event => {
@@ -265,7 +271,7 @@
           this.record = {...this.record, ...input, event_id: id, status: 'reported'};
           this.showRecord();
           this.message(`上报成功，事件 ${id} 已进入待研判。`);
-          window.receiveInspectionEvent(event);
+          window.receiveInspectionEvent?.(event);
           this.refreshHistory();
         });
     }

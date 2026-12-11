@@ -57,99 +57,11 @@
     return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('zh-CN', {hour12: false});
   }
 
-  class RobotCamera {
-    constructor(points) {
-      this.root = document.createElement('section');
-      this.root.className = 'panel robot-camera';
-      this.root.setAttribute('aria-label', '机器人实时感知');
-      this.root.innerHTML = `
-        <div class="panel-h robot-camera-head">
-          <div><h2>机器人实时感知</h2><div class="subtitle" data-camera="identity">TRON1 · D435i</div></div>
-          <div class="seg" role="group" aria-label="机器人画面模式">
-            <button type="button" data-camera="live">实时接入</button>
-            <button type="button" data-camera="demo">模拟演示</button>
-          </div>
-        </div>
-        <div class="robot-camera-body">
-          <div class="robot-camera-view">
-            <img data-camera="image" alt="机器人画面" hidden>
-            <div class="robot-camera-empty" data-camera="empty">连接中</div>
-            <span class="robot-camera-source" data-camera="source"></span>
-          </div>
-          <div class="robot-camera-details">
-            <div class="robot-camera-status">
-              <span class="tag" data-camera="state" role="status"></span>
-              <div class="robot-camera-actions">
-                <button type="button" class="small" data-camera="capture" disabled>现场抓拍</button>
-                <button type="button" class="small" data-camera="evidence">证据上报</button>
-                <button type="button" class="small" data-camera="reconnect">重新连接</button>
-                <button type="button" class="small" data-camera="fullscreen" disabled>全屏预览</button>
-              </div>
-            </div>
-            <dl class="robot-camera-metrics" data-camera="metrics">
-              <div><dt>接收 FPS</dt><dd data-camera="fps">—</dd></div>
-              <div><dt>编码 / 帧大小</dt><dd data-camera="codec">—</dd></div>
-              <div><dt>最近接收</dt><dd data-camera="received">—</dd></div>
-              <div><dt>帧龄</dt><dd data-camera="age">—</dd></div>
-              <div><dt>机器人 HTTP</dt><dd data-camera="http">—</dd></div>
-              <div><dt>ROS 图像</dt><dd data-camera="ros">—</dd></div>
-              <div><dt>网关帧</dt><dd data-camera="gateway">—</dd></div>
-              <div><dt>视频长连接</dt><dd data-camera="stream">—</dd></div>
-            </dl>
-            <p class="robot-camera-error" data-camera="error" hidden></p>
-            <a data-camera="replay" href="#dispatch/show/fire" hidden>打开吉坑巡检演示回放</a>
-          </div>
-        </div>`;
-
-      this.dialog = document.createElement('dialog');
-      this.dialog.className = 'robot-camera-fullscreen';
-      this.dialog.setAttribute('aria-label', '机器人画面全屏预览');
-      this.dialog.innerHTML = `
-        <div class="robot-camera-fullscreen-bar">
-          <span data-camera="label"></span><button type="button" class="small">关闭全屏</button>
-        </div>
-        <div class="robot-camera-view">
-          <img alt="机器人全屏画面" hidden><div class="robot-camera-empty"></div>
-        </div>`;
-      document.body.append(this.dialog);
-      this.fullImage = this.dialog.querySelector('img');
-      this.fullEmpty = this.dialog.querySelector('.robot-camera-empty');
-      this.fullLabel = this.dialog.querySelector('[data-camera="label"]');
-      this.parts = Object.fromEntries(
-        Array.from(this.root.querySelectorAll('[data-camera]'), el => [el.dataset.camera, el])
-      );
-      this.evidence = new window.InspectionEvidence(points, () =>
-        this.mode === 'live' && this.status?.enabled && this.endpoint ? this.endpoint + '/capture' : null);
-      this.parts.capture.addEventListener('click', () => this.evidence.open(true));
-      this.parts.evidence.addEventListener('click', () => this.evidence.open());
-
+  class RobotCameraStream {
+    constructor() {
       this.hasHttp = /^https?:$/.test(location.protocol);
       this.mode = this.hasHttp ? 'live' : 'demo';
       this.explicitMode = !this.hasHttp;
-      this.parts.live.disabled = !this.hasHttp;
-      this.parts.live.addEventListener('click', () => this.choose('live'));
-      this.parts.demo.addEventListener('click', () => this.choose('demo'));
-      this.parts.reconnect.addEventListener('click', () => this.start());
-      this.parts.fullscreen.addEventListener('click', () => this.enterFullscreen());
-      this.dialog.querySelector('button').addEventListener('click', () => this.dialog.close());
-      this.dialog.addEventListener('close', () => {
-        this.setPicture(this.fullImage, null);
-        if (document.fullscreenElement === this.dialog) document.exitFullscreen().catch(() => {});
-      });
-      window.addEventListener('pagehide', () => this.stop());
-      window.addEventListener('pageshow', () => {
-        if (this.root.isConnected && !this.session) this.start();
-      });
-    }
-
-    mount(slot) {
-      if (!slot) {
-        if (this.root.isConnected || this.session) this.stop();
-        this.root.remove();
-        return;
-      }
-      if (this.root.parentNode !== slot) slot.append(this.root);
-      if (!this.session) this.start();
     }
 
     choose(mode) {
@@ -177,8 +89,6 @@
       this.session = null;
       clearTimeout(this.pollTimer);
       this.stopStream();
-      this.evidence.close();
-      if (this.dialog.open) this.dialog.close();
     }
 
     stopStream() {
@@ -311,10 +221,129 @@
         URL.revokeObjectURL(this.decoding.url);
         this.decoding = null;
       }
-      this.setPicture(this.parts.image, null);
-      this.setPicture(this.fullImage, null);
       if (this.picture) URL.revokeObjectURL(this.picture.url);
       this.picture = null;
+    }
+
+    paint() {
+      const demo = this.mode === 'demo', status = this.status;
+      const pictureAge = this.picture ? (performance.now() - this.picture.at) / 1000 : null;
+      let state = demo ? 'demo' : status?.state || (this.statusError ? 'offline' : 'connecting');
+      clearTimeout(this.expireTimer);
+      if (state === 'live') {
+        if (this.streamError) state = 'reconnecting';
+        else if (pictureAge === null) state = 'waiting';
+        else if (pictureAge >= status.max_frame_age_s) state = 'stale';
+        else this.expireTimer = setTimeout(() => this.paint(), (status.max_frame_age_s - pictureAge) * 1000 + 1);
+      }
+      const picture = demo ? SAMPLE : state === 'live' ? this.picture.url : null;
+      this.onView?.({state, picture, status, identity: this.identity, endpoint: this.endpoint,
+        mode: this.mode, statusError: this.statusError, streamError: this.streamError});
+    }
+  }
+
+  window.RoadWatchRobotCamera = {RobotCameraStream, states: STATES, streamStates: STREAM_STATES};
+
+  class RobotCamera extends RobotCameraStream {
+    constructor(points) {
+      super();
+      this.onView = view => this.renderView(view);
+      this.root = document.createElement('section');
+      this.root.className = 'panel robot-camera';
+      this.root.setAttribute('aria-label', '机器人实时感知');
+      this.root.innerHTML = `
+        <div class="panel-h robot-camera-head">
+          <div><h2>机器人实时感知</h2><div class="subtitle" data-camera="identity">TRON1 · D435i</div></div>
+          <div class="seg" role="group" aria-label="机器人画面模式">
+            <button type="button" data-camera="live">实时接入</button>
+            <button type="button" data-camera="demo">模拟演示</button>
+          </div>
+        </div>
+        <div class="robot-camera-body">
+          <div class="robot-camera-view">
+            <img data-camera="image" alt="机器人画面" hidden>
+            <div class="robot-camera-empty" data-camera="empty">连接中</div>
+            <span class="robot-camera-source" data-camera="source"></span>
+          </div>
+          <div class="robot-camera-details">
+            <div class="robot-camera-status">
+              <span class="tag" data-camera="state" role="status"></span>
+              <div class="robot-camera-actions">
+                <button type="button" class="small" data-camera="capture" disabled>现场抓拍</button>
+                <button type="button" class="small" data-camera="evidence">证据上报</button>
+                <button type="button" class="small" data-camera="reconnect">重新连接</button>
+                <button type="button" class="small" data-camera="fullscreen" disabled>全屏预览</button>
+              </div>
+            </div>
+            <dl class="robot-camera-metrics" data-camera="metrics">
+              <div><dt>接收 FPS</dt><dd data-camera="fps">—</dd></div>
+              <div><dt>编码 / 帧大小</dt><dd data-camera="codec">—</dd></div>
+              <div><dt>最近接收</dt><dd data-camera="received">—</dd></div>
+              <div><dt>帧龄</dt><dd data-camera="age">—</dd></div>
+              <div><dt>机器人 HTTP</dt><dd data-camera="http">—</dd></div>
+              <div><dt>ROS 图像</dt><dd data-camera="ros">—</dd></div>
+              <div><dt>网关帧</dt><dd data-camera="gateway">—</dd></div>
+              <div><dt>视频长连接</dt><dd data-camera="stream">—</dd></div>
+            </dl>
+            <p class="robot-camera-error" data-camera="error" hidden></p>
+            <a data-camera="replay" href="#dispatch/show/fire" hidden>打开吉坑巡检演示回放</a>
+          </div>
+        </div>`;
+
+      this.dialog = document.createElement('dialog');
+      this.dialog.className = 'robot-camera-fullscreen';
+      this.dialog.setAttribute('aria-label', '机器人画面全屏预览');
+      this.dialog.innerHTML = `
+        <div class="robot-camera-fullscreen-bar">
+          <span data-camera="label"></span><button type="button" class="small">关闭全屏</button>
+        </div>
+        <div class="robot-camera-view">
+          <img alt="机器人全屏画面" hidden><div class="robot-camera-empty"></div>
+        </div>`;
+      document.body.append(this.dialog);
+      this.fullImage = this.dialog.querySelector('img');
+      this.fullEmpty = this.dialog.querySelector('.robot-camera-empty');
+      this.fullLabel = this.dialog.querySelector('[data-camera="label"]');
+      this.parts = Object.fromEntries(
+        Array.from(this.root.querySelectorAll('[data-camera]'), el => [el.dataset.camera, el])
+      );
+      this.evidence = new window.InspectionEvidence(points, () =>
+        this.mode === 'live' && this.status?.enabled && this.endpoint ? this.endpoint + '/capture' : null);
+      this.parts.capture.addEventListener('click', () => this.evidence.open(true));
+      this.parts.evidence.addEventListener('click', () => this.evidence.open());
+
+      this.parts.live.disabled = !this.hasHttp;
+      this.parts.live.addEventListener('click', () => this.choose('live'));
+      this.parts.demo.addEventListener('click', () => this.choose('demo'));
+      this.parts.reconnect.addEventListener('click', () => this.start());
+      this.parts.fullscreen.addEventListener('click', () => this.enterFullscreen());
+      this.dialog.querySelector('button').addEventListener('click', () => this.dialog.close());
+      this.dialog.addEventListener('close', () => {
+        this.setPicture(this.fullImage, null);
+        if (document.fullscreenElement === this.dialog) document.exitFullscreen().catch(() => {});
+      });
+      window.addEventListener('pagehide', () => this.stop());
+      window.addEventListener('pageshow', () => {
+        if (this.root.isConnected && !this.session) this.start();
+      });
+    }
+
+    mount(slot) {
+      if (!slot) {
+        if (this.root.isConnected || this.session) this.stop();
+        this.root.remove();
+        return;
+      }
+      if (this.root.parentNode !== slot) slot.append(this.root);
+      if (!this.session) this.start();
+    }
+
+    stop() {
+      super.stop();
+      this.setPicture(this.parts.image, null);
+      this.setPicture(this.fullImage, null);
+      this.evidence.close();
+      if (this.dialog.open) this.dialog.close();
     }
 
     setPicture(img, src) {
@@ -329,20 +358,9 @@
       if (this.dialog.requestFullscreen) this.dialog.requestFullscreen().catch(() => {});
     }
 
-    paint() {
+    renderView({state, picture, status, identity, mode}) {
       const p = this.parts;
-      const demo = this.mode === 'demo', status = this.status;
-      const identity = this.identity;
-      const pictureAge = this.picture ? (performance.now() - this.picture.at) / 1000 : null;
-      let state = demo ? 'demo' : status?.state || (this.statusError ? 'offline' : 'connecting');
-      clearTimeout(this.expireTimer);
-      if (state === 'live') {
-        if (this.streamError) state = 'reconnecting';
-        else if (pictureAge === null) state = 'waiting';
-        else if (pictureAge >= status.max_frame_age_s) state = 'stale';
-        else this.expireTimer = setTimeout(() => this.paint(), (status.max_frame_age_s - pictureAge) * 1000 + 1);
-      }
-      const picture = demo ? SAMPLE : state === 'live' ? this.picture.url : null;
+      const demo = mode === 'demo';
       this.setPicture(p.image, picture);
       const mock = identity?.source === 'mock';
       p.image.alt = demo ? '吉坑巡检演练照片' : mock ? 'Mock 测试视频帧' : 'TRON1 D435i 实时画面';
