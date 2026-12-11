@@ -10,6 +10,7 @@ const { app, BrowserWindow } = require('electron');
 
 const root = path.join(__dirname, '..');
 const screenshots = process.env.SWARM_SCREENSHOTS;
+const mapScreenshots = process.env.SWARM_MAP_SCREENSHOTS;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'roadwatch-swarm-browser-'));
 const children = new Set();
 app.setPath('userData', profile);
@@ -77,16 +78,20 @@ async function seat(url, width, height, fallback = false) {
   });
   await win.loadURL(url);
   const js = script => win.webContents.executeJavaScript(script, true);
-  const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const click = selector => js(`(() => {
+    const target = document.querySelector(${JSON.stringify(selector)});
+    if (typeof target.click === 'function') target.click();
+    else target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  })()`);
   const focus = selector => js(`document.querySelector(${JSON.stringify(selector)}).focus()`);
   const key = async keyCode => {
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode });
     await delay(50);
   };
-  const photo = async (name, fullPage = false) => {
-    if (!screenshots) return;
-    fs.mkdirSync(screenshots, { recursive: true });
+  const photo = async (name, fullPage = false, directory = screenshots) => {
+    if (!directory) return;
+    fs.mkdirSync(directory, { recursive: true });
     // The mobile page scrolls naturally. Expand the screenshot viewport through Chromium's
     // capture API so the saved image shows all three regions in the same mobile layout.
     await delay(450);
@@ -98,7 +103,7 @@ async function seat(url, width, height, fallback = false) {
         const result = await debuggerApi.sendCommand('Page.captureScreenshot', {
           format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 },
         });
-        fs.writeFileSync(path.join(screenshots, name + '.png'), Buffer.from(result.data, 'base64'));
+        fs.writeFileSync(path.join(directory, name + '.png'), Buffer.from(result.data, 'base64'));
       } finally {
         debuggerApi.detach();
       }
@@ -106,7 +111,7 @@ async function seat(url, width, height, fallback = false) {
     }
     const image = await win.webContents.capturePage();
     assert.deepEqual(image.getSize(), { width, height });
-    fs.writeFileSync(path.join(screenshots, name + '.png'), image.toPNG());
+    fs.writeFileSync(path.join(directory, name + '.png'), image.toPNG());
   };
   return { win, js, click, focus, key, photo, failures, close: () => win.close() };
 }
@@ -189,7 +194,7 @@ async function checkDesktop(site) {
   await page.click('.rw-picture-top button');
   assert.equal((await state(page)).camera, 'demo');
 
-  await page.focus('[data-location=P04-CAB]');
+  await page.focus('[data-incident=EVT-26002]');
   await page.key('Enter');
   assert.match((await state(page)).focus, /-replay-2$/);
   await page.click('[aria-label="图层"]');
@@ -200,6 +205,7 @@ async function checkDesktop(site) {
   const transform = () => page.js("document.querySelector('.rw-map-scene').style.transform");
   const prior = await transform();
   await page.click('[aria-label="放大地图"]');
+  await delay(345);
   assert.notEqual(await transform(), prior);
   const zoomed = await transform();
   await page.focus('.rw-map-svg');
@@ -254,8 +260,8 @@ async function checkDesktop(site) {
   await page.photo('workorder-approval');
 
   for (const [action, status, tone] of [
-    ['模拟审批', 'approved', '待处置'], ['模拟签收', 'acknowledged', '待处置'],
-    ['模拟提交回执', 'awaiting_acceptance', '待验证'], ['模拟验收', 'resolved', '已验收'],
+    ['模拟审批', 'approved', 'open'], ['模拟签收', 'acknowledged', 'open'],
+    ['模拟提交回执', 'awaiting_acceptance', 'review'], ['模拟验收', 'resolved', 'resolved'],
   ]) {
     view = await state(page);
     assert.equal(view.action, action);
@@ -266,7 +272,7 @@ async function checkDesktop(site) {
     await page.click('#next');
     view = await state(page);
     assert.equal(view.orders.at(-1), status);
-    assert.equal(await page.js("document.querySelector('[data-location=P04-CAB]').dataset.tone"), tone);
+    assert.equal(await page.js("document.querySelector('[data-incident=EVT-26002]').dataset.tone"), tone);
   }
   await page.click('#next');
   view = await state(page);
@@ -280,6 +286,10 @@ async function checkDesktop(site) {
   assert.equal(await page.js("document.activeElement === document.querySelector('.rw-report summary')"), true);
   assert.match(await page.js("document.querySelector('.rw-report').textContent"), /维护经验 · 待审核/);
   await page.photo('incident-completed');
+  await page.click('[data-incident=EVT-26002]');
+  await settle(() => state(page), value => value.image?.endsWith('cabinet-after.jpg'), 'map opens review image');
+  await page.click('.rw-map-inspector-actions button:last-child');
+  assert.equal(await page.js("document.activeElement === document.querySelector('.rw-report summary')"), true);
   await page.click('.rw-report .rw-link');
   assert.match((await state(page)).image, /cabinet-after\.jpg$/);
 
@@ -298,10 +308,141 @@ async function checkDesktop(site) {
   page.close();
 }
 
+
+async function checkSpatialMap(site) {
+  const page = await seat(site + '/swarm.html', 1920, 1080);
+  await demoReady(page);
+  await checkDesktopLayout(page);
+  const level = () => page.js("document.querySelector('.rw-map').dataset.level");
+  const matrix = () => page.js(`(() => {
+    const { a, e, f } = document.querySelector('.rw-map-scene').getCTM();
+    return { a, e, f };
+  })()`);
+  async function photo(name) {
+    if (!mapScreenshots) return;
+    await page.js("if (document.activeElement.matches('.rw-map-svg')) document.activeElement.blur()");
+    await page.photo(name, false, mapScreenshots);
+  }
+  const point = await page.js(`(() => {
+    const rect = document.querySelector('.rw-map-svg').getBoundingClientRect();
+    return { x: Math.round(rect.left + rect.width * .53), y: Math.round(rect.top + rect.height * .46) };
+  })()`);
+  const local = await page.js(`(() => {
+    const rect = document.querySelector('.rw-map-svg').getBoundingClientRect();
+    return { x: ${point.x} - rect.left, y: ${point.y} - rect.top };
+  })()`);
+  const send = event => page.win.webContents.sendInputEvent(event);
+  const wheel = async deltaY => {
+    // Electron's native wheel sign is opposite to the DOM WheelEvent sign.
+    send({ type: 'mouseWheel', ...point, deltaY: -deltaY, deltaX: 0, canScroll: true });
+    await delay(140);
+  };
+  const overview = '[aria-label="返回路网总览"]';
+  const facility = '[data-location=P04-CAB]';
+  assert.equal(await level(), 'network');
+  assert.equal(await page.js("document.querySelectorAll('.rw-map-line').length"), 8);
+  const count = await page.js("document.querySelectorAll('.rw-map-node').length");
+  assert.ok(count >= 30 && count <= 50);
+  assert.equal(await page.js("document.querySelectorAll('.rw-map-incident').length"), 3);
+  await photo('map-network-overview');
+
+  const before = await matrix();
+  await wheel(-80);
+  const after = await matrix();
+  assert.ok(after.a > before.a);
+  assert.ok(Math.abs((local.x - before.e) / before.a - (local.x - after.e) / after.a) < 1);
+  assert.ok(Math.abs((local.y - before.f) / before.a - (local.y - after.f) / after.a) < 1);
+  send({ type: 'mouseMove', ...point });
+  send({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 });
+  send({ type: 'mouseMove', x: point.x + 55, y: point.y + 24 });
+  send({ type: 'mouseUp', x: point.x + 55, y: point.y + 24, button: 'left', clickCount: 1 });
+  await settle(matrix, result => result.e - after.e > 45 && result.f - after.f > 18, 'mouse drag');
+
+  await page.click(overview);
+  await delay(340);
+  for (let i = 0; i < 5 && await level() === 'network'; i++) await wheel(-100);
+  assert.equal(await level(), 'tunnel');
+  await delay(350);
+  for (let i = 0; i < 5 && await level() === 'tunnel'; i++) await wheel(-100);
+  assert.equal(await level(), 'inspection');
+  await delay(350);
+  for (let i = 0; i < 6 && await level() !== 'network'; i++) {
+    await wheel(100);
+    if (await level() === 'tunnel') await delay(310);
+  }
+  assert.equal(await level(), 'network');
+
+  await page.click('[data-map-route=TUANSHAN]');
+  assert.equal(await level(), 'tunnel');
+  assert.equal(await page.js("document.querySelectorAll('[data-kind=cross].rw-map-line').length"), 3);
+  await photo('map-tunnel-infrastructure');
+  await page.click('.rw-map-local');
+  assert.equal(await level(), 'inspection');
+  assert.match(await page.js("document.querySelector('.rw-map-provenance').textContent"), /局部演练示意.*位姿未接入/);
+  await page.click('[aria-label="关闭地图详情"]');
+  await photo('map-inspection-detail');
+
+  await page.click(overview);
+  await page.click('[aria-label="搜索地图"]');
+  assert.equal(await page.js("document.activeElement.type"), 'search');
+  await page.js(`(() => {
+    const input = document.activeElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'CAB-01');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  assert.match(await page.js("document.querySelector('#map-search li').textContent"), /CAB-01/);
+  await page.key('Enter');
+  assert.equal(await level(), 'tunnel');
+  assert.equal(await page.js(`document.querySelector('${facility}').dataset.active`), 'true');
+  await photo('map-node-selected');
+  const selected = await matrix();
+  await page.js(`document.querySelector('${facility}').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+  await settle(matrix, result => result.a > selected.a, 'double-click facility focus');
+
+  await page.click('#next');
+  assert.equal(await page.js("document.querySelector('.rw-map-task').getAttribute('aria-pressed')"), 'false');
+  await page.click('.rw-map-inspector-link');
+  assert.match(await page.js("document.activeElement.closest('details').id"), /-replay-3-tool$/);
+  await page.click('[data-incident=EVT-26002]');
+  await settle(() => state(page), value => value.camera === 'evidence' && value.width > 0, 'map image evidence');
+  assert.match((await state(page)).focus, /-replay-2$/);
+  await photo('map-agent-interaction');
+  await page.click('.rw-map-task');
+  assert.equal(await page.js("document.querySelector('.rw-map-task').getAttribute('aria-pressed')"), 'true');
+  await page.click('#next');
+  assert.equal(await page.js("document.querySelector('.rw-map-task').getAttribute('aria-pressed')"), 'true');
+  assert.match(await page.js("document.querySelector('.rw-map-inspector').textContent"), /IOT-01/);
+  await page.focus('.rw-map-svg');
+  await page.key('Right');
+  const browsing = await matrix();
+  await page.click('#next');
+  await delay(360);
+  assert.deepEqual(await matrix(), browsing);
+
+  await page.click(overview);
+  await page.click('[aria-label="地图全屏"]');
+  await settle(() => page.js("document.fullscreenElement?.dataset.level"), value => value === 'network', 'map fullscreen');
+  await photo('map-fullscreen');
+  await page.click('[aria-label="退出地图全屏"]');
+  await settle(() => page.js('document.fullscreenElement === null'), Boolean, 'exit fullscreen');
+  assert.deepEqual(page.failures, []);
+  page.close();
+}
+
 async function checkMobileAndOffline(site) {
   const mobile = await seat(site + '/swarm.html', 320, 900);
   assert.equal((await demoReady(mobile)).overflow, false);
+  assert.equal(await mobile.js(`(() => {
+    const [plus, minus] = [...document.querySelectorAll('.rw-map-nav button')].map(button => button.getBoundingClientRect());
+    return plus.top === minus.top && plus.right <= minus.left;
+  })()`), true);
   await mobile.photo('mobile', true);
+  await mobile.click('[aria-label="搜索地图"]');
+  assert.equal(await mobile.js("document.querySelector('#map-search').getBoundingClientRect().right <= innerWidth"), true);
+  await mobile.click('#map-search button:last-child');
+  assert.equal(await mobile.js("document.querySelector('.rw-map').dataset.level"), 'tunnel');
+  await mobile.click('[aria-label="聚焦事件"]');
+  assert.equal(await mobile.js("document.querySelector('.rw-map-inspector').getBoundingClientRect().right <= innerWidth"), true);
   for (let count = 2; count < 14; count++) {
     const view = await state(mobile);
     await mobile.click(view.action ? '#operate' : '#next');
@@ -343,6 +484,10 @@ async function checkFallback(site) {
   assert.ok(await page.js("parseFloat(getComputedStyle(document.querySelector('.rw-message')).animationDuration) < .001"));
   cdp.detach();
   assert.equal(await page.js("getComputedStyle(document.querySelector('.rw-replay-group')).backgroundColor"), 'rgb(255, 255, 255)');
+  assert.notEqual(await page.js("getComputedStyle(document.querySelector('.rw-map-nav')).backgroundColor"), 'rgba(0, 0, 0, 0)');
+  await page.click('[aria-label="搜索地图"]');
+  assert.equal(await page.js("document.activeElement.type"), 'search');
+  await page.key('Escape');
   await page.click('#next');
   assert.equal((await state(page)).count, 3);
   assert.deepEqual(page.failures, []);
@@ -363,6 +508,10 @@ async function checkMock() {
   await page.click('.rw-device summary');
   assert.match(await page.js("document.querySelector('.rw-device-pop').textContent"), /ROS Topic.*JPEG|JPEG.*ROS Topic/);
   await page.click('.rw-device summary');
+  await page.click('[data-incident=EVT-26002]');
+  await settle(read, value => value.camera === 'evidence' && value.source === '演练证据', 'map evidence over Mock video');
+  await page.click('.rw-picture-top button');
+  await settle(read, value => value.camera === 'mock' && value.stream, 'back to video from map evidence');
 
   await page.focus('[data-camera=capture]');
   await page.click('[data-camera=capture]');
@@ -405,6 +554,7 @@ async function checkMock() {
 app.whenReady().then(async () => {
   try {
     const site = await startSite('demo');
+    await checkSpatialMap(site.url);
     await checkDesktop(site.url);
     await checkMobileAndOffline(site.url);
     await checkFallback(site.url);

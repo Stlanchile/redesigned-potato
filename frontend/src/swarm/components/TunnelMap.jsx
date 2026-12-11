@@ -1,206 +1,277 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator } from '@/components/liquid-glass/glass-button-group';
-import { chainage, demoMap } from '../adapters/demoMap';
-import { incident, order } from '../adapters/replay';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { MapDataProvider, networkRoutes, primaryTunnelId } from '../adapters/demoMap';
 import { useFullscreen } from './controls';
 import { Icon } from './Icon';
+import { MapInspector, MapLayerMenu, MapSearch, MapToolbar } from './map/MapControls';
+import { MapLayers } from './map/MapLayers';
+import { useMapViewport } from './map/useMapViewport';
+import './map/tunnel-map.css';
 
-const base = { x: 0, y: 0, scale: 1 };
-const map = demoMap;
-const bounds = { min: .75, max: 2.8 };
-const sceneCenter = { x: map.width / 2, y: map.height / 2 };
+const initialMap = { level: 'network', tunnelId: primaryTunnelId, request: {} };
+const initialLayers = { stations: true, facilities: true, paths: true, route: true, incidents: true, evidence: true, labels: true };
+const labels = { network: '路网总览', tunnel: '隧道设施', inspection: '局部巡检' };
+const network = MapDataProvider.scene('network');
+const inspection = MapDataProvider.scene('inspection');
+const localIds = new Set(inspection.nodes.map(node => node.id));
 
-function Marker({ point, active, tone, onSelect }) {
-  const { id, x, y, incidentId } = point;
-  function key(event) {
-    if (!['Enter', ' '].includes(event.key)) return;
-    event.preventDefault();
-    onSelect(point);
+function closest(points, [x, y]) {
+  return points.reduce((nearest, point) => {
+    const distance = (x - point.x) ** 2 + (y - point.y) ** 2;
+    return distance < nearest.distance ? { point, distance } : nearest;
+  }, { point: null, distance: Infinity });
+}
+
+function nearestTunnel(position) {
+  const tunnels = networkRoutes.filter(route => route.tunnel);
+  const candidates = tunnels.flatMap(route => route.keys.map(id => {
+    const point = network.nodes.find(node => node.id === id);
+    return { ...point, tunnelId: route.id };
+  }));
+  return closest(candidates, position).point;
+}
+
+export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence, onMessage }) {
+  const panel = useRef(null);
+  const handledFocus = useRef(null);
+  const handledPulse = useRef(task.pulse);
+  const [map, setMap] = useState(initialMap);
+  const [selection, setSelection] = useState(null);
+  const [popup, setPopup] = useState(null);
+  const [layers, setLayers] = useState(initialLayers);
+  const [following, setFollowing] = useState(false);
+  const { active, toggle } = useFullscreen(panel);
+  const { level, tunnelId, request } = map;
+  const scene = MapDataProvider.scene(level, tunnelId);
+  const live = MapDataProvider.live.getSnapshot();
+  const taskNode = scene.nodes.find(node => node.id === task.nodeId);
+  const tunnel = MapDataProvider.route(tunnelId);
+  const onManual = useCallback(() => setFollowing(false), []);
+
+  const navigate = useCallback((nextLevel, id, nextRequest = {}) => {
+    setMap({ level: nextLevel, tunnelId: id, request: nextRequest });
+    setSelection(null);
+    setPopup(null);
+  }, []);
+
+  const overview = useCallback(() => {
+    onManual();
+    navigate('network', primaryTunnelId);
+  }, [navigate, onManual]);
+
+  function positionIn(nextLevel, id, nodeId, scale = 1, anchor) {
+    const nextScene = MapDataProvider.scene(nextLevel, id);
+    const node = nextScene.nodes.find(point => point.id === nodeId);
+    navigate(nextLevel, id, { point: node ? [node.x, node.y] : nextScene.anchor, anchor, scale });
+    return node;
   }
 
-  return (
-    <g className="rw-map-marker" data-location={id} data-active={active} data-tone={tone}
-      role="button" aria-label={[id, point.name, tone].filter(Boolean).join(' · ')} aria-pressed={active}
-      tabIndex={0} transform={`translate(${x} ${y})`}
-      onClick={() => onSelect(point)} onKeyDown={key}>
-      {incidentId ? <>
-        <path className="rw-marker-stem" d="M0 0v25" />
-        <circle className="rw-marker-halo" r="14" />
-        <circle className="rw-marker-incident" r="7" />
-        <rect className="rw-marker-label" x="-56" y="-43" width="112" height="25" rx="8" />
-        <text className="rw-incident-label" textAnchor="middle" y="-26">CAB-01</text>
-      </> : id.includes('-') ? <>
-        <rect className="rw-marker-target" x="-17" y="-17" width="34" height="34" />
-        <rect className="rw-marker-facility" x="-5" y="-5" width="10" height="10" rx="2" />
-      </> : <>
-        <circle className="rw-marker-target" r="21" />
-        <circle className="rw-marker-station" r="5" />
-        <text className="rw-station-label" y="30" textAnchor="middle">{id}</text>
-        <text className="rw-station-chain" y="45" textAnchor="middle">{chainage(point.chain)}</text>
-      </>}
-    </g>
-  );
-}
+  function semanticZoom(scale, position, origin) {
+    const { width, height } = viewport.bounds();
+    const anchor = {
+      x: Math.max(width * .24, Math.min(width * .76, origin.x)),
+      y: Math.max(height * .30, Math.min(height * .70, origin.y)),
+    };
+    if (level === 'network' && scale >= 2.15) {
+      const node = nearestTunnel(position);
+      positionIn('tunnel', node.tunnelId, node.id, 1.03, anchor);
+      return true;
+    }
+    if (level === 'tunnel' && scale >= 2.15 && tunnelId === primaryTunnelId) {
+      const { point, distance } = closest(scene.nodes.filter(node => localIds.has(node.id)), position);
+      if (distance > 215 ** 2) return false;
+      positionIn('inspection', tunnelId, point.id, 1.06, anchor);
+      return true;
+    }
+    if (level === 'tunnel' && scale < .74) {
+      const pins = network.nodes.filter(node => tunnel.keys.includes(node.id));
+      const point = pins[Math.floor(pins.length / 2)];
+      positionIn('network', tunnelId, point.id, 1.17, anchor);
+      return true;
+    }
+    if (level === 'inspection' && scale < .74) {
+      positionIn('tunnel', tunnelId, task.nodeId, 1.13, anchor);
+      return true;
+    }
+    return false;
+  }
 
-function MapToolbar({ zoom, locate, fullscreen, active, layersOpen, onLayers, scale }) {
-  return (
-    <GlassButtonGroup aria-label="地图控制" size="sm" material="tinted" className="rw-map-tools bg-white">
-      <GlassButtonGroupItem aria-label="图层" title="图层" aria-expanded={layersOpen} onClick={onLayers}><Icon name="layers" /></GlassButtonGroupItem>
-      <GlassButtonGroupItem aria-label="聚焦事件" title="聚焦事件" onClick={locate}><Icon name="locate" /></GlassButtonGroupItem>
-      <GlassButtonGroupSeparator />
-      <GlassButtonGroupItem aria-label="缩小地图" title="缩小地图" disabled={scale <= bounds.min} onClick={() => zoom(-.25)}><Icon name="minus" /></GlassButtonGroupItem>
-      <GlassButtonGroupItem aria-label="放大地图" title="放大地图" disabled={scale >= bounds.max} onClick={() => zoom(.25)}><Icon name="plus" /></GlassButtonGroupItem>
-      <GlassButtonGroupItem aria-label={active ? '退出地图全屏' : '地图全屏'} title={active ? '退出地图全屏' : '地图全屏'} onClick={fullscreen}
-        disabled={!document.fullscreenEnabled}><Icon name={active ? 'collapse' : 'expand'} /></GlassButtonGroupItem>
-    </GlassButtonGroup>
-  );
-}
+  const viewport = useMapViewport({ scene, request, onSemanticZoom: semanticZoom, onManual, onOverview: overview });
 
-export function TunnelMap({ onSelectIncident, locationFocus, workStatus, run }) {
-  const panel = useRef(null);
-  const svg = useRef(null);
-  const drag = useRef(null);
-  const suppressClick = useRef(false);
-  const marker = map.facilities.find(point => point.incidentId === incident.id);
-  const [point, setPoint] = useState(marker);
-  const [view, setView] = useState(base);
-  const [moving, setMoving] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
-  const [layers, setLayers] = useState({ stations: true, facilities: true, route: true });
-  const [highlight, setHighlight] = useState(null);
-  const { active, toggle } = useFullscreen(panel);
-  const workTone = workStatus === 'resolved' ? '已验收' : workStatus === 'awaiting_acceptance' ? '待验证' : workStatus ? '待处置' : '事件点位';
+  const selectRoute = useCallback(route => {
+    onManual();
+    if (route.tunnel) {
+      navigate('tunnel', route.id);
+      viewport.svg.current.focus({ preventScroll: true });
+    } else {
+      setSelection({ id: route.id, item: route });
+      setPopup(null);
+    }
+  }, [navigate, onManual, viewport.svg]);
 
-  function focus(target) {
-    const scale = 1.25;
-    setPoint(target);
-    setView({ x: sceneCenter.x - target.x * scale, y: 146 - target.y * scale, scale });
-    setHighlight({ x: target.x, y: target.y, key: performance.now() });
+  const selectNode = useCallback(node => {
+    onManual();
+    setSelection({ id: node.id, item: node });
+    setPopup(null);
+  }, [onManual]);
+
+  const focusNode = useCallback(node => {
+    selectNode(node);
+    setMap(current => ({ ...current, request: { point: [node.x, node.y], scale: 1.42 } }));
+  }, [selectNode]);
+
+  function focusLocation(id, reveal = false) {
+    const next = level === 'inspection' && localIds.has(id) ? 'inspection' : 'tunnel';
+    const node = positionIn(next, primaryTunnelId, id, 1.12);
+    if (node) setSelection({ id, item: node });
+    if (reveal) {
+      const rect = panel.current.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight) panel.current.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   useLayoutEffect(() => {
-    if (!locationFocus) return;
-    const target = [...map.points, ...map.facilities].find(entry => entry.id === locationFocus.id);
-    if (!target) return;
-    focus(target);
-    const rect = panel.current.getBoundingClientRect();
-    if (locationFocus.reveal && (rect.top < 0 || rect.top >= window.innerHeight)) panel.current.scrollIntoView({ block: 'nearest' });
+    if (!locationFocus || handledFocus.current === locationFocus) return;
+    handledFocus.current = locationFocus;
+    onManual();
+    focusLocation(locationFocus.id, locationFocus.reveal);
   }, [locationFocus]);
 
-  useEffect(() => {
-    setPoint(marker);
-    setView(base);
-    setHighlight(null);
-    setLayersOpen(false);
-    setLayers({ stations: true, facilities: true, route: true });
-  }, [run, marker]);
+  useLayoutEffect(() => {
+    const previous = handledPulse.current;
+    handledPulse.current = task.pulse;
+    if (following && !popup && task.pulse && task.pulse !== previous) focusLocation(task.nodeId);
+  }, [task.pulse, following, popup]);
 
-  function zoom(delta, center = sceneCenter) {
-    setView(current => {
-      const scale = Math.min(bounds.max, Math.max(bounds.min, current.scale + delta));
-      const factor = scale / current.scale;
-      return { x: center.x - (center.x - current.x) * factor, y: center.y - (center.y - current.y) * factor, scale };
-    });
+  function follow(next) {
+    setFollowing(next);
+    if (next) focusLocation(task.nodeId);
   }
 
-  function coordinates(event) {
-    return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.current.getScreenCTM().inverse());
+  async function leaveMapFullscreen() {
+    if (document.fullscreenElement === panel.current) await document.exitFullscreen();
   }
 
-  function down(event) {
-    if (event.button !== 0) return;
-    drag.current = { start: coordinates(event), view, pointer: event.pointerId, moved: false };
-    suppressClick.current = false;
+  async function selectEvidence(message, showTool = true) {
+    onManual();
+    await leaveMapFullscreen();
+    onEvidence(message.evidence);
+    onMessage(message.id, showTool && message.kind !== 'work_update' ? 'tool' : undefined);
   }
 
-  function move(event) {
-    const current = drag.current;
-    if (!current || current.pointer !== event.pointerId) return;
-    const position = coordinates(event);
-    const dx = position.x - current.start.x, dy = position.y - current.start.y;
-    if (!current.moved && Math.hypot(dx, dy) < 6) return;
-    if (!current.moved) {
-      svg.current.setPointerCapture(event.pointerId);
-      current.moved = true;
-      suppressClick.current = true;
-      setMoving(true);
+  async function openMessage(id, disclosure) {
+    await leaveMapFullscreen();
+    onMessage(id, disclosure);
+  }
+
+  function selectIncident(node) {
+    onManual();
+    setSelection({ id: node.id, item: node, event: node.incidentId });
+    setPopup(null);
+    if (node.incidentId === task.incidentId && task.images.length) selectEvidence(task.images.at(-1), false);
+  }
+
+  function openInspection(node) {
+    onManual();
+    // Fit the local diagram first, with the facility already selected.
+    navigate('inspection', primaryTunnelId);
+    const target = inspection.nodes.find(item => item.id === node.id);
+    if (target) setSelection({ id: target.id, item: target });
+    viewport.svg.current.focus({ preventScroll: true });
+  }
+
+  function searchSelect(item) {
+    setPopup(null);
+    onManual();
+    if (item.keys) {
+      selectRoute(item);
+    } else if (item.tunnelId === primaryTunnelId) {
+      setLayers(current => ({ ...current, [item.kind === 'facility' ? 'facilities' : 'stations']: true }));
+      focusLocation(item.id);
+    } else {
+      const node = positionIn('network', item.tunnelId ?? primaryTunnelId, item.id, 1.26);
+      setLayers(current => ({ ...current, [item.kind === 'facility' ? 'facilities' : 'stations']: true }));
+      if (node) setSelection({ id: node.id, item: node });
     }
-    setView({ x: current.view.x + dx, y: current.view.y + dy, scale: current.view.scale });
+    viewport.svg.current.focus({ preventScroll: true });
   }
 
-  function end() {
-    drag.current = null;
-    setMoving(false);
-  }
-
-  function select(target) {
-    if (suppressClick.current) {
-      suppressClick.current = false;
-      return;
+  function escape(event) {
+    if (event.key !== 'Escape' || (!popup && !selection)) return;
+    event.stopPropagation();
+    if (popup) {
+      const opener = popup === 'search' ? '[aria-label="搜索地图"]' : '[aria-label="图层"]';
+      setPopup(null);
+      panel.current.querySelector(opener)?.focus();
+    } else {
+      setSelection(null);
+      viewport.svg.current.focus({ preventScroll: true });
     }
-    if (target.incidentId) {
-      focus(target);
-      onSelectIncident();
-    } else setPoint(target);
   }
 
-  function navigate(event) {
-    if (event.target !== svg.current) return;
-    if (event.key === 'Home') {
-      event.preventDefault();
-      setView(base);
-      return;
-    }
-    const offset = { ArrowLeft: [35, 0], ArrowRight: [-35, 0], ArrowUp: [0, 35], ArrowDown: [0, -35] }[event.key];
-    if (!offset) return;
-    event.preventDefault();
-    setView(current => ({ ...current, x: current.x + offset[0], y: current.y + offset[1] }));
-  }
+  const taskArea = following ? '正在跟随' : '当前任务';
+  const taskCaption = task.query?.label ?? (task.status ? task.statusLabel : 'P04 · CAB-01');
 
   return (
-    <section ref={panel} className="rw-panel rw-map" aria-labelledby="map-title">
+    <section ref={panel} className="rw-panel rw-map" aria-labelledby="map-title" data-level={level}
+      data-provenance={task.provenance} data-tunnel={level === 'network' ? undefined : tunnelId}
+      data-task-active={selection?.event === task.incidentId} onKeyDown={escape}>
       <header className="rw-panel-head">
-        <div className="rw-panel-title"><Icon name="layers" /><h2 id="map-title">{incident.tunnel}</h2><span className="rw-panel-subtitle">空间地图</span></div>
-        <span className="rw-chip">演练地图</span>
+        <div className="rw-panel-title"><Icon name="layers" /><h2 id="map-title">Tunnel Map</h2>
+          {level !== 'network' && <span className="rw-map-tunnel-title">{tunnel.name}</span>}
+        </div>
+        <span className="rw-map-level">{labels[level]}</span>
       </header>
       <div className="rw-map-canvas">
-        <svg ref={svg} className="rw-map-svg" viewBox={`0 0 ${map.width} ${map.height}`}
-          aria-label="团山隧道二维示意图，方向键平移，Home 恢复全图" tabIndex={0} data-moving={moving}
-          onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
-          onPointerLeave={() => { if (!drag.current?.moved) end(); }} onKeyDown={navigate}>
-          <g className="rw-map-scene" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}>
-            <path className="rw-map-outline" d="M77 178 737 128" />
-            <path className="rw-map-road" d="M77 178 737 128" />
-            <path className="rw-map-edges" d="M78 163 736 113M78 193 738 143" />
-            {layers.route && <path className="rw-map-route" d="M77 178 737 128" />}
-            {layers.stations && map.points.map(entry => <Marker key={entry.id} point={entry} active={point.id === entry.id} onSelect={select} />)}
-            {layers.facilities && map.facilities.filter(entry => !entry.incidentId).map(entry => (
-              <Marker key={entry.id} point={entry} active={point.id === entry.id} onSelect={select} />
-            ))}
-            {highlight && <circle className="rw-map-pulse" key={highlight.key} cx={highlight.x} cy={highlight.y} r="18" />}
-            <Marker point={marker} tone={workTone} active={point.id === marker.id} onSelect={select} />
+        <svg ref={viewport.svg} className="rw-map-svg" tabIndex={0}
+          aria-label={labels[level] + '，方向键平移，加减键缩放，Home 返回总览'} {...viewport.handlers}
+          onClick={event => {
+            if (event.target === event.currentTarget) { setSelection(null); setPopup(null); }
+          }}>
+          <g key={scene.id} ref={viewport.group} className="rw-map-scene">
+            <g className="rw-map-content">
+              <MapLayers scene={scene} level={level} layers={layers} task={task} selection={selection}
+                taskRouteId={primaryTunnelId} selectedEvidenceId={selectedEvidenceId}
+                selectNode={selectNode} focusNode={focusNode} selectRoute={selectRoute}
+                selectIncident={selectIncident} selectEvidence={selectEvidence} />
+            </g>
           </g>
         </svg>
-        <div className="rw-map-status"><span />机器人位姿未接入</div>
-        <div className="rw-map-bottom">
-          <div className="rw-map-selection" aria-live="polite">
-            <div><Icon name="pin" size={16} /><strong>{point.name}</strong></div>
-            <small>{chainage(point.chain)}{point.incidentId && ' · ' + (order[workStatus] ?? point.incidentId)}</small>
-          </div>
-          <MapToolbar zoom={zoom} scale={view.scale} locate={() => focus(marker)} fullscreen={toggle} active={active}
-            layersOpen={layersOpen} onLayers={() => setLayersOpen(value => !value)} />
-        </div>
-        {layersOpen && (
-          <div className="rw-map-layers">
-            {Object.entries({ stations: '巡检点位', facilities: '已知设施', route: '巡检路线' }).map(([key, label]) => (
-              <label key={key}><input type="checkbox" checked={layers[key]} onChange={event => {
-                const checked = event.target.checked;
-                setLayers(current => ({ ...current, [key]: checked }));
-              }} />{label}</label>
-            ))}
-            <button className="rw-link" onClick={() => { setView(base); setLayersOpen(false); }}>恢复全图</button>
-          </div>
+        <MapToolbar zoom={factor => viewport.zoomBy(factor, undefined, 270)} overview={overview} locateRobot={() => {
+          onManual();
+          focusLocation(task.nodeId);
+        }} locateEvent={() => {
+          onManual();
+          const node = positionIn(level === 'inspection' ? 'inspection' : 'tunnel', primaryTunnelId, task.nodeId, 1.12);
+          setSelection({ id: node.id, item: node, event: node.incidentId });
+        }} fullscreen={toggle} active={active} popup={popup}
+          onPopup={name => {
+            if (name === 'search') onManual();
+            setPopup(current => current === name ? null : name);
+          }} />
+        {taskNode && (
+          <button type="button" className="rw-map-task" aria-pressed={following} title="跟随当前任务"
+            aria-label="跟随当前任务" onClick={() => follow(!following)}>
+            <i data-query={Boolean(task.query)} /><span>{taskArea}</span><strong>{taskCaption}</strong>
+          </button>
         )}
+        <div className="rw-map-provenance" aria-live="polite">
+          <strong>{level === 'inspection' ? '局部演练示意' : '演练拓扑'}</strong>
+          <span>{level === 'inspection' && !live ? 'SLAM · 位姿未接入' : taskNode ? task.robotId + ' · 演练上报区域' : '示意坐标'}</span>
+        </div>
+        {level === 'tunnel' && tunnelId === primaryTunnelId && !selection && !popup && (
+          <button type="button" className="rw-map-local" onClick={() => openInspection(taskNode)}>
+            <Icon name="locate" size={15} />P04 局部巡检<Icon name="right" size={13} />
+          </button>
+        )}
+        {popup === 'search' && <MapSearch select={searchSelect} />}
+        {popup === 'layers' && <MapLayerMenu layers={layers} following={following} onFollow={follow}
+          onLayers={id => setLayers(current => ({ ...current, [id]: !current[id] }))} />}
+        {!popup && selection && <MapInspector selection={selection} task={task}
+          inspectionAvailable={level !== 'inspection' && localIds.has(selection.id)}
+          onInspection={() => openInspection(selection.item)} onClose={() => {
+            setSelection(null);
+            viewport.svg.current.focus({ preventScroll: true });
+          }} selectEvidence={selectEvidence} onMessage={openMessage} />}
       </div>
     </section>
   );

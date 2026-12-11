@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { incident } from './adapters/replay';
+import { spatialTaskFromReplay } from './adapters/spatialReplay';
 import { useSwarmSession } from './hooks/useSwarmSession';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { CameraViewport } from './components/CameraViewport';
@@ -12,19 +13,20 @@ export function SwarmWorkspace() {
   const [evidence, setEvidence] = useState(null);
   const [messageFocus, setMessageFocus] = useState(null);
   const [locationFocus, setLocationFocus] = useState(null);
+  const task = useMemo(() => spatialTaskFromReplay(session.visible, session.workStatus), [session.visible, session.workStatus]);
 
   const openEvidence = useCallback(photo => {
     setEvidence(photo);
     if (photo?.locationId) setLocationFocus({ id: photo.locationId, reveal: false });
   }, []);
 
-  function focusLocation(id) {
+  const focusLocation = useCallback(id => {
     if (id) setLocationFocus({ id, reveal: true });
-  }
+  }, []);
 
-  function focusMessage(id, disclosure) {
+  const focusMessage = useCallback((id, disclosure) => {
     if (id) setMessageFocus({ id, disclosure });
-  }
+  }, []);
 
   function reset() {
     setEvidence(null);
@@ -38,8 +40,8 @@ export function SwarmWorkspace() {
       <WorkspaceHeader workspace={workspace} completed={!session.upcoming} />
       <main className="rw-grid" aria-label="联合处置工作台">
         <CameraViewport evidence={evidence} onEvidence={setEvidence} />
-        <TunnelMap run={session.run} locationFocus={locationFocus} workStatus={session.workStatus}
-          onSelectIncident={() => focusMessage(session.visible[1].id)} />
+        <TunnelMap key={session.run} locationFocus={locationFocus} task={task} selectedEvidenceId={evidence?.id}
+          onEvidence={setEvidence} onMessage={focusMessage} />
         <AgentSwarm session={session} messageFocus={messageFocus} focusMessage={focusMessage}
           onEvidence={openEvidence} onLocation={focusLocation} onReset={reset} incident={incident} />
       </main>

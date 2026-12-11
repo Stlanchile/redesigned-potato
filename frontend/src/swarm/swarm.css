@@ -269,7 +269,7 @@
 .rw-device summary i[data-state=live] { background: var(--success); }
 .rw-device summary i[data-state=stale] { background: var(--warning); }
 .rw-device summary i[data-state=offline] { background: var(--danger); }
-.rw-device-pop, .rw-evidence-menu, .rw-map-layers {
+.rw-device-pop, .rw-evidence-menu {
   position: absolute; z-index: 3; background: #fcfdfcf7;
   border: 1px solid #e1e8e2; border-radius: var(--radius-control); box-shadow: 0 8px 25px #1d342729;
   color: var(--text-primary); transform-origin: bottom right; animation: rw-pop var(--motion-fast) var(--ease);
@@ -295,7 +295,7 @@
   padding: 5px 9px; background: #1c2825e8; color: #fff !important; font-size: 11px !important; white-space: nowrap;
 }
 .rw-camera-tools { background-color: #f4f7f3ee; color: #213b31; }
-.rw-camera-tools button, .rw-map-tools button { padding-inline: 9px; }
+.rw-camera-tools button { padding-inline: 9px; }
 .rw-view-chip[data-live=true] i { color: #81e5aa; }
 .rw-camera-empty {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -305,8 +305,8 @@
 .rw-camera-empty > span { font-size: 12px; }
 .rw-camera-empty button { margin-top: 5px; background: #3f534b; }
 .rw-offline-icon { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; background: #36453f; margin-bottom: 5px; }
-.rw-evidence-menu, .rw-map-layers { right: 13px; bottom: 60px; padding: 9px; min-width: 160px; }
-.rw-evidence-menu > *, .rw-map-layers > * { display: flex; padding: 5px 7px; font-size: 12px; }
+.rw-evidence-menu { right: 13px; bottom: 60px; padding: 9px; min-width: 160px; }
+.rw-evidence-menu > * { display: flex; padding: 5px 7px; font-size: 12px; }
 .rw-evidence-menu > *:hover { background: var(--accent-soft); border-radius: 8px; }
 @keyframes rw-pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
 .rw-inspection-dialog {
@@ -321,64 +321,13 @@
 .rw-inspection-dialog button:disabled { opacity: .55; cursor: default; }
 
 .rw-panel-subtitle { color: var(--text-tertiary); font-size: 11px; padding-left: 2px; }
-.rw-map-canvas {
-  background: #eaf0ea radial-gradient(ellipse at center, #d6e0d7 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-.rw-map-svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; outline-offset: -3px; }
-.rw-map-svg[data-moving=true] { cursor: grabbing; }
-.rw-map-scene { transition: transform var(--motion-slow) var(--ease); }
-.rw-map-svg[data-moving=true] .rw-map-scene { transition: none; }
-.rw-map-outline, .rw-map-road, .rw-map-edges, .rw-map-route { fill: none; stroke-linecap: round; }
-.rw-map-outline { stroke: #c0cfc2; stroke-width: 49; }
-.rw-map-road { stroke: #f7faf5; stroke-width: 44; }
-.rw-map-edges { stroke: #dce5da; stroke-width: 1; }
-.rw-map-route { stroke: #74927e; stroke-width: 2.3; stroke-dasharray: 5 6; }
-.rw-map-marker { cursor: pointer; --marker-tone: #a95328; }
-.rw-map-marker[data-tone=待验证] { --marker-tone: #4e628a; }
-.rw-map-marker[data-tone=已验收] { --marker-tone: #24724d; }
-.rw-marker-target { fill: transparent; }
-.rw-marker-station { fill: #f4f8f3; stroke: #4c6759; stroke-width: 2; }
-.rw-marker-facility { fill: #648b79; stroke: #eff6ef; stroke-width: 2; }
-.rw-map-marker:is(:hover, [data-active=true]) .rw-marker-station { fill: var(--accent); stroke: white; }
-.rw-map-marker:is(:hover, [data-active=true]) .rw-marker-facility { fill: #214a3b; stroke: white; }
-.rw-station-label { fill: #3a564a; font-size: 16px; font-weight: 720; }
-.rw-station-chain { fill: #576b61; font: 11px ui-monospace, monospace; }
-.rw-marker-halo { fill: var(--marker-tone); fill-opacity: .17; }
-.rw-marker-incident { fill: var(--marker-tone); stroke: white; stroke-width: 2.4; }
-.rw-marker-stem { stroke: var(--marker-tone); stroke-width: 1.25; stroke-dasharray: 2 3; }
-.rw-marker-label { fill: var(--marker-tone); }
-.rw-incident-label { fill: white; font: 700 14px ui-monospace, monospace; }
-.rw-map-pulse {
-  fill: none; stroke: #2e6b54; stroke-width: 2; transform-box: fill-box; transform-origin: center;
-  pointer-events: none; animation: rw-pin 900ms ease-out both;
-}
-@keyframes rw-pin { from { opacity: .8; } to { opacity: 0; transform: scale(1.9); } }
-.rw-map-status {
-  position: absolute; top: 12px; left: 13px; display: flex; align-items: center; gap: 6px;
-  color: #526359; background: #f7f9f5; border-radius: var(--radius-pill); padding: 4px 9px; font-size: 11px;
-}
-.rw-map-status span { width: 6px; height: 6px; background: #829085; border-radius: 50%; }
-.rw-map-bottom {
-  position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 11px 12px;
-  pointer-events: none;
-}
-.rw-map-bottom > * { pointer-events: auto; }
-.rw-map-selection { background: #f9fbf8; border: 1px solid #e3ebe2; padding: 6px 9px; border-radius: var(--radius-control); }
-.rw-map-selection > div { display: flex; align-items: center; gap: 5px; color: var(--accent); font-size: 12px; }
-.rw-map-selection small { display: block; padding-left: 21px; font-size: 10px; color: var(--text-secondary); }
-.rw-map-tools { color: #263f33; }
-.rw-map-layers label { align-items: center; gap: 6px; cursor: pointer; }
-.rw-map-layers input { accent-color: var(--accent); }
 .rw-workspace:fullscreen { min-height: 0; width: 100%; height: 100%; }
 .rw-panel:fullscreen { width: 100%; height: 100%; border-radius: 0; background: var(--surface); }
 @media (max-width: 540px) {
   .rw-picture-top, .rw-picture-bottom { padding: 10px; }
   .rw-camera-head-meta { gap: 6px; }
   .rw-picture-meta strong { font-size: 13px; }
-  .rw-camera-tools button, .rw-map-tools button { padding-inline: 5px; }
-  .rw-map-bottom { flex-wrap: wrap; }
-  .rw-map-tools { margin-left: auto; }
+  .rw-camera-tools button { padding-inline: 5px; }
 }
 .rw-inline-image { margin-left: 12px; }
 .rw-device-pop { max-height: min(225px, 68vh); overflow: auto; }
@@ -389,10 +338,6 @@
   .rw-panel-title h2 { font-size: 16px; }
 }
 @media (max-width: 540px) {
-  .rw-map-svg { touch-action: pan-y; }
-  .rw-station-label { font-size: 24px; }
-  .rw-station-chain { font-size: 18px; }
-  .rw-incident-label { font-size: 21px; }
   .rw-disclosure summary { grid-template-columns: 18px minmax(0,1fr) auto 11px; gap: 5px; }
   .rw-evidence-open { width: 47px; }
 }

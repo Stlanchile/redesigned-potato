@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import { messages, openingCount, phases } from '../adapters/replay';
 
 const initial = { delivered: openingCount, playing: false, run: 0 };
@@ -30,7 +30,7 @@ function reduce(state, type) {
 
 export function useSwarmSession() {
   const [state, dispatch] = useReducer(reduce, initial);
-  const visible = messages.slice(0, state.delivered);
+  const visible = useMemo(() => messages.slice(0, state.delivered), [state.delivered]);
   const latest = visible.at(-1);
   const upcoming = messages[state.delivered];
 
