@@ -36,6 +36,15 @@
 | model.timeout_seconds | ROADWATCH_MODEL_TIMEOUT_SECONDS | SWARM_MODEL_TIMEOUT_SECONDS | `60` | 否 |
 | model.max_retries | ROADWATCH_MODEL_MAX_RETRIES | SWARM_MODEL_MAX_RETRIES | `2` | 否 |
 | model.max_image_bytes | ROADWATCH_MODEL_MAX_IMAGE_BYTES | SWARM_MAX_IMAGE_BYTES | `8000000` | 否 |
+| model.structured_output | ROADWATCH_MODEL_STRUCTURED_OUTPUT | — | `"native_schema"` | 否 |
+| model.max_output_tokens | ROADWATCH_MODEL_MAX_OUTPUT_TOKENS | — | `2048` | 否 |
+| model.output_token_parameter | ROADWATCH_MODEL_OUTPUT_TOKEN_PARAMETER | — | `"max_completion_tokens"` | 否 |
+| model.trusted_base_url | ROADWATCH_MODEL_TRUSTED_BASE_URL | — | `""` | 否 |
+| rag.trusted_base_url | ROADWATCH_RAG_TRUSTED_BASE_URL | — | `""` | 否 |
+| rag.timeout_seconds | ROADWATCH_RAG_TIMEOUT_SECONDS | — | `15` | 否 |
+| privacy.allow_external_embedding_upload | ROADWATCH_PRIVACY_ALLOW_EXTERNAL_EMBEDDING_UPLOAD | — | `false` | 否 |
+| evaluation.allow_synthetic_requests | ROADWATCH_EVALUATION_ALLOW_SYNTHETIC_REQUESTS | — | `false` | 否 |
+| evaluation.max_calls | ROADWATCH_EVALUATION_MAX_CALLS | — | `48` | 否 |
 | privacy.allow_external_evidence_upload | ROADWATCH_PRIVACY_ALLOW_EXTERNAL_EVIDENCE_UPLOAD | SWARM_ALLOW_EXTERNAL_EVIDENCE_UPLOAD | `false` | 否 |
 | langgraph.max_evidence_rounds | ROADWATCH_LANGGRAPH_MAX_EVIDENCE_ROUNDS | SWARM_MAX_EVIDENCE_ROUNDS | `3` | 否 |
 | langgraph.max_knowledge_rounds | ROADWATCH_LANGGRAPH_MAX_KNOWLEDGE_ROUNDS | SWARM_MAX_KNOWLEDGE_ROUNDS | `3` | 否 |

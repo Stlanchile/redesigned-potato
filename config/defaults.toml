@@ -14,6 +14,8 @@ max_image_bytes = 33554432
 data_dir = "data/evidence"
 
 [rag]
+trusted_base_url = ""
+timeout_seconds = 15
 embedding_base_url = "https://api.openai.com/v1"
 embedding_model = ""
 embedding_api_key = ""
@@ -36,6 +38,10 @@ session_seconds = 3600
 secure_cookie = true
 
 [model]
+trusted_base_url = ""
+structured_output = "native_schema"
+max_output_tokens = 2048
+output_token_parameter = "max_completion_tokens"
 provider = "openai_compatible"
 base_url = ""
 api_key = ""
@@ -45,7 +51,12 @@ timeout_seconds = 60
 max_retries = 2
 max_image_bytes = 8000000
 
+[evaluation]
+allow_synthetic_requests = false
+max_calls = 48
+
 [privacy]
+allow_external_embedding_upload = false
 allow_external_evidence_upload = false
 
 [langgraph]

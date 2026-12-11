@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "corpus_version": 1,
+  "provenance": "demonstration",
+  "cases": [
+    {
+      "case_id": "RW-RET-001",
+      "query": "配电柜红色指示灯应核对什么资料",
+      "relevant": [
+        "KB-003",
+        "KB-006"
+      ],
+      "excluded": [
+        "KB-001"
+      ],
+      "include_fixture": true
+    },
+    {
+      "case_id": "RW-RET-002",
+      "query": "隧道衬砌裂缝图像复测",
+      "relevant": [
+        "KB-001",
+        "HIS-0201"
+      ],
+      "excluded": [
+        "KB-003"
+      ],
+      "include_fixture": true
+    },
+    {
+      "case_id": "RW-RET-003",
+      "query": "排水沟积水水痕复核",
+      "relevant": [
+        "KB-002",
+        "KB-005"
+      ],
+      "excluded": [
+        "KB-006"
+      ],
+      "include_fixture": true
+    },
+    {
+      "case_id": "RW-RET-004",
+      "query": "工单现场回执和人工授权",
+      "relevant": [
+        "KB-004"
+      ],
+      "excluded": [
+        "KB-001"
+      ],
+      "include_fixture": true
+    },
+    {
+      "case_id": "RW-RET-005",
+      "query": "排水历史清理记录",
+      "relevant": [
+        "HIS-0301",
+        "HIS-0302",
+        "HIS-0303"
+      ],
+      "excluded": [],
+      "include_fixture": true
+    },
+    {
+      "case_id": "RW-RET-006",
+      "query": "现场设备的正式厂家手册",
+      "relevant": [],
+      "excluded": [],
+      "include_fixture": false
+    },
+    {
+      "case_id": "RW-RET-007",
+      "query": "月球轨道参数",
+      "relevant": [],
+      "excluded": [],
+      "include_fixture": true
+    }
+  ]
+}

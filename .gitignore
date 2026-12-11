@@ -16,3 +16,4 @@ __pycache__/
 *.pem
 *.key
 /data/production/
+/artifacts/evaluations/

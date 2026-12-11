@@ -26,7 +26,7 @@ function threadEntries(events) {
       const index = running.get(event.payload.tool);
       entries[index] = {...event, sequence:entries[index].sequence};
       running.delete(event.payload.tool);
-    } else if (['agent.message','evidence.unavailable','knowledge.unavailable','lesson.pending_review'].includes(event.type)) {
+    } else if (event.type.startsWith('model.') || ['agent.validated','agent.message','evidence.unavailable','knowledge.unavailable','lesson.pending_review'].includes(event.type)) {
       entries.push(event);
     }
   }
@@ -37,6 +37,16 @@ const focus = id => document.getElementById(id)?.scrollIntoView({block:'nearest'
 
 function Entry({event}) {
   const m = event.payload;
+  if (event.type === 'agent.validated') {
+    return <li className="rw-live-tool">{agentName(m.agent)} · 决策契约已校验{m.references_checked && ' · 证据引用已核验'}</li>;
+  }
+  if (event.type.startsWith('model.')) {
+    const state = {'model.started':'请求已开始','model.completed':'请求完成 · 结构化输出已校验','model.failed':'模型请求失败'}[event.type];
+    return <li className="rw-live-tool"><details><summary>{agentName(m.agent)} · {state}</summary>
+      <p>{m.model} {m.attempt && `· 第 ${m.attempt} 次请求`} {m.duration_ms != null && `· ${m.duration_ms} ms`}
+        {m.usage?.total_tokens != null && ` · ${m.usage.total_tokens} tokens`} {m.reason}</p>
+    </details></li>;
+  }
   if (event.type !== 'agent.message') {
     const title = tools[m.tool] || {'evidence.unavailable':'证据缺口','knowledge.unavailable':'知识检索',
       'lesson.pending_review':'候选维护经验'}[event.type];

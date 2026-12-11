@@ -138,6 +138,9 @@ def validate(s):
         "rag.min_similarity": (0, 1),
         "model.max_image_bytes": (1, 32000000),
         "model.max_retries": (0, 5),
+        "model.max_output_tokens": (1, 65536),
+        "evaluation.max_calls": (1, 4096),
+        "rag.timeout_seconds": (1, 300),
         "model.timeout_seconds": (1, 300),
         "langgraph.max_graph_steps": (4, 512),
         "langgraph.max_evidence_rounds": (0, 12),
@@ -153,6 +156,10 @@ def validate(s):
             raise ValueError("Invalid " + key)
     if not s["server.host"].strip():
         raise ValueError("Invalid server.host")
+    if s["model.output_token_parameter"] not in ("max_tokens", "max_completion_tokens"):
+        raise ValueError("Invalid model.output_token_parameter")
+    if s["model.structured_output"] not in ("native_schema", "json_object"):
+        raise ValueError("Invalid model.structured_output")
     mode = s["security.mode"]
     if mode not in ("token", "session", "local_trusted"):
         raise ValueError("Invalid security.mode")

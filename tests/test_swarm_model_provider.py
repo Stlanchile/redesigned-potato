@@ -30,6 +30,7 @@ class Provider(unittest.TestCase):
             model(*args)
         opener.assert_not_called()
         with patch.dict('os.environ', SWARM_ALLOW_EXTERNAL_EVIDENCE_UPLOAD='true'):
+            model = Multimodal('analysis', audit, opener)
             opener.side_effect = [
                 TimeoutError(),
                 io.BytesIO(
@@ -103,4 +104,6 @@ class LocalWire(unittest.TestCase):
         self.assertEqual((path, auth), ('/v1/chat/completions', 'Bearer local-test-only'))
         content = body['messages'][1]['content']
         self.assertEqual(base64.b64decode(content[-1]['image_url']['url'].split(',')[1]), JPEG)
-        audit.assert_called_with('completed', {'model': 'wire-test', 'usage': {'total_tokens': 17}})
+        event, meta = audit.call_args.args
+        self.assertEqual((event, meta['model'], meta['usage']), ('completed', 'wire-test', {'total_tokens': 17}))
+        self.assertEqual(meta['schema_validation'], 'passed')

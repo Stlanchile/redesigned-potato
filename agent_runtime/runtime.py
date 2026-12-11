@@ -259,10 +259,14 @@ class Runtime:
                 if row['status'] != 'running':
                     raise Conflict('会话未运行')
                 if event == 'started':
-                    if row['calls'] >= state['limits']['model']:
-                        raise ContractError('模型预算已用完')
+                    remaining = state['limits']['seconds'] - row['active_seconds'] - (time.time() - row['node_start'])
+                    if (row['calls'] >= state['limits']['model'] or
+                            remaining <= 0):
+                        raise ModelError('execution_budget_exceeded', '模型预算已用完')
                     db.execute('UPDATE sessions SET calls=calls+1 WHERE id=?', (sid,))
                 self.emit(db, sid, 'model.' + event, {'agent': name, **data})
+                if event == 'started':
+                    return remaining
 
         if self.models:
             audit('started', {'model': 'mock_model'})
@@ -322,12 +326,15 @@ class Runtime:
                     self.emit(
                         db, sid, 'tool.unavailable' if unavailable else 'tool.completed', {'tool': name}
                     )
+                if name in ('analysis', 'summarize'):
+                    self.emit(db, sid, 'agent.validated', {'agent': name, 'decision': result['messages'][-1]['kind'],
+                              'references_checked': bool(result['messages'][-1]['payload'].get('evidence_refs'))})
                 self.emit(db, sid, 'agent.completed', {'agent': name})
             return result
         except Exception as exc:
             with self.db(True) as db:
                 if self.row(db, sid)['status'] == 'running':
-                    self.emit(db, sid, 'agent.failed', {'agent': name, 'error': type(exc).__name__})
+                    self.emit(db, sid, 'agent.failed', {'agent': name, 'error': getattr(exc, 'category', type(exc).__name__)})
                     if name in ('sense', 'rag', 'submit_lesson'):
                         self.emit(db, sid, 'tool.failed', {'tool': name})
             raise
@@ -407,7 +414,7 @@ class Runtime:
                     db.execute(
                         "UPDATE sessions SET status='failed',error=?,pending=NULL WHERE id=?", (reason, sid)
                     )
-                    self.emit(db, sid, 'session.failed', {'reason': reason})
+                    self.emit(db, sid, 'session.failed', {'reason': reason, 'category': getattr(exc, 'category', type(exc).__name__)})
         finally:
             with self.lock:
                 self.active.discard(sid)

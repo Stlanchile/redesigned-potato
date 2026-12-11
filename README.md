@@ -1,6 +1,8 @@
 # 路域智巡 · 隧道巡检与联动 V0.6.0
 
-### Live Swarm V0.8.1
+### Live Swarm V0.8.2
+
+模型和向量服务支持独立诊断。使用固定夹具运行离线评测或经授权的真实端点评测，检查结构、证据引用、检索排名与人工交接。[模型接入与评测](docs/swarm-v0.8.2.md)
 
 单机展演和多席位部署使用服务端 Profile。配置可通过 `.venv/bin/python -m roadwatch_config check` 检查。[部署说明](docs/deployment.md) · [配置参考](docs/configuration.md)
 
@@ -52,7 +54,7 @@ python3 server.py
 
 ### 维护知识语义检索
 
-将 `.env.rag.example` 中的设置加入本地 `.env`。默认使用 OpenAI 的 `text-embedding-3-small`，通过 `OPENAI_API_KEY` 或 `RAG_EMBEDDING_API_KEY` 提供密钥。本地部署时，将 `RAG_EMBEDDING_BASE_URL` 改为兼容 OpenAI 的 `/v1` 地址，并设置已安装的 `RAG_EMBEDDING_MODEL`。
+将 `.env.rag.example` 中的设置加入本地 `.env`，并通过 `ROADWATCH_RAG_TRUSTED_BASE_URL` 绑定已批准的向量端点，或在部署授权后设置 `ROADWATCH_PRIVACY_ALLOW_EXTERNAL_EMBEDDING_UPLOAD=true`。默认使用 OpenAI 的 `text-embedding-3-small`，通过 `OPENAI_API_KEY` 或 `RAG_EMBEDDING_API_KEY` 提供密钥。本地部署时，将 `RAG_EMBEDDING_BASE_URL` 改为兼容 OpenAI 的 `/v1` 地址，并设置已安装的 `RAG_EMBEDDING_MODEL`。
 
 ```bash
 set -a

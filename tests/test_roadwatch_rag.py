@@ -187,7 +187,7 @@ class RagStoreTests(unittest.TestCase):
 
 class ApiEmbedderTests(unittest.TestCase):
     def test_openai_compatible_request_and_index_order(self):
-        adapter = ApiEmbedder('http://127.0.0.1:11434/v1/', 'local-model')
+        adapter = ApiEmbedder('http://127.0.0.1:11434/v1/', 'local-model', transmission_allowed=True)
         with patch('roadwatch_rag.embeddings.build_opener') as opener:
             reader = opener.return_value.open.return_value.__enter__.return_value
             reader.read.return_value = json.dumps({'data': [

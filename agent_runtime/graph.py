@@ -100,6 +100,8 @@ def build_graph(service, saver):
                     EmbeddingError: 'Embedding 服务不可用',
                 }
                 detail = reasons.get(type(exc), '知识库暂不可用')
+                if isinstance(exc, EmbeddingError) and str(exc) == 'data_policy_denied':
+                    detail = '部署策略未授权发送检索资料'
                 result = reply(incoming, 'analysis', 'knowledge_result', detail, {'excerpts': []})
         elif name == 'handle':
             result = handle_turn(context, incoming)

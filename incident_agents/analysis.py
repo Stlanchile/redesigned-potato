@@ -64,6 +64,9 @@ def validate_plan(plan: dict, evidence: dict, knowledge: dict) -> None:
         raise ContractError('Plan provenance must match the supplied observations and knowledge')
     check_refs(plan['evidence_refs'], set(evidence), required=True)
     check_refs(plan['knowledge_refs'], set(knowledge), required=True)
+    if (any(o.get('source') == 'photo' and not o['fixture'] for o in evidence.values())
+            and any(knowledge[ref]['fixture'] for ref in plan['knowledge_refs'])):
+        raise ContractError('Field plan requires operational knowledge')
     steps = [step['id'] for step in plan['steps']]
     if not plan['findings'] or not steps or len(steps) != len(set(steps)):
         raise ContractError('Plan requires findings and distinct steps')

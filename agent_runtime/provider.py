@@ -2,28 +2,38 @@
 
 import base64
 import json
-from roadwatch_config import load
+import random
+import time
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 
 from incident_agents.contracts import ContractError, validate
+from roadwatch_config import load
+from roadwatch_config.provider import allowed, transport_error
 from roadwatch_rag.embeddings import NoRedirect
 
 
 class ModelError(RuntimeError):
-    pass
+    def __init__(self, category, message=None):
+        self.category = category
+        super().__init__(message or category)
 
 
 class Multimodal:
     def __init__(self, agent, audit, opener=None, settings=None):
-        self.settings = settings
-        config = settings or load()
+        self.settings = config = settings or load()
         self.model = config['model.' + agent + '_model'].strip()
         self.url = config['model.base_url'].rstrip('/')
-        parsed = urlsplit(self.url)
+        try:
+            parsed = urlsplit(self.url)
+            _ = parsed.port  # Validate an explicit port before constructing a request.
+        except ValueError:
+            raise ModelError('configuration_error') from None
         if (
             config['model.provider'] != 'openai_compatible'
+            or (parsed.hostname == 'api.openai.com' and not config['model.api_key'])
             or not self.model
             or parsed.scheme not in ('http', 'https')
             or not parsed.hostname
@@ -31,19 +41,19 @@ class Multimodal:
             or parsed.query
             or parsed.fragment
         ):
-            raise ModelError('模型服务未配置或配置无效')
+            raise ModelError('configuration_error', '模型服务未配置或配置无效')
         self.audit = audit
         self.open = opener or build_opener(NoRedirect()).open
         self.retries = config['model.max_retries']
         self.timeout = config['model.timeout_seconds']
 
     def __call__(self, instructions, inputs, schema, images):
-        config = self.settings or load()
+        config = self.settings
         parts = [{'type': 'text', 'text': json.dumps(inputs, ensure_ascii=False)}]
-        if images and not config['privacy.allow_external_evidence_upload']:
-            raise ModelError('部署配置未授权发送现场图像')
+        if not allowed(config, 'model'):
+            raise ModelError('data_policy_denied')
         if sum(len(i.data) for i in images.values()) > config['model.max_image_bytes']:
-            raise ModelError('图像超出上传预算')
+            raise ModelError('execution_budget_exceeded')
         for key, image in images.items():
             data = base64.b64encode(image.data).decode('ascii')
             parts.extend(
@@ -54,40 +64,101 @@ class Multimodal:
             )
         body = {
             'model': self.model,
-            'messages': [{'role': 'system', 'content': instructions}, {'role': 'user', 'content': parts}],
+            config['model.output_token_parameter']: config['model.max_output_tokens'],
+            'messages': [
+                {'role': 'system', 'content': instructions},
+                {'role': 'user', 'content': parts},
+            ],
             'response_format': {
                 'type': 'json_schema',
                 'json_schema': {'name': 'roadwatch_result', 'strict': True, 'schema': schema},
             },
         }
+        if config['model.structured_output'] == 'json_object':
+            body['response_format'] = {'type': 'json_object'}
+            body['messages'][0]['content'] += '\nReturn a JSON object conforming to: ' + json.dumps(
+                schema
+            )
         headers = {'Content-Type': 'application/json'}
         if key := config['model.api_key']:
             headers['Authorization'] = 'Bearer ' + key
         request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
-        for attempt in range(self.retries + 1):
-            self.audit('started', {'model': self.model, 'attempt': attempt + 1})
+        retry_reason = None
+        for attempt in range(1, self.retries + 2):
+            meta = {'provider': 'openai_compatible', 'model': self.model, 'attempt': attempt}
+            remaining = self.audit('started', {**meta, 'retry_reason': retry_reason})
+            timeout = min(self.timeout, remaining) if type(remaining) in (float, int) else self.timeout
+            start = time.monotonic()
+            usage = {}
+            retry_after = 0
             try:
-                with self.open(request, timeout=self.timeout) as response:
+                with self.open(request, timeout=timeout) as response:
                     raw = response.read(1_000_001)
                 if len(raw) > 1_000_000:
-                    raise ModelError('模型响应过大')
+                    raise ModelError('invalid_response')
                 result = json.loads(raw)
-                value = json.loads(result['choices'][0]['message']['content'])
+                reported = result.get('usage') or {}
+                usage = {
+                    k: reported[k]
+                    for k in ('prompt_tokens', 'completion_tokens', 'total_tokens')
+                    if type(reported.get(k)) is int and reported[k] >= 0
+                }
+                choice = result['choices'][0]
+                message = choice['message']
+                if message.get('refusal') or choice.get('finish_reason', 'stop') != 'stop':
+                    raise ModelError('invalid_response')
+                value = json.loads(message['content'])
                 validate(schema, value)
-                usage = {k: v for k, v in (result.get('usage') or {}).items() if type(v) is int}
-                self.audit('completed', {'model': self.model, 'usage': usage})
-                return value
+                error = None
             except HTTPError as exc:
-                exc.close()
-                reason = f'模型 HTTP {exc.code}'
-                transient = exc.code in (408, 429, 500, 502, 503, 504)
-            except (URLError, TimeoutError, OSError):
-                reason, transient = '模型连接失败或超时', True
-            except (ValueError, TypeError, KeyError, IndexError, AttributeError, ModelError) as exc:
-                reason, transient = (
-                    ('模型输出未通过契约校验' if isinstance(exc, ContractError) else '模型响应无效'),
-                    False,
+                error = transport_error(exc)
+                try:
+                    retry_after = int((exc.headers or {}).get('Retry-After', 0))
+                except ValueError:
+                    pass
+                # Classify known capability errors without retaining provider prose.
+                try:
+                    detail = json.loads(exc.read(8192) or b'{}').get('error', {})
+                    if detail.get('code') == 'model_not_found':
+                        error = 'model_not_found'
+                    if exc.code in (400, 422) and detail.get('param') in (
+                        'response_format',
+                        'json_schema',
+                    ):
+                        error = 'unsupported_capability'
+                except (OSError, HTTPException, TypeError, ValueError, AttributeError):
+                    pass
+                finally:
+                    exc.close()
+            except (URLError, TimeoutError, HTTPException, OSError) as exc:
+                error = transport_error(exc)
+            except ContractError:
+                error = 'schema_validation_error'
+            except ModelError as exc:
+                error = exc.category
+            except (ValueError, TypeError, IndexError, KeyError, AttributeError, RecursionError):
+                error = 'invalid_response'
+            meta.update(
+                duration_ms=round((time.monotonic() - start) * 1000),
+                usage=usage or None,
+                schema_validation='passed'
+                if error is None
+                else 'failed'
+                if error == 'schema_validation_error'
+                else 'not_validated',
+            )
+            if error is None:
+                self.audit('completed', meta)
+                return value
+            self.audit('failed', {**meta, 'reason': error})
+            if (
+                error
+                not in ('connection_error', 'request_timeout', 'rate_limit', 'provider_unavailable')
+                or attempt > self.retries
+                or retry_after > 8
+            ):
+                raise ModelError(
+                    error, '模型输出未通过契约校验' if error == 'schema_validation_error' else error
                 )
-            self.audit('failed', {'model': self.model, 'reason': reason})
-            if not transient or attempt == self.retries:
-                raise ModelError(reason)
+            retry_reason = error
+            time.sleep(max(retry_after, random.uniform(0, min(8, 0.25 * 2 ** (attempt - 1)))))
