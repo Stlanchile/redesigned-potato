@@ -355,7 +355,12 @@ class Runtime:
                 row = self.row(db, sid)
                 if row['status'] != 'running':
                     raise Conflict('会话已取消')
-                if row['active_seconds'] + time.time() - row['node_start'] > state['limits']['seconds']:
+                # start_tool checks the deadline before dispatch. Once the terminal
+                # lesson write commits in the RAG store, we must journal its receipt.
+                if (
+                    name != 'submit_lesson'
+                    and row['active_seconds'] + time.time() - row['node_start'] > state['limits']['seconds']
+                ):
                     raise ContractError('执行时间预算已用完')
                 for kind, event in result.pop('_tool_events', ()):
                     self.emit(db, sid, kind, event)

@@ -66,11 +66,38 @@ class Recovery(unittest.TestCase):
         with self.assertRaises(OSError):
             self.action(sid, 'accept')
 
-    def test_report_survives_failed_lesson(self):
+    def ready_for_acceptance(self):
         sid = self.start()
         for action in ('approve', 'acknowledge', 'feedback'):
             wait(self.rt, sid, 'waiting_human')
             self.action(sid, action, [capture(self.rt.evidence)] if action == 'feedback' else [])
+        return sid
+
+    def test_lesson_committed_at_deadline_is_recorded(self):
+        sid = self.ready_for_acceptance()
+        rag = self.rt.rag()
+        save = rag.submit_lesson
+
+        def save_at_deadline(candidate):
+            key = save(candidate)
+            # Simulate crossing the time limit during the external write.
+            with self.rt.db(True) as db:
+                db.execute('UPDATE sessions SET node_start=node_start-100000 WHERE id=?', (sid,))
+            return key
+
+        with patch.object(rag, 'submit_lesson', side_effect=save_at_deadline):
+            self.action(sid, 'accept')
+            session = wait(self.rt, sid, 'completed')
+        lessons, _ = rag.pending_lessons()
+        self.assertEqual([item['document_id'] for item in lessons], [session['lesson_id']])
+        events = self.rt.events(sid, 0)
+        self.assertEqual([e['payload']['lesson_id'] for e in events if e['type'] == 'lesson.pending_review'],
+                         [session['lesson_id']])
+        with self.assertRaises(Conflict):
+            self.rt.control(sid, 'cancel')
+
+    def test_report_survives_failed_lesson(self):
+        sid = self.ready_for_acceptance()
         rag = self.rt.rag()
         with patch.object(rag, 'submit_lesson', side_effect=RuntimeError('offline')):
             self.action(sid, 'accept')

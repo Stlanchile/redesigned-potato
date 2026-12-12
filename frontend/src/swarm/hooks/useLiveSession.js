@@ -20,50 +20,59 @@ export function useLiveSession(id) {
     setSession(null);
     setError('');
     if (!id) return;
-    const ctl = new AbortController();
-    let cursor = 0;
-    let timer;
-    async function subscribe() {
-      try {
-        const snapshot = await request('/' + id, null, ctl.signal);
-        setSession(snapshot);
-        const response = await fetch('/api/swarm/sessions/' + id + '/stream', {
-          headers: {'Last-Event-ID': String(cursor)}, signal: ctl.signal,
-        });
-        if (!response.ok) throw new Error('事件订阅失败');
-        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-        let buffer = '';
-        setError('');
-        while (!ctl.signal.aborted) {
-          const {value, done} = await reader.read();
-          if (done) break;
-          buffer += value;
-          const blocks = buffer.split('\n\n');
-          buffer = blocks.pop();
-          const batch = [];
-          for (const block of blocks) {
-            const line = block.split('\n').find(s => s.startsWith('data: '));
-            if (!line) continue;
-            const event = JSON.parse(line.slice(6));
-            if (event.session_id === id && event.sequence > cursor) {
-              batch.push(event);
-              cursor = event.sequence;
-            }
-          }
-          if (batch.length) {
-            setEvents(previous => [...previous, ...batch]);
-            if (batch.some(e => /^(session|approval|workorder)\./.test(e.type))) {
-              setSession(await request('/' + id, null, ctl.signal));
-            }
-          }
-        }
-      } catch (err) {
-        if (!ctl.signal.aborted) setError(err.message);
-      }
-      if (!ctl.signal.aborted) timer = setTimeout(subscribe, 1800);
-    }
-    subscribe();
-    return () => { ctl.abort(); clearTimeout(timer); };
+    return subscribeLiveSession(id, {setEvents, setSession, setError});
   }, [id]);
   return {events, session, setSession, error};
+}
+
+export function subscribeLiveSession(id, {setEvents, setSession, setError}) {
+  let ctl;
+  let stopped = false;
+  let cursor = 0;
+  let timer;
+  async function subscribe() {
+    ctl = new AbortController();
+    try {
+      const snapshot = await request('/' + id, null, ctl.signal);
+      setSession(snapshot);
+      const response = await fetch('/api/swarm/sessions/' + id + '/stream', {
+        headers: {'Last-Event-ID': String(cursor)}, signal: ctl.signal,
+      });
+      if (!response.ok) throw new Error('事件订阅失败');
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      setError('');
+      while (!ctl.signal.aborted) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        buffer += value;
+        const blocks = buffer.split('\n\n');
+        buffer = blocks.pop();
+        const batch = [];
+        for (const block of blocks) {
+          const line = block.split('\n').find(s => s.startsWith('data: '));
+          if (!line) continue;
+          const event = JSON.parse(line.slice(6));
+          if (event.session_id === id && event.sequence > cursor) {
+            batch.push(event);
+            cursor = event.sequence;
+          }
+        }
+        if (batch.length) {
+          setEvents(previous => [...previous, ...batch]);
+          if (batch.some(e => /^(session|approval|workorder)\./.test(e.type))) {
+            setSession(await request('/' + id, null, ctl.signal));
+          }
+        }
+      }
+    } catch (err) {
+      if (!stopped) setError(err.message);
+    } finally {
+      // A snapshot refresh can fail while its SSE response is still open.
+      ctl.abort();
+    }
+    if (!stopped) timer = setTimeout(subscribe, 1800);
+  }
+  subscribe();
+  return () => { stopped = true; ctl.abort(); clearTimeout(timer); };
 }
