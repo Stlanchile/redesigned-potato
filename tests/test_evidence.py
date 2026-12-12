@@ -9,14 +9,13 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 
 from mock_robot import JPEG, PNG, MockRobot
 from robot_gateway import RobotConfig
 from server import RoadWatchServer
-from test_robot_gateway import running
+from http_support import request, running
 
 REPORT = {
     'mission_id': 'M-026', 'inspection_point_id': 'P02-LIN', 'category': 'lining_crack',
@@ -37,19 +36,12 @@ class EvidenceTests(unittest.TestCase):
                 yield robot, server, root
 
     def request(self, server, path, method='GET', data=None, *, raw=False, headers=None):
-        conn = HTTPConnection('127.0.0.1', server.server_port, timeout=8)
-        try:
-            headers = {} if headers is None else headers.copy()
-            if data is None:
-                conn.request(method, path, headers=headers)
-            else:
-                headers['Content-Type'] = 'application/json'
-                conn.request(method, path, json.dumps(data), headers)
-            with conn.getresponse() as response:
-                body = response.read()
-                return response.status, response.getheader('Content-Type'), body if raw else json.loads(body)
-        finally:
-            conn.close()
+        body = None
+        if data is not None:
+            headers = {**(headers or {}), 'Content-Type': 'application/json'}
+            body = json.dumps(data)
+        status, meta, result = request(server, method, path, headers, body, timeout=8)
+        return status, meta.get('Content-Type'), result if raw else json.loads(result)
 
     def capture(self, server):
         return self.request(server, '/api/robots/TRON1-01/capture', 'POST',

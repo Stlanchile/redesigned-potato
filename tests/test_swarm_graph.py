@@ -1,6 +1,7 @@
 import unittest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
+from agent_runtime.tools import build_registry
 from agent_runtime.graph import build_graph, initial_state
 from test_incident_agents import EVIDENCE, CASE, POINT, AT, model_output
 from incident_agents.contracts import Observation
@@ -8,13 +9,13 @@ from incident_agents.contracts import Observation
 
 class Services:
     def __init__(self):
-        self.fixture = True
+        self.registry = build_registry(self)
 
     def observations(self, state):
         return (Observation(EVIDENCE, 'photo', EVIDENCE, POINT, None, 'test', True),)
 
-    def read(self, query):
-        return ()
+    def remaining_tools(self, state):
+        return max(0, state['limits']['tools'] - len(state.get('tool_results', ())))
 
     def run(self, name, state, fn):
         return fn()
@@ -53,21 +54,31 @@ class Services:
         return respond
 
 
+def workflow(choose=None, *, risk='low', evidence=3, knowledge=3, store=None):
+    service = Services()
+    if choose:
+        service.model = lambda name, state: lambda _, inputs, *args: choose(inputs)
+    if store:
+        service.rag = lambda: store
+    graph = build_graph(service, InMemorySaver())
+    cfg = {'configurable': {'thread_id': 'case'}}
+    state = initial_state(
+        'case',
+        dict(
+            event_id=CASE,
+            evidence_id=EVIDENCE,
+            inspection_point_id=POINT,
+            risk_level=risk,
+            source_type='mock_robot',
+        ),
+        dict(evidence=evidence, knowledge=knowledge, tools=16),
+    )
+    return graph, cfg, state
+
+
 class Workflow(unittest.TestCase):
     def test_graph(self):
-        graph = build_graph(Services(), InMemorySaver())
-        cfg = {'configurable': {'thread_id': 'test'}}
-        state = initial_state(
-            'test',
-            dict(
-                event_id=CASE,
-                evidence_id=EVIDENCE,
-                inspection_point_id=POINT,
-                risk_level='low',
-                source_type='mock_robot',
-            ),
-            dict(evidence=3, knowledge=3),
-        )
+        graph, cfg, state = workflow()
         result = graph.invoke(state, cfg)
         for action in ('approve', 'acknowledge', 'feedback', 'return_for_followup', 'feedback', 'accept'):
             self.assertIn(action, result['__interrupt__'][0].value['actions'])

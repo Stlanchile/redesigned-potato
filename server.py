@@ -443,6 +443,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(201, {'id': event['id'], 'status': 'accepted', 'mode': 'demo'})
 
     def serve_knowledge(self, operation, *, data=None, after='', lesson_id=''):
+        protected = self.server.protect_writes or self.server.swarm is not None
         try:
             if operation == 'search':
                 query = field(data, 'query', None, 600)
@@ -450,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                 action = data.get('action')
                 if action not in ('approve', 'reject'):
                     raise ValueError('请选择审核通过或拒绝')
-                if self.server.swarm is not None or self.server.settings["swarm.enabled"] or self.server.protect_writes:
+                if protected:
                     if not self.operator_authorized():
                         return self.send_json(403, {'error': '当前操作需要认证'})
                     reviewer = '部署授权操作席'
@@ -460,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
             if operation == 'lessons':
                 lessons, cursor = store.pending_lessons(after)
                 result = {'lessons': lessons, 'next_cursor': cursor}
-                if self.server.swarm is not None or self.server.settings["swarm.enabled"] or self.server.protect_writes:
+                if protected:
                     result['review_authorization'] = 'operator'
             elif operation == 'search':
                 results = []
@@ -492,7 +493,7 @@ class Handler(BaseHTTPRequestHandler):
         return auth.authorized(self)
 
     def serve_swarm(self):
-        if getattr(self.server, 'swarm', None) is None:
+        if self.server.swarm is None:
             return self.send_json(503, {'error': self.server.live_error})
         from agent_runtime.api import serve
         return serve(self)
@@ -582,7 +583,6 @@ class RoadWatchServer(ThreadingHTTPServer):
         s = self.settings
         if s['security.mode'] == 'local_trusted' and address[0] not in ('localhost', '127.0.0.1'):
             raise ValueError('local_trusted requires loopback binding')
-        self.swarm_token = s['security.operator_token']
         self.sessions = auth.Sessions(s)
         self.protect_writes = s['security.mode'] != 'token' or s['swarm.enabled'] or s.profile == 'production'
         check_storage(s, evidence_root)

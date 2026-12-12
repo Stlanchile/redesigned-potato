@@ -73,7 +73,7 @@ def authorized(handler):
     server = handler.server
     mode = server.settings["security.mode"]
     if mode == "token":
-        expected = server.swarm_token
+        expected = server.settings["security.operator_token"]
         return bool(expected) and hmac.compare_digest(
             handler.headers.get("Authorization", "").encode(),
             ("Bearer " + expected).encode(),

@@ -8,6 +8,7 @@ from uuid import uuid4
 from agent_runtime.runtime import Runtime, Conflict
 from evidence_store import EvidenceStore
 from mock_robot import JPEG
+from roadwatch_config import load
 from roadwatch_rag import RagStore
 from robot_gateway import Capture, RobotConfig, utc_now
 from test_roadwatch_rag import FixtureEmbedder
@@ -45,10 +46,11 @@ def model(name, state):
     return call
 
 
-def runtime(root, models=model):
+def runtime(root, models=model, *, overrides=None):
     root = Path(root)
     rag = RagStore(root / 'rag.db', FixtureEmbedder())
-    return Runtime(root / 'swarm', EvidenceStore(root / 'evidence'), lambda: rag, models)
+    return Runtime(root / 'swarm', EvidenceStore(root / 'evidence'), lambda: rag, models,
+                   settings=load(root, {}, overrides), local_embedding=True)
 
 
 def capture(store):

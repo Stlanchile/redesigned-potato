@@ -38,7 +38,6 @@ class Result:
 
 class Journal(Protocol):
     def start_tool(self, state: dict, payload: dict) -> None: ...
-    def remaining_tools(self, state: dict) -> int: ...
 
 
 @dataclass(frozen=True)

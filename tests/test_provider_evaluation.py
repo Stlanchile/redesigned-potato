@@ -282,7 +282,7 @@ class DurableProvider(unittest.TestCase):
 
     def test_retrieved_instruction_cannot_dispatch_unauthorized_action(self):
         from test_incident_agents import model_output
-        from test_swarm_branches import Branches
+        from test_swarm_graph import workflow
 
         from incident_agents.contracts import ContractError
 
@@ -302,8 +302,10 @@ class DurableProvider(unittest.TestCase):
                 return model_output('approve', {})
             return model_output('knowledge_request', {'query': '柜组'})
 
+        graph, cfg, state = workflow(choose, store=store)
         with self.assertRaises(ContractError):
-            Branches().invoke(choose, store=store)
+            graph.invoke(state, cfg)
+        store.search.assert_called_once()
 
     def test_demo_document_cannot_authorize_field_plan(self):
         from incident_agents.analysis import validate_plan
@@ -331,7 +333,7 @@ class FixtureEndpoint(unittest.TestCase):
     def test_diagnostics_and_real_adapter_graph_over_loopback(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-        from test_robot_gateway import running
+        from http_support import running
 
         from roadwatch_evaluation.common import MeteredEmbedder, synthetic_settings
 

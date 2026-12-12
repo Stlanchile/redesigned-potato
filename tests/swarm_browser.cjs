@@ -1,44 +1,19 @@
 // Build frontend/dist first, then run with Electron 38+ (Xvfb on headless Linux).
 const assert = require('node:assert/strict');
-const { once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { spawn } = require('node:child_process');
+const { root, startPython, stop, stopAll } = require('./browser_support.cjs');
 const { app, BrowserWindow } = require('electron');
 
-const root = path.join(__dirname, '..');
 const screenshots = process.env.SWARM_SCREENSHOTS;
 const mapScreenshots = process.env.SWARM_MAP_SCREENSHOTS;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'roadwatch-swarm-browser-'));
-const children = new Set();
 app.setPath('userData', profile);
 app.on('quit', () => fs.rmSync(profile, { recursive: true, force: true }));
 app.on('window-all-closed', () => {});
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-function startPython(args, env = {}) {
-  const child = spawn(process.env.PYTHON || 'python3', args, {
-    cwd: root,
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  children.add(child);
-  child.once('exit', () => children.delete(child));
-  return new Promise((resolve, reject) => {
-    let output = '', errors = '';
-    const timeout = setTimeout(() => reject(new Error('Python startup timed out: ' + errors)), 5000);
-    child.once('error', error => { clearTimeout(timeout); reject(error); });
-    child.once('exit', code => { clearTimeout(timeout); reject(new Error(`Python exited with ${code}: ${errors}`)); });
-    child.stderr.on('data', chunk => { errors = (errors + chunk).slice(-4000); });
-    child.stdout.on('data', chunk => {
-      output += chunk;
-      const match = output.match(/http:\/\/127\.0\.0\.1:\d+/);
-      if (match) { clearTimeout(timeout); resolve({ child, url: match[0] }); }
-    });
-  });
-}
 
 async function startSite(name, env = {}) {
   return startPython(['server.py', '--port', '0'], {
@@ -47,13 +22,6 @@ async function startSite(name, env = {}) {
     RAG_DB_PATH: path.join(profile, name, 'rag.sqlite3'),
     ...env,
   });
-}
-
-async function stop(child) {
-  if (!children.has(child)) return;
-  const stopped = once(child, 'exit');
-  child.kill();
-  await stopped;
 }
 
 async function settle(read, check, label) {
@@ -570,6 +538,6 @@ app.whenReady().then(async () => {
     await checkMock();
     console.log('Swarm desktop, mobile, offline, complete replay, keyboard and gates, evidence, map, CSS fallback and Mock camera checks passed.');
   } finally {
-    await Promise.all([...children].map(stop));
+    await stopAll();
   }
 }).then(() => app.quit(), error => { console.error(error); app.exit(1); });

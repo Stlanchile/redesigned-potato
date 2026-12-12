@@ -1,15 +1,13 @@
 // Run with Electron 38 or later. The fixture starts on ephemeral loopback ports.
 'use strict';
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
+const { root, startPython, stop, stopAll } = require('./browser_support.cjs');
 const {mkdtempSync, rmSync, writeFileSync} = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {app, BrowserWindow} = require('electron');
 
-const children = new Set();
-const root = path.join(__dirname, '..');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const profile = mkdtempSync(path.join(os.tmpdir(), 'roadwatch-browser-test-'));
 const preload = path.join(profile, 'camera-probe.cjs');
@@ -64,37 +62,6 @@ async function eventually(read, check, label) {
     await pause(80);
   }
   assert.fail(`${label}: ${JSON.stringify(value)}`);
-}
-
-function runPython(args, env = {}) {
-  const child = spawn(process.env.PYTHON || 'python3', args, {
-    cwd: root, env: {...process.env, PYTHONDONTWRITEBYTECODE: '1', ...env},
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
-  children.add(child);
-  child.once('exit', () => children.delete(child));
-  return new Promise((resolve, reject) => {
-    let output = '', errors = '';
-    const timeout = setTimeout(() => reject(new Error(errors || 'Python startup timed out')), 5000);
-    child.stderr.on('data', chunk => { errors = (errors + chunk).slice(-4096); });
-    child.once('error', error => { clearTimeout(timeout); reject(error); });
-    child.once('exit', code => {
-      clearTimeout(timeout);
-      reject(new Error(`Python exited with ${code}: ${errors}`));
-    });
-    child.stdout.on('data', chunk => {
-      output += chunk;
-      const address = output.match(/http:\/\/127\.0\.0\.1:\d+/);
-      if (address) { clearTimeout(timeout); resolve({child, url: address[0]}); }
-    });
-  });
-}
-
-async function stopPython(child) {
-  if (!children.has(child)) return;
-  const exited = new Promise(resolve => child.once('exit', resolve));
-  child.kill();
-  await exited;
 }
 
 async function openSeat(url) {
@@ -210,9 +177,9 @@ async function verifyEvidence(seat, otherSeat) {
 }
 
 async function main() {
-  let mock = await runPython(['tests/mock_robot.py', '--port', '0']);
+  let mock = await startPython(['tests/mock_robot.py', '--port', '0']);
   const port = new URL(mock.url).port;
-  const server = await runPython(['server.py', '--port', '0'], {
+  const server = await startPython(['server.py', '--port', '0'], {
     ROBOT_ID: 'MOCK-TRON1', ROBOT_ENABLED: 'true', ROBOT_BASE_URL: mock.url, ROBOT_SOURCE: 'mock',
     ROBOT_STATUS_INTERVAL: '0.15', ROBOT_CONNECT_TIMEOUT: '0.5', ROBOT_READ_TIMEOUT: '1',
     ROBOT_MAX_FRAME_AGE: '1.5', ROBOT_RECONNECT_MAX_DELAY: '0.5',
@@ -272,11 +239,11 @@ async function main() {
   home.window.setSize(1280, 900);
   console.log('Mode switching, fullscreen, manual reconnect and resource cleanup passed');
 
-  await stopPython(mock.child);
+  await stop(mock.child);
   await eventually(home.state, view => view.state === '离线' && !view.image && !view.active && !view.urls,
     'offline releases the previous video');
   await home.exec('cameraTest.holdStream = true');
-  mock = await runPython(['tests/mock_robot.py', '--port', port, '--scenario', 'png']);
+  mock = await startPython(['tests/mock_robot.py', '--port', port, '--scenario', 'png']);
   await eventually(home.state, view => view.state === '等待视频帧' && !view.image && view.active === 1,
     'reconnected status waits for a new frame');
   await eventually(() => home.exec("typeof cameraTest.resumeStream === 'function'"), Boolean, 'new stream is held');
@@ -285,8 +252,8 @@ async function main() {
     await eventually(seat.state, view => ready(view) && /^PNG/.test(view.codec) && view.width === 96, 'PNG recovery');
   }
   await verifyEvidence(home, patrol);
-  await stopPython(mock.child);
-  mock = await runPython(['tests/mock_robot.py', '--port', port, '--scenario', 'stale']);
+  await stop(mock.child);
+  mock = await startPython(['tests/mock_robot.py', '--port', port, '--scenario', 'stale']);
   const stale = await eventually(home.state, view => view.state === '图像过期' && !view.image, 'stale image is cleared');
   assert.notEqual(stale.time, '—');
   assert.ok(stale.urls <= 2);
@@ -294,8 +261,8 @@ async function main() {
   const fileSeat = await openSeat(pathToFileURL(path.join(root, 'index.html')).href);
   const fileDemo = await eventually(fileSeat.state, view => view.state === '模拟演示' && view.width > 0, 'file mode demo');
   assert.equal(fileDemo.opens + fileDemo.polls, 0);
-  await stopPython(server.child);
-  await stopPython(mock.child);
+  await stop(server.child);
+  await stop(mock.child);
   console.log('Chromium robot camera checks passed');
 }
 
@@ -308,7 +275,7 @@ app.whenReady().then(async () => {
     code = 1;
   } finally {
     for (const window of BrowserWindow.getAllWindows()) window.destroy();
-    await Promise.all([...children].map(stopPython));
+    await stopAll();
     rmSync(profile, {recursive: true, force: true});
     app.exit(code);
   }

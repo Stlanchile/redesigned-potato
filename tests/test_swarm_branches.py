@@ -1,33 +1,15 @@
 import unittest
 from unittest.mock import Mock
-from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from agent_runtime.graph import build_graph, initial_state
 from incident_agents.contracts import ContractError
-from test_incident_agents import CASE, EVIDENCE, POINT, model_output, request
-from test_swarm_graph import Services
+from test_incident_agents import EVIDENCE, model_output, request
+from test_swarm_graph import workflow
 
 
 class Branches(unittest.TestCase):
-    def invoke(self, choose, *, risk='low', evidence=3, knowledge=3, store=None):
-        self.service = Services()
-        self.service.model = lambda name, state: lambda _, inputs, *args: choose(inputs)
-        if store:
-            self.service.rag = lambda: store
-        self.graph = build_graph(self.service, InMemorySaver())
-        self.cfg = {'configurable': {'thread_id': 'case'}}
-        state = initial_state(
-            'case',
-            dict(
-                event_id=CASE,
-                evidence_id=EVIDENCE,
-                inspection_point_id=POINT,
-                risk_level=risk,
-                source_type='mock_robot',
-            ),
-            dict(evidence=evidence, knowledge=knowledge),
-        )
+    def invoke(self, choose, **options):
+        self.graph, self.cfg, state = workflow(choose, **options)
         return self.graph.invoke(state, self.cfg)
 
     def test_evidence_budget_and_missing_sensors(self):

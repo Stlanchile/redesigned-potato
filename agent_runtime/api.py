@@ -16,7 +16,7 @@ ROUTE = re.compile(
 
 def serve(handler):
     server = handler.server
-    rt = getattr(server, 'swarm', None)
+    rt = server.swarm
     if rt is None:
         return handler.send_json(503, {'error': 'Live Swarm 未启用'})
     if not handler.operator_authorized():

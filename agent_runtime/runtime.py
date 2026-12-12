@@ -45,7 +45,7 @@ def limits(settings=None):
 
 class Runtime:
     def __init__(self, root, evidence, rag, models=None, settings=None, robot=None, *, local_embedding=False):
-        self.settings = settings
+        self.settings = settings or load()
         root = Path(root)
         root.mkdir(exist_ok=True, parents=True)
         self.owner = (root / 'runtime.lock').open('a')
@@ -53,7 +53,7 @@ class Runtime:
         self.path = root / 'operations.sqlite3'
         self.evidence, self.rag, self.models = evidence, rag, models
         self.lock = threading.RLock()
-        self.pool = ThreadPoolExecutor(settings["swarm.workers"] if settings else 4, thread_name_prefix='roadwatch')
+        self.pool = ThreadPoolExecutor(self.settings["swarm.workers"], thread_name_prefix='roadwatch')
         self.active = set()
         self.closed = False
         with self.db() as db:
@@ -74,7 +74,7 @@ class Runtime:
         self.conn = sqlite3.connect(root / 'checkpoints.sqlite3', check_same_thread=False)
         # The provider also enforces transmission policy at the actual network boundary.
         self.registry = build_registry(self, robot, self, embedding_allowed=(
-            local_embedding or settings is None or allowed(settings, 'rag')
+            local_embedding or allowed(self.settings, 'rag')
         ))
         self.graph = build_graph(self, SqliteSaver(self.conn))
         with self.db() as db:
@@ -499,7 +499,7 @@ class Runtime:
             if bool(refs) != (action in ('feedback', 'supply_photo')):
                 raise ValueError('补拍和处置反馈需要新的现场证据')
             state = json.loads(row['initial'])
-            if self.settings and self.settings.profile == 'production' and state['fixture']:
+            if self.settings.profile == 'production' and state['fixture']:
                 raise Conflict('生产环境禁止授权演练工单')
             if refs:
                 at = db.execute(

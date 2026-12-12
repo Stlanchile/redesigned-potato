@@ -10,7 +10,7 @@ from langgraph.types import interrupt
 from incident_agents import sense_turn, analysis_turn, handle_turn, summarize_turn
 from incident_agents.contracts import ContractError, IncidentContext, Message, reply
 from .policy import review_reason
-from .tools import Context, Request, build_registry
+from .tools import Context, Request
 
 
 class IncidentState(TypedDict, total=False):
@@ -71,8 +71,6 @@ def pending(state):
 def build_graph(service, saver):
     graph = StateGraph(IncidentState)
 
-    registry = getattr(service, 'registry', None) or build_registry(service)
-
     def turn(name, state):
         history = tuple(Message(**m) for m in state['messages'])
         incoming = history[-1]
@@ -85,7 +83,7 @@ def build_graph(service, saver):
 
         def invoke(tool, arguments=None, message=incoming):
             ctx = Context(state, name, message, events)
-            result = registry.invoke(ctx, Request(tool, arguments or {}))
+            result = service.registry.invoke(ctx, Request(tool, arguments or {}))
             outcomes.append(dict(tool=tool, **result.public()))
             return result
 
@@ -99,12 +97,11 @@ def build_graph(service, saver):
             else:
                 invoke('sensor.' + incoming.payload['source'])
         if name == 'analysis':
-            catalog = tuple(registry.discover('analysis', state))
+            catalog = tuple(service.registry.discover('analysis', state))
             budgets = {
                 'evidence': max(0, limits['evidence'] - sum(m.kind == 'evidence_request' for m in history)),
                 'knowledge': max(0, limits['knowledge'] - sum(m.kind == 'knowledge_result' for m in history)),
-                'tools': registry.journal.remaining_tools(state) if registry.journal else
-                         max(0, limits.get('tools', 16) - len(outcomes)),
+                'tools': service.remaining_tools(state),
             }
             # Recheck SHA-256 and byte limits immediately before every vision call.
             observations = service.observations(state)

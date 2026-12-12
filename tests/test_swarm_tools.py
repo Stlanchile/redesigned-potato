@@ -7,10 +7,11 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from agent_runtime.graph import initial_state
-from agent_runtime.runtime import limits
+from agent_runtime.runtime import Runtime, limits
 from agent_runtime.tools import Context, Request, build_registry
 from incident_agents import analysis_turn
 from incident_agents.contracts import ContractError, IncidentContext
+from roadwatch_config import load
 from roadwatch_evaluation.common import dataset
 from roadwatch_evaluation.tools import run_case
 from robot_gateway import RobotConfig
@@ -41,6 +42,14 @@ class RegistryTests(unittest.TestCase):
         result = self.registry.invoke(Context(self.state, 'sense', msg), Request('robot.status'))
         self.assertEqual(result.outcome, 'denied')
         self.assertFalse(self.robot.mock_calls or self.service.mock_calls)
+
+    def test_runtime_without_explicit_settings_respects_embedding_policy(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch('agent_runtime.runtime.load', return_value=load(root, {})):
+            rt = Runtime(root, self.service, self.service.rag)
+        self.addCleanup(rt.close)
+        tools = {t['tool']: t for t in rt.registry.discover('analysis', self.state)}
+        self.assertEqual(tools['knowledge.search']['reason'], 'data_policy_denied')
 
     def test_closed_request_shapes_and_embedding_denial(self):
         for query in ('现场', 'https://invalid.example', '/private', 'SELECT * FROM evidence',
@@ -126,7 +135,7 @@ class RegistryTests(unittest.TestCase):
 
 
 class JournalTests(unittest.TestCase):
-    def setUp(self):
+    def prepare(self, overrides=None):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = tmp.name
@@ -141,7 +150,7 @@ class JournalTests(unittest.TestCase):
             return infer
 
         self.model = scripted
-        self.rt = runtime(tmp.name, scripted)
+        self.rt = runtime(tmp.name, scripted, overrides=overrides)
         self.addCleanup(lambda: self.rt.close())
         self.event, _ = self.rt.evidence.report(capture(self.rt.evidence), META)
 
@@ -152,6 +161,7 @@ class JournalTests(unittest.TestCase):
         return [(e['type'], e['payload']) for e in self.rt.events(sid, 0) if e['type'].startswith('tool.')]
 
     def test_cancel_during_history_discards_late_result(self):
+        self.prepare()
         entered, release = threading.Event(), threading.Event()
 
         def slow(incident):
@@ -174,7 +184,8 @@ class JournalTests(unittest.TestCase):
         self.assertNotIn('2026-04-01', json.dumps(self.rt.events(sid, 0)))
 
     def test_interrupted_attempt_is_charged_across_restart(self):
-        with patch.object(self.rt, 'schedule'), patch.dict('os.environ', SWARM_MAX_TOOL_CALLS='1'):
+        self.prepare({'langgraph.max_tool_calls': 1})
+        with patch.object(self.rt, 'schedule'):
             sid = self.start()
         with self.rt.db(True) as db:
             db.execute("UPDATE sessions SET status='running' WHERE id=?", (sid,))
@@ -192,6 +203,7 @@ class JournalTests(unittest.TestCase):
         self.assertFalse(self.seen)
 
     def test_committed_turn_replays_without_repeating_adapter(self):
+        self.prepare()
         run = self.rt.run
 
         def after_commit(node, state, fn):

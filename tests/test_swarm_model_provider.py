@@ -56,7 +56,7 @@ class LocalWire(unittest.TestCase):
         import base64
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         from mock_robot import JPEG
-        from test_robot_gateway import running
+        from http_support import running
 
         captured = []
 

@@ -8,7 +8,8 @@ from uuid import uuid4
 
 from robot_gateway import RobotConfig
 from server import RoadWatchServer
-from test_robot_gateway import running
+from http_support import json_request, running
+from roadwatch_config import load
 from test_swarm_runtime import META, capture, runtime, wait
 
 
@@ -20,29 +21,21 @@ class SwarmApi(unittest.TestCase):
         self.rt.rag().seed()
         self.rt.rag().build_index()
         self.event, _ = self.rt.evidence.report(capture(self.rt.evidence), META)
-        server = RoadWatchServer(('127.0.0.1', 0), RobotConfig(), Path(temp.name) / 'evidence')
-        server.swarm_token = uuid4().hex
+        token = uuid4().hex
+        root = Path(temp.name)
+        settings = load(root, {}, {'security.operator_token': token, 'swarm.enabled': True})
+        server = RoadWatchServer(('127.0.0.1', 0), RobotConfig(), root / 'evidence', self.rt.rag(), settings)
         server.swarm = self.rt
-        self.port = server.server_port
-        self.headers = {'Authorization': 'Bearer ' + server.swarm_token, 'Content-Type': 'application/json'}
-        self.enterContext(running(server))
+        self.server = self.enterContext(running(server))
+        self.headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
 
     def request(self, path='', body=None, headers=None):
-        conn = HTTPConnection('127.0.0.1', self.port, timeout=3)
-        try:
-            conn.request(
-                'GET' if body is None else 'POST',
-                '/api/swarm/sessions' + path,
-                None if body is None else json.dumps(body),
-                self.headers if headers is None else headers,
-            )
-            res = conn.getresponse()
-            return res.status, json.loads(res.read())
-        finally:
-            conn.close()
+        return json_request(self.server, 'GET' if body is None else 'POST',
+                            '/api/swarm/sessions' + path, body,
+                            **(self.headers if headers is None else headers))
 
     def subscribe(self, sid, cursor):
-        conn = HTTPConnection('127.0.0.1', self.port, timeout=4)
+        conn = HTTPConnection('127.0.0.1', self.server.server_port, timeout=4)
         conn.request(
             'GET',
             '/api/swarm/sessions/' + sid + '/stream',
@@ -119,10 +112,6 @@ class SwarmApi(unittest.TestCase):
         self.assertEqual(self.request('/' + sid + '/report')[0], 404)
 
     def test_live_knowledge_review_uses_server_identity(self):
-        from test_knowledge_web import KnowledgeWebTests
-        from unittest.mock import patch
-
-        # Use the same RAG service the graph used when submitting the candidate.
         rag = self.rt.rag()
         candidate = dict(
             title='测试经验',
@@ -135,9 +124,7 @@ class SwarmApi(unittest.TestCase):
         )
         lesson = rag.submit_lesson(candidate)
         path = '/api/knowledge/lessons/' + lesson + '/review'
-        api = type('Address', (), {'server_port': self.port})
-        with patch('server.RoadWatchServer.knowledge_store', return_value=rag):
-            send = KnowledgeWebTests.request
-            self.assertEqual(send(api, 'POST', path, {'action': 'approve', 'reviewer': '客户端'})[0], 403)
-            self.assertEqual(send(api, 'POST', path, {'action': 'approve'}, **self.headers)[0], 200)
-            self.assertEqual(rag.get_document(lesson, 1)['reviewed_by'], '部署授权操作席')
+        decision = {'action': 'approve', 'reviewer': '客户端'}
+        self.assertEqual(json_request(self.server, 'POST', path, decision)[0], 403)
+        self.assertEqual(json_request(self.server, 'POST', path, decision, **self.headers)[0], 200)
+        self.assertEqual(rag.get_document(lesson, 1)['reviewed_by'], '部署授权操作席')

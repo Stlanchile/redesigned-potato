@@ -1,13 +1,13 @@
 import base64
 import json
 import os
-import threading
 import time
 import unittest
 from contextlib import ExitStack, contextmanager
 from http.client import HTTPConnection
 from unittest.mock import patch
 
+from http_support import request, running
 from mock_robot import JPEG, PNG, MockRobot
 from robot_gateway import HEADER, RobotConfig, valid_jpeg, valid_png
 from server import RoadWatchServer
@@ -21,18 +21,6 @@ def wait_for(read, predicate, timeout=4):
             return value
         time.sleep(0.02)
     raise AssertionError(f'condition did not become true, last value: {value!r}')
-
-
-@contextmanager
-def running(server):
-    worker = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.02})
-    worker.start()
-    try:
-        yield server
-    finally:
-        server.shutdown()
-        server.server_close()
-        worker.join(2)
 
 
 class RobotConfigTests(unittest.TestCase):
@@ -82,14 +70,9 @@ class GatewayTests(unittest.TestCase):
                 yield mock, app
 
     def request(self, app, path, method='GET', payload=None):
-        client = HTTPConnection('127.0.0.1', app.server_port, timeout=2)
-        try:
-            headers = {'Content-Type': 'application/json'} if payload is not None else {}
-            client.request(method, path, json.dumps(payload) if payload is not None else None, headers)
-            with client.getresponse() as response:
-                return response.status, dict(response.getheaders()), response.read()
-        finally:
-            client.close()
+        headers = {'Content-Type': 'application/json'} if payload is not None else {}
+        body = json.dumps(payload) if payload is not None else None
+        return request(app, method, path, headers, body, timeout=2)
 
     def status(self, app):
         return json.loads(self.request(app, self.prefix + 'status')[2])

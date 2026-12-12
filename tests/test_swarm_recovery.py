@@ -8,10 +8,9 @@ from test_swarm_runtime import META, runtime, wait, capture, model
 
 
 class Recovery(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.rt = runtime(self.temp.name)
+    def prepare(self, models=model, overrides=None):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.rt = runtime(root, models, overrides=overrides)
         self.addCleanup(self.rt.close)
         self.rt.rag().seed()
         self.rt.rag().build_index()
@@ -32,6 +31,7 @@ class Recovery(unittest.TestCase):
         self.rt.resume_session(sid, body)
 
     def test_failure_between_business_commit_and_checkpoint(self):
+        self.prepare()
         original = self.rt.run
 
         def interrupted(name, state, fn):
@@ -49,6 +49,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual(sum(m['kind'] == 'work_order' for m in self.rt.records(sid, 'messages')), 1)
 
     def test_atomic_attachment_and_cross_incident(self):
+        self.prepare()
         sid = self.start()
         self.action(sid, 'approve')
         self.action(sid, 'acknowledge')
@@ -67,6 +68,7 @@ class Recovery(unittest.TestCase):
             self.action(sid, 'accept')
 
     def ready_for_acceptance(self):
+        self.prepare()
         sid = self.start()
         for action in ('approve', 'acknowledge', 'feedback'):
             wait(self.rt, sid, 'waiting_human')
@@ -120,7 +122,7 @@ class Recovery(unittest.TestCase):
 
             return call
 
-        self.rt.models = slow
+        self.prepare(slow)
         sid = self.start()
         try:
             self.assertTrue(started.wait(5))
@@ -134,8 +136,8 @@ class Recovery(unittest.TestCase):
             self.rt.control(sid, 'retry')
 
     def test_model_budget_survives_retry(self):
-        with patch.dict('os.environ', SWARM_MAX_MODEL_CALLS='1'):
-            sid = self.start()
+        self.prepare(overrides={'langgraph.max_model_calls': 1})
+        sid = self.start()
         wait(self.rt, sid, 'failed')
         self.rt.control(sid, 'retry')
         self.assertIn('预算', wait(self.rt, sid, 'failed')['error'])
@@ -154,7 +156,7 @@ class Recovery(unittest.TestCase):
 
             return infer
 
-        self.rt.models = photo_model
+        self.prepare(photo_model)
         sid = self.start()
         state = wait(self.rt, sid, 'waiting_evidence')
         ref = capture(self.rt.evidence)
@@ -172,11 +174,10 @@ class Recovery(unittest.TestCase):
         self.assertIn(ref, self.rt.records(sid, 'messages')[-1]['payload']['evidence_refs'])
 
     def test_tool_budget_and_image_size(self):
-        with patch.dict('os.environ', SWARM_MAX_TOOL_CALLS='1'):
-            sid = self.start()
+        self.prepare(overrides={'langgraph.max_tool_calls': 1})
+        sid = self.start()
         self.assertIn('工具调用预算', wait(self.rt, sid, 'failed')['error'])
-        other, _ = self.rt.evidence.report(capture(self.rt.evidence), META)
-        with patch.dict('os.environ', SWARM_MAX_IMAGE_BYTES='1'):
-            sid = self.rt.create_session(other['id'])
+        self.prepare(overrides={'model.max_image_bytes': 1})
+        sid = self.start()
         self.assertIn('图像', wait(self.rt, sid, 'failed')['error'])
         self.assertFalse(any(e['type'] == 'model.started' for e in self.rt.events(sid, 0)))

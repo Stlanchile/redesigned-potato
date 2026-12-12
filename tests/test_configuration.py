@@ -1,14 +1,13 @@
 import json
 import tempfile
 import unittest
-from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 
 from roadwatch_config import ROOT, check_storage, live_problem, load
 from robot_gateway import RobotConfig
 from server import RoadWatchServer
-from test_robot_gateway import running
+from http_support import request, running
 
 
 class Configuration(unittest.TestCase):
@@ -111,15 +110,6 @@ class Authorization(unittest.TestCase):
             running(RoadWatchServer(("127.0.0.1", 0), RobotConfig(), settings=settings))
         )
 
-    def request(self, server, method, path, headers=None, body=None):
-        conn = HTTPConnection("127.0.0.1", server.server_port)
-        try:
-            conn.request(method, path, body, headers or {})
-            res = conn.getresponse()
-            return res.status, res.headers, res.read()
-        finally:
-            conn.close()
-
     def test_public_allowlist_and_files(self):
         server = self.server(
             **{
@@ -127,7 +117,7 @@ class Authorization(unittest.TestCase):
                 "security.operator_token": "private-token",
             }
         )
-        code, _, body = self.request(server, "GET", "/api/runtime/capabilities")
+        code, _, body = request(server, "GET", "/api/runtime/capabilities")
         self.assertEqual(code, 200)
         self.assertEqual(
             set(json.loads(body)),
@@ -135,7 +125,7 @@ class Authorization(unittest.TestCase):
         )
         self.assertNotIn(b"private-", body)
         for path in ("/.env", "/config/defaults.toml"):
-            self.assertEqual(self.request(server, "GET", path)[0], 404)
+            self.assertEqual(request(server, "GET", path)[0], 404)
 
     def test_loopback_host_peer_and_origin(self):
         server = self.server(**{"security.mode": "local_trusted"})
@@ -145,7 +135,7 @@ class Authorization(unittest.TestCase):
         server.swarm = Mock()
         url = "/api/swarm/sessions"
         server.swarm.list_sessions.return_value = []
-        self.assertEqual(self.request(server, "GET", url, {"Referer": "http://proxy.example/"})[0], 403)
+        self.assertEqual(request(server, "GET", url, {"Referer": "http://proxy.example/"})[0], 403)
         origin = f"http://127.0.0.1:{server.server_port}"
         for headers in (
             {},
@@ -154,9 +144,9 @@ class Authorization(unittest.TestCase):
             {"Origin": origin, "X-Forwarded-For": "127.0.0.1"},
             {"Host": "elsewhere", "Origin": "http://elsewhere"},
         ):
-            self.assertEqual(self.request(server, "POST", url, headers, b"{}")[0], 403)
+            self.assertEqual(request(server, "POST", url, headers, b"{}")[0], 403)
         self.assertEqual(
-            self.request(
+            request(
                 server,
                 "POST",
                 url,
@@ -179,9 +169,9 @@ class Authorization(unittest.TestCase):
 
         server.swarm = Mock()
         stream = "/api/swarm/sessions/SWARM-" + "a" * 32 + "/stream"
-        self.assertEqual(self.request(server, "GET", stream)[0], 403)
+        self.assertEqual(request(server, "GET", stream)[0], 403)
         headers = {"Origin": f"https://127.0.0.1:{server.server_port}"}
-        code, response, _ = self.request(
+        code, response, _ = request(
             server, "POST", "/auth/login", headers, "password=" + "y" * 20
         )
         self.assertEqual(code, 303)
@@ -191,10 +181,10 @@ class Authorization(unittest.TestCase):
         headers["Cookie"] = cookie.split(";")[0]
         server.swarm.list_sessions.return_value = []
         self.assertEqual(
-            self.request(server, "GET", "/api/swarm/sessions", headers)[0], 200
+            request(server, "GET", "/api/swarm/sessions", headers)[0], 200
         )
         self.assertEqual(
-            self.request(
+            request(
                 server,
                 "POST",
                 "/api/events",
@@ -204,4 +194,4 @@ class Authorization(unittest.TestCase):
             403,
         )
         with patch("roadwatch_config.auth.time.monotonic", return_value=float("inf")):
-            self.assertEqual(self.request(server, "GET", stream, headers)[0], 403)
+            self.assertEqual(request(server, "GET", stream, headers)[0], 403)
