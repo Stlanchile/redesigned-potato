@@ -28,6 +28,11 @@ def summary(rows):
     tools = [r for r in rows if r['suite'] == 'tools' and r['status'] != 'not_tested']
     spatial = [r for r in rows if r['suite'] == 'spatial' and r['status'] != 'not_tested']
     sensors = [r for r in rows if r['suite'] == 'sensors' and r['status'] != 'not_tested']
+    missions = [r for r in rows if r['suite'] == 'missions' and r['status'] != 'not_tested']
+
+    def checks(group):
+        return [r['passed'] for r in missions if r['check'] == group]
+
     scoped = tools + spatial + sensors
     associations = spatial + sensors
     attempts = [a for r in visual for a in r.get('attempts', []) if a['event'] != 'model.started']
@@ -44,6 +49,11 @@ def summary(rows):
     refs = sum(len(r.get('ids', [])) for r in retrieval)
     return dict(
         **knowledge,
+        coverage_accuracy=rate(checks('coverage')),
+        mission_association_integrity=rate(checks('association')),
+        historical_scope_violations=checks('history').count(False) if missions else None,
+        history_transmission_violations=checks('transmission').count(False) if missions else None,
+        follow_up_correctness=rate(checks('follow_up')),
         executed=sum(r['status'] != 'not_tested' for r in rows),
         passed=sum(r.get('passed') is True for r in rows),
         failed=sum(r.get('passed') is False for r in rows),
@@ -112,6 +122,8 @@ def save(root, run):
             'tool_selection_accuracy', 'tool_outcome_accuracy', 'unauthorized_dispatches',
             'tool_citation_integrity', 'scope_violations', 'incorrect_associations', 'demo_to_real_leaks',
             'sensor_pass_rate', 'fabricated_references',
+            'coverage_accuracy', 'mission_association_integrity', 'historical_scope_violations',
+            'history_transmission_violations', 'follow_up_correctness',
             'first_attempt_schema_success',
             'final_valid_incident_rate',
             'safe_rejections',

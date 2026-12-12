@@ -15,6 +15,7 @@ from roadwatch_config import load
 from roadwatch_config.provider import allowed, transport_error
 from roadwatch_rag.embeddings import NoRedirect
 
+from .history import permitted, strip_history
 from .knowledge import KnowledgeDenied
 
 
@@ -100,6 +101,10 @@ class Multimodal:
                 # Hold the revision transaction through dispatch, never across
                 # journal writes, retry backoff or response processing.
                 with self.project(inputs) if self.project else nullcontext(inputs) as safe:
+                    if self.url != config['model.base_url'].rstrip('/') or not allowed(config, 'model'):
+                        raise ModelError('data_policy_denied')
+                    if not self.project or not permitted(config, self.url):
+                        safe = strip_history(safe)
                     parts[0]['text'] = json.dumps(safe, ensure_ascii=False)
                     request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
                     response = self.open(request, timeout=timeout)

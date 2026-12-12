@@ -38,6 +38,7 @@ FIELDS = {
     "model.timeout_seconds": ("SWARM_MODEL_TIMEOUT_SECONDS", 60),
     "model.structured_output": ("", "native_schema"),
     "model.output_token_parameter": ("", "max_completion_tokens"),
+    "privacy.allow_operational_history": ("", False),
     "privacy.allow_external_embedding_upload": ("", False),
     "model.max_output_tokens": ("", 2048),
     "model.trusted_base_url": ("", ""),

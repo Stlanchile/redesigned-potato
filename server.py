@@ -62,7 +62,7 @@ ASSET_DIR = INDEX.parent / 'assets'
 for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
              'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css',
              'inspection-evidence.js', 'inspection-evidence.css', 'knowledge-rag.js', 'knowledge-rag.css',
-             'swarm.js', 'swarm-replay.js', 'swarm.css'):
+             'inspection-missions.js', 'inspection-missions.css', 'swarm.js', 'swarm-replay.js', 'swarm.css'):
     mime = 'text/css' if name.endswith('.css') else 'text/javascript'
     EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
 for photo in EVIDENCE_DIR.glob('*.jpg'):
@@ -143,7 +143,9 @@ class Handler(BaseHTTPRequestHandler):
     server: 'RoadWatchServer'
 
     def log_request(self, code='-', size='-'):
-        if getattr(self, 'path', '').startswith('/api/knowledge/'):
+        if getattr(self, 'path', '').startswith('/api/missions'):
+            self.log_message('%s /api/missions %s', self.command, code)
+        elif getattr(self, 'path', '').startswith('/api/knowledge/'):
             self.log_message('%s /api/knowledge %s', self.command, code)
         else:
             super().log_request(code, size)
@@ -171,7 +173,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/runtime/capabilities':
             return self.send_json(200, self.server.settings.capabilities())
         if path == '/auth/login' and self.server.settings['security.mode'] == 'session':
-            return self.send_bytes(200, auth.LOGIN, 'text/html; charset=utf-8')
+            page = auth.LOGIN
+            if url.query == 'next=missions':
+                page = page.replace(b'action="/auth/login"', b'action="/auth/login?next=missions"')
+            return self.send_bytes(200, page, 'text/html; charset=utf-8')
+        if path == '/api/missions' or path.startswith('/api/missions/'):
+            from roadwatch_missions.api import serve
+            return serve(self)
         if path.startswith('/api/swarm/'):
             return self.serve_swarm()
         if path in ('/', '/index.html'):
@@ -285,7 +293,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 evidence_id, image_suffix = match.groups()
                 image = bool(image_suffix)
-                result = store.read_image(evidence_id) if image else store.get(evidence_id)
+                read = store.read_image if image else store.get
+                result = read(evidence_id, authorized=self.operator_authorized())
         except ValueError:
             self.send_json(400, {'error': 'limit 或 offset 无效'})
             return
@@ -313,6 +322,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {'error': 'robot or endpoint not found'})
         elif not gateway.config.enabled:
             self.send_json(503, {'error': 'robot gateway is disabled'})
+        elif self.server.protect_camera and not self.operator_authorized():
+            self.send_json(403, {'error': '现场相机需要操作员授权'})
         elif endpoint == 'stream':
             self.serve_robot_stream(gateway)
         else:
@@ -342,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Connection', 'close')
             self.end_headers()
             sequence = 0
-            while True:
+            while not self.server.protect_camera or self.operator_authorized():
                 frame, stopped = gateway.wait_for_frame(sequence, timeout=1)
                 if stopped:
                     break
@@ -388,7 +399,8 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             return
         try:
-            record = self.server.evidence.annotate(match.group(1), validate_annotation(data))
+            record = self.server.evidence.annotate(
+                match.group(1), validate_annotation(data), authorized=self.operator_authorized())
         except ValueError as exc:
             self.send_json(400, {'error': str(exc)})
         except EvidenceConflict as exc:
@@ -404,6 +416,9 @@ class Handler(BaseHTTPRequestHandler):
             return auth.login(self)
         if self.server.protect_writes and not self.operator_authorized():
             return self.send_json(403, {'error': '当前操作需要认证'})
+        if path == '/api/missions' or path.startswith('/api/missions/'):
+            from roadwatch_missions.api import serve
+            return serve(self)
         if path.startswith('/api/swarm/'):
             return self.serve_swarm()
         if path.startswith('/api/knowledge/'):
@@ -411,6 +426,8 @@ class Handler(BaseHTTPRequestHandler):
             return serve(self)
         robot = self.server.robot
         if path == f'/api/robots/{robot.config.robot_id}/capture':
+            if self.server.protect_camera and not self.operator_authorized():
+                return self.send_json(403, {'error': '现场相机需要操作员授权'})
             self.capture_evidence()
             return
         if path not in ('/api/events', '/api/charts'):
@@ -500,7 +517,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {'error': '证据编号无效'})
             return
         try:
-            event, created = self.server.evidence.report(evidence_id, validate_annotation(data, report=True))
+            event, created = self.server.evidence.report(
+                evidence_id, validate_annotation(data, report=True), authorized=self.operator_authorized())
         except ValueError as exc:
             self.send_json(400, {'error': str(exc)})
         except EvidenceConflict as exc:
@@ -540,6 +558,10 @@ class RoadWatchServer(ThreadingHTTPServer):
             raise ValueError('local_trusted requires loopback binding')
         self.sessions = auth.Sessions(s)
         self.protect_writes = s['security.mode'] != 'token' or s['swarm.enabled'] or s.profile == 'production'
+        # Real camera frames can be the source of a managed photograph. Keep the
+        # unauthenticated demo server and synthetic stream usable on their own.
+        self.protect_camera = robot_config.source != 'mock' and (
+            self.protect_writes or bool(s['security.operator_token']))
         check_storage(s, evidence_root)
         self.evidence = EvidenceStore(evidence_root or s['evidence.data_dir'])
         self.rag_store = rag_store

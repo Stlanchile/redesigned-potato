@@ -1,0 +1,62 @@
+.inspection-work { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:16px; }
+.inspection-work > * { min-width:0; }
+.inspection-work [data-robot-camera-slot] { position:sticky; top:82px; }
+.inspection-work .robot-camera-body { grid-template-columns:minmax(0,1fr); }
+.inspection-work .robot-camera-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.inspection-demo-label { display:flex; align-items:center; gap:12px; margin:24px 0 14px; color:#526e84; font-size:13px; }
+.inspection-demo-label::after { content:''; flex:1; border-top:1px solid #ccdce6; }
+.inspection-missions { font-size:13px; overflow-wrap:anywhere; color:#19384d; }
+.inspection-missions :is(h1,h3,p,figure) { margin:0; }
+.inspection-missions h1 { font-size:23px; line-height:1.35; }
+.inspection-missions h3 { font-size:14px; margin-block:10px 5px; }
+.inspection-missions small { display:block; color:#587284; font-size:12px; }
+.inspection-missions a, .inspection-missions summary { color:#086f71; font-weight:600; cursor:pointer; }
+.inspection-missions details { padding:11px 0; border-top:1px solid #dfebef; }
+.inspection-missions details:last-child { padding-bottom:0; }
+.inspection-missions details[open] > summary { margin-bottom:8px; }
+.inspection-missions button { font-size:13px; white-space:normal; }
+.inspection-missions :is(input:not([type=checkbox]),textarea,select) {
+  display:block; max-width:100%; min-width:0; width:100%; color:#173a4d; font:inherit; margin-top:4px;
+  background:#f8fbfd; border:1px solid #cddfe6; padding:8px; border-radius:8px;
+}
+.inspection-missions textarea { resize:vertical; }
+.inspection-missions :is(form,label) { display:grid; gap:5px; min-width:0; color:#456478; }
+.inspection-missions form { gap:10px; margin:10px 0; }
+.inspection-missions [role=status]:not(:empty) { padding:9px; border-radius:6px; color:#176a5a; background:#e8f7f4; margin:10px 0; }
+.inspection-missions .im-error[role=status]:not(:empty) { color:#934617; background:#fff3df; }
+.inspection-missions .im-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0; }
+.inspection-missions .im-head { justify-content:space-between; margin:0 0 16px; }
+.inspection-missions .im-head small { color:#087d7c; font-weight:650; letter-spacing:.05em; }
+.inspection-missions .im-row > :is(label,select,form) { flex:1 1 155px; margin:0; }
+.inspection-missions .im-row > form { display:flex; align-items:center; flex-wrap:wrap; }
+.inspection-missions .im-line { border-left:3px solid #c8dfdf; padding:5px 10px; margin:8px 0; }
+.inspection-missions .im-line p { margin:4px 0; }
+.inspection-missions .im-empty { padding:25px 12px; background:#f3f8fb; border-radius:10px; text-align:center; }
+.inspection-missions .im-progress { margin:14px 0; }
+.inspection-missions progress { display:block; width:100%; height:7px; border:0; }
+.inspection-missions progress::-webkit-progress-bar { background:#e9f1f5; border-radius:6px; }
+.inspection-missions progress::-webkit-progress-value { background:#0d978a; border-radius:6px; }
+.inspection-missions .im-progress strong { color:#087673; margin-right:auto; font-size:18px; }
+.inspection-missions .im-targets { display:flex; flex-wrap:wrap; gap:5px; margin:12px 0; }
+.inspection-missions .im-targets button { font:600 12px/1.4 ui-monospace,monospace; }
+.inspection-missions [aria-pressed=true] { background:#154e60; border-color:#154e60; color:#fff; }
+.inspection-missions .im-choices { max-height:340px; overflow:auto; padding:2px; }
+.inspection-missions .im-choice { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:7px 0; border-bottom:1px solid var(--line); }
+.inspection-missions :is(.im-choice label,.im-check) { display:flex; align-items:center; gap:6px; padding:5px 0; }
+.inspection-missions .im-row select { width:auto; margin:0; }
+.inspection-missions input[type=checkbox] { flex:none; width:16px; height:16px; accent-color:#087774; }
+.inspection-missions .im-photos img { width:68px; height:50px; object-fit:contain; background:#102c37; }
+.inspection-missions .im-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.inspection-missions .im-pair figure { padding:6px; background:#f2f6fa; border-radius:8px; font-size:12px; }
+.inspection-missions .im-pair img { width:100%; aspect-ratio:4/3; background:#112d43; object-fit:contain; display:block; margin-block:6px; }
+.inspection-missions .im-pair strong { display:block; color:#974219; }
+@media(max-width:960px) {
+  .inspection-work { grid-template-columns:minmax(0,1fr); }
+  .inspection-work [data-robot-camera-slot] { position:static; }
+  .inspection-work .robot-camera-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:520px) {
+  .inspection-missions.rw-card { padding:12px; }
+  .inspection-missions .im-choice { grid-template-columns:minmax(0,1fr); gap:2px; }
+  .inspection-missions .im-row > label { flex-basis:100%; }
+}

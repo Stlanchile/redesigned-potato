@@ -71,7 +71,9 @@ class SpatialRuntime(unittest.TestCase):
         self.initial['spatial_pin'] = self.rt.spatial.pin(self.record)
         with patch('roadwatch_spatial.recording', side_effect=AssertionError('discovery I/O')):
             catalog = {c['tool']: c for c in self.rt.registry.discover('analysis', self.initial)}
-        self.assertEqual(sum(cap.adapter is not None for cap in self.rt.registry.catalog.values()), 9)
+        self.assertEqual(sum(cap.adapter is not None for cap in self.rt.registry.catalog.values()), 10)
+        self.assertFalse(catalog['mission.history']['available'])
+        self.assertEqual(catalog['mission.history']['arguments'], {'operation': 'mission.history'})
         self.assertEqual(catalog['spatial.snapshot']['arguments'], {'operation': 'spatial.snapshot'})
         self.assertTrue(catalog['spatial.snapshot']['available'])
         sid = self.rt.create_session(self.event['id'])

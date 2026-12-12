@@ -126,7 +126,7 @@ class Registry:
             payload['arguments'] = {k: req.arguments[k] for k in ('source', 'start', 'end', 'question')}
         elif req.tool == 'knowledge.search':
             payload['arguments'] = {'query_length': len(req.arguments['query'])}
-        elif req.tool == 'incident.history':
+        elif req.tool in ('incident.history', 'mission.history'):
             payload['arguments'] = {'days': 30}
         elif req.tool == 'photo.request':
             payload['arguments'] = {'source': 'photo', 'start': ctx.message.payload['start'],
@@ -144,7 +144,7 @@ class Registry:
                 'denied': 'failed'}.get(result.outcome, 'unavailable')
         terminal = dict(payload, **result.public(), duration_ms=round((time.monotonic()-started)*1000))
         if result.outcome in ('success', 'empty') and req.tool in (
-            'evidence.load', 'inspection.context', 'spatial.snapshot', 'incident.history', 'photo.request'
+            'evidence.load', 'inspection.context', 'spatial.snapshot', 'incident.history', 'mission.history', 'photo.request'
         ):
             terminal['location'] = state['location']
         ctx.events.append(('tool.' + kind, terminal))

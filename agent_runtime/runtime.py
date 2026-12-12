@@ -19,6 +19,7 @@ from evidence_store import EvidenceImageError
 from incident_agents.contracts import ContractError, Message, instant, reply
 from roadwatch_config import load
 from roadwatch_config.provider import allowed
+from roadwatch_missions.store import binding
 from roadwatch_sensors import SensorService
 from roadwatch_spatial import SpatialService
 from robot_gateway import utc_now
@@ -133,6 +134,16 @@ class Runtime:
             existing = db.execute('SELECT id FROM sessions WHERE incident=?', (incident,)).fetchone()
             if existing:
                 return existing['id']
+            if record.get('managed'):
+                with self.evidence._db() as captures:
+                    bound = binding(captures, incident)
+                if (not bound or bound['evidence_id'] != record['evidence_id']
+                        or bound['target_id'] != state['location']
+                        or bound['mission_id'] != record['mission_id']
+                        or (bound['mode'] == 'exercise') != state['fixture']):
+                    raise Conflict('任务证据关联无效')
+                self.evidence._read_original(record)
+                state['mission_binding'] = bound
             pin = self.spatial.pin(record)
             if pin:
                 state['spatial_pin'] = pin
@@ -177,6 +188,7 @@ class Runtime:
             return dict(
                 session_id=sid,
                 incident_id=row['incident'],
+                mission_binding=json.loads(row['initial']).get('mission_binding'),
                 status=row['status'],
                 pending_action=json.loads(row['pending'] or 'null'),
                 error=row['error'],
@@ -334,16 +346,23 @@ class Runtime:
                 if event == 'started':
                     return remaining
 
-        def project(inputs):
-            return projection(self, state, inputs)
-
         if self.models:
             def local(instructions, inputs, schema, images):
                 audit('started', {'model': 'mock_model'})
-                with project(inputs) as safe:
+                with projection(self, state, inputs) as safe:
                     return self.models(name, state)(instructions, safe, schema, images)
             return local
-        return Multimodal(name, audit, settings=self.settings, project=project)
+
+        settings = self.settings
+        endpoint = settings['model.base_url'].rstrip('/')
+
+        def project(inputs):
+            # A new trusted destination cannot authorize a pending retry to the old one.
+            if self.settings['model.base_url'].rstrip('/') != endpoint or not allowed(self.settings, 'model'):
+                raise ModelError('data_policy_denied')
+            return projection(self, state, inputs)
+
+        return Multimodal(name, audit, settings=settings, project=project)
 
     def run(self, name, state, fn):
         # A cancellation and the external lesson insert must have a definite order.

@@ -63,6 +63,7 @@ allow_synthetic_requests = false
 max_calls = 48
 
 [privacy]
+allow_operational_history = false
 allow_external_embedding_upload = false
 allow_external_evidence_upload = false
 

@@ -1206,12 +1206,14 @@ button.toast-action-btn {
 <link rel="stylesheet" href="assets/robot-camera.css">
 <link rel="stylesheet" href="assets/inspection-evidence.css">
 <link rel="stylesheet" href="assets/knowledge-rag.css">
+<link rel="stylesheet" href="assets/inspection-missions.css">
 <script src="assets/patrol-photos.js"></script>
 <script src="assets/patrol-film.js"></script>
 <script src="assets/dispatch-studio.js"></script>
 <script src="assets/mission-player.js"></script>
 <script src="assets/inspection-evidence.js"></script>
 <script src="assets/knowledge-rag.js"></script>
+<script src="assets/inspection-missions.js"></script>
 <script src="assets/robot-camera.js"></script>
 </head><body>
 <header class="topbar"><div class="brand"><div class="brand-logo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18L8 5h8l5 13M9 18l3-7 3 7M3 18h18"/><path d="M12 3v2M5 8l-2-2m16 2 2-2"/></svg></div><div><strong>路域智巡</strong><small>ROADWATCH · 智能交通 AI 平台</small></div></div><nav class="nav" aria-label="主导航"><button data-action="home" id="nav-home"></button><button data-action="current" id="nav-current"></button><button data-action="messages" id="nav-messages"></button><button data-action="knowledge" id="nav-knowledge"></button></nav><div class="top-meta"><span class="demo-pill">DEMO · 业务演示</span><span class="mode"><span class="dot live"></span><span id="connection-text">本地演示</span></span><span id="clock" class="clock"></span></div></header>
@@ -1467,7 +1469,7 @@ function ingestApiEvents(items){
   if(!items.length)return 0;
   const ids=new Set(events.map(e=>e.id)),incoming=[];
   for(const item of items){
-    if(typeof item?.id!=='string'||ids.has(item.id))continue;
+    if(item?.managed||typeof item?.id!=='string'||ids.has(item.id))continue;
     const evidence=isRobotEvidence(item),time=item.time_utc||item.time;
     if(!evidence&&!validImage(item.image))continue;
     const e={
@@ -7572,9 +7574,13 @@ void main() {
     for(const region of regions) for(let i=0;i<4;i++) {total.counts[i]+=region.series[period].counts[i];total.visits[i]+=region.series[period].visits[i]}
     const whole=deltaLabel(total), totalRate=i=>number(pct(total.counts[i],total.visits[i]))+'%';
     return `<div class="rw-overview">
+      <div class="inspection-work">
+        <section class="inspection-missions rw-card" data-missions aria-label="服务端巡检任务"></section>
+        <div data-robot-camera-slot></div>
+      </div>
+      <div class="inspection-demo-label">演示区 · 以下路线、统计和三维场景均为样例，独立于服务端巡检任务</div>
       ${window.missionOverview()}
-      <div data-robot-camera-slot></div>
-      <h2 class="mission-period-title">团山隧道 · 周期巡检态势</h2>
+      <h2 class="mission-period-title">团山隧道 · 周期巡检态势（样例）</h2>
       <section class="rw-scoreline" aria-label="隧道巡检概况">
         <div><small>最近完整周期</small><b>${p.recent}</b><span>对比 ${p.old}</span></div>
         <div><small>当前区段巡检异常率</small><b>${totalRate(3)}</b><span>${total.counts[3]} 次异常 / ${total.visits[3]} 次巡检</span></div>
@@ -10000,6 +10006,7 @@ void main() {
   render=function(){
     renderWorkspace();
     window.mountRobotCamera?.(app.querySelector('[data-robot-camera-slot]'), spots);
+    window.mountInspectionMissions?.(app.querySelector('[data-missions]'));
   };
   applyRoute=function(force=false){
     const [page,scenario,risk]=location.hash.slice(1).split('/');

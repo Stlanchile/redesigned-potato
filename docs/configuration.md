@@ -1,5 +1,7 @@
 # RoadWatch V0.8.1 配置
 
+[巡检任务历史](missions-v0.9.3.md)默认仅供授权席位查看。向模型提供历史摘要时须显式开启 `privacy.allow_operational_history`，并使 `model.trusted_base_url` 与模型实际端点一致。原图与资料版本分别沿用自身的授权检查。
+
 本地 FTS5 检索仅使用 `rag.db_path` 和 `rag.limit`。向量端点、模型、密钥和相似度阈值仅用于可选向量功能。受管资料还需[按用途、版本与端点授权](knowledge-v0.9.2.md)。
 
 | 配置 | 环境变量 | 兼容名称 | 默认值 | 敏感 |
@@ -47,6 +49,7 @@
 | model.trusted_base_url | ROADWATCH_MODEL_TRUSTED_BASE_URL | — | `""` | 否 |
 | rag.trusted_base_url | ROADWATCH_RAG_TRUSTED_BASE_URL | — | `""` | 否 |
 | rag.timeout_seconds | ROADWATCH_RAG_TIMEOUT_SECONDS | — | `15` | 否 |
+| privacy.allow_operational_history | ROADWATCH_PRIVACY_ALLOW_OPERATIONAL_HISTORY | — | `false` | 否 |
 | privacy.allow_external_embedding_upload | ROADWATCH_PRIVACY_ALLOW_EXTERNAL_EMBEDDING_UPLOAD | — | `false` | 否 |
 | evaluation.allow_synthetic_requests | ROADWATCH_EVALUATION_ALLOW_SYNTHETIC_REQUESTS | — | `false` | 否 |
 | evaluation.max_calls | ROADWATCH_EVALUATION_MAX_CALLS | — | `48` | 否 |

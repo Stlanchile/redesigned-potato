@@ -24,12 +24,14 @@ from .common import (
 from .tools import run_case
 from .spatial import run_case as spatial_case
 from .sensors import run_case as sensor_case
+from .missions import run_case as mission_case
 from .report import save
 from .runner import retrieve, workflow
 
 from .knowledge import Benchmark
 
-OFFLINE_SUITES = {'knowledge': Benchmark, 'tools': run_case, 'spatial': spatial_case, 'sensors': sensor_case}
+OFFLINE_SUITES = {'knowledge': Benchmark, 'tools': run_case, 'spatial': spatial_case, 'sensors': sensor_case,
+                  'missions': mission_case}
 
 
 def git(*args):
@@ -38,7 +40,7 @@ def git(*args):
 
 def selected_suites(args):
     if args.suite in OFFLINE_SUITES and args.real:
-        raise ValueError('Knowledge, tool, spatial and sensor cases require offline mode')
+        raise ValueError('Knowledge, tool, spatial, sensor and mission cases require offline mode')
     if args.suite == 'all':
         return ('visual', 'retrieval') if args.real else ('visual', 'retrieval', *OFFLINE_SUITES)
     return (args.suite,)
@@ -208,7 +210,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/evaluations')
     args = parser.parse_args()
     if args.real and args.suite in OFFLINE_SUITES:
-        parser.error('Knowledge, tool, spatial and sensor cases require offline mode')
+        parser.error('Knowledge, tool, spatial, sensor and mission cases require offline mode')
     if (args.model and not args.real) or not 1 <= args.trials <= 100:
         parser.error('Model selection requires --real; trials must be 1 to 100')
     if args.model:

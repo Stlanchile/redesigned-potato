@@ -50,7 +50,7 @@ function EvidenceViewer({ evidence }) {
     : <img className="rw-stack-image" src={evidence.imageUrl} alt={evidence.alt} onError={() => setFailed(true)} />;
 }
 
-export const CameraViewport = memo(function CameraViewport({ evidence, onEvidence }) {
+export const CameraViewport = memo(function CameraViewport({ evidence, onEvidence, sessionId, managed, onCapture }) {
   const viewport = useRef(null);
   const picture = useRef(null);
   const returnButton = useRef(null);
@@ -82,6 +82,8 @@ export const CameraViewport = memo(function CameraViewport({ evidence, onEvidenc
       returnButton.current.focus({ preventScroll: true });
     }
   }, [evidence]);
+
+  useLayoutEffect(() => { setLibrary(false); }, [sessionId]);
 
   function closeEvidence() {
     setLibrary(false);
@@ -142,8 +144,9 @@ export const CameraViewport = memo(function CameraViewport({ evidence, onEvidenc
               : lastFrame ? lastFrame + ' · 点位未知' : '等待有效帧'}</small>
           </div>
           <GlassButtonGroup aria-label="机器人画面控制" size="sm" material="tinted" className="rw-camera-tools bg-white">
-            <GlassButtonGroupItem data-camera="capture" title="现场抓拍" aria-label="现场抓拍" disabled={state !== 'live' || !!photo}
-              onClick={() => camera.openEvidence(true)}><Icon name="camera" /></GlassButtonGroupItem>
+            <GlassButtonGroupItem data-camera="capture" title={managed ? '任务补拍' : '现场抓拍'}
+              aria-label={managed ? '任务补拍' : '现场抓拍'} disabled={state !== 'live' || !!photo || (managed && !onCapture)}
+              onClick={managed ? onCapture : () => camera.openEvidence(true)}><Icon name="camera" /></GlassButtonGroupItem>
             <GlassButtonGroupItem data-camera="evidence" title="证据查看" aria-label="证据查看" aria-expanded={library}
               onClick={() => setLibrary(value => !value)}><Icon name="image" /></GlassButtonGroupItem>
             <GlassButtonGroupItem title={sample ? '切换至实时接入' : '切换至演练样本'}
@@ -158,7 +161,7 @@ export const CameraViewport = memo(function CameraViewport({ evidence, onEvidenc
             {photo && <a className="rw-link" href={photo.imageUrl} target="_blank" rel="noopener">查看原图<Icon name="arrowRight" size={15} /></a>}
             {(!photo || photo.id !== openingEvidence.id || !evidence) &&
               <button className="rw-link" onClick={() => onEvidence(openingEvidence)}>打开 PHOTO-01</button>}
-            <button className="rw-link" onClick={() => { setLibrary(false); camera.openEvidence(false); }}>抓拍记录与证据上报</button>
+            {!managed && <button className="rw-link" onClick={() => { setLibrary(false); camera.openEvidence(false); }}>抓拍记录与证据上报</button>}
           </div>
         )}
       </div>

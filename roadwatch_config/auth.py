@@ -135,5 +135,6 @@ def login(handler):
         + ("; Secure" if s["security.secure_cookie"] else ""),
     )
     handler.send_header("Cache-Control", "no-store")
-    handler.send_header("Location", "/swarm.html?mode=live")
+    destination = "/index.html#tunnel" if urlsplit(handler.path).query == "next=missions" else "/swarm.html?mode=live"
+    handler.send_header("Location", destination)
     handler.end_headers()

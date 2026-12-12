@@ -19,6 +19,10 @@ from urllib.request import Request, urlopen
 
 def live_model(agent, state):
     def answer(instructions, inputs, schema, images):
+        if state.get('mission_binding'):
+            if agent == 'analysis' and not inputs['previous_evidence_requests']:
+                return model_output('evidence_request', {'operation': 'mission.history'})
+            return model(agent, state)(instructions, inputs, schema, images)
         if agent == 'analysis' and state['location'] == 'P04-VENT':
             checks = [('environment', 'humidity'), ('electricity', 'alarm')]
             n = len(inputs['previous_evidence_requests'])

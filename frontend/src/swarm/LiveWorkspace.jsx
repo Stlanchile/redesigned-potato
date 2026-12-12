@@ -1,6 +1,7 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {GlassButton} from '@/components/liquid-glass/glass-button';
 import {AgentAvatar, agentName} from './components/AgentRoster';
+import {MissionControl, captureFeedback} from './components/MissionControl';
 import {WorkspaceHeader} from './components/WorkspaceHeader';
 import {CameraViewport} from './components/CameraViewport';
 import {sources, useSpatialMap} from './components/map/MetricMap';
@@ -23,7 +24,7 @@ const toolStates = {'tool.started':'执行中','tool.completed':'已完成','too
 const outcomes = {success:'成功',empty:'无匹配记录',unsupported:'尚未接入',unavailable:'来源不可用',
   stale:'已过期',failed:'失败',invalid_arguments:'参数无效',denied:'已拒绝',conflict:'观测冲突',invalid_quality:'质量无效'};
 const tools = {sense:'读取现场证据',rag:'检索维护知识库',submit_lesson:'登记候选经验',
-  'evidence.load':'读取现场证据','spatial.snapshot':'空间快照','inspection.context':'巡检记录','incident.history':'同点位历史',
+  'evidence.load':'读取现场证据','spatial.snapshot':'空间快照','inspection.context':'巡检记录','incident.history':'同点位历史','mission.history':'巡检任务历史',
   'robot.status':'机器人状态','knowledge.search':'检索维护知识库','work_order.status':'工单状态',
   'photo.request':'申请补拍','lesson.submit':'登记候选经验'};
 const fields = {start:'开始时间',end:'结束时间',camera_age_s:'相机帧龄（秒）',query_length:'检索字符数',days:'天数',source:'来源',mission_id:'任务',robot_id:'机器人',
@@ -75,6 +76,11 @@ function ToolCard({event, images, onSelect, point, spatial, onAsset, index, onTa
       {m.agent && (agentName(m.agent) || m.agent) + ' · '}{m.tool} · {sourceLabels[m.source] || '历史记录'}</p>
     {m.reason && <p>原因 · {m.reason}</p>}
     {rows.map(([key,value]) => <p key={key}>{fields[key] || key} · {typeof value === 'boolean' ? (value?'是':'否') : value ?? '—'}</p>)}
+    {m.tool==='mission.history' && data.historical && <>
+      {data.recurrence && <p>30 天内同类异常 {data.recurrence.occurrences} 次 · {data.recurrence.distinct_missions} 个任务（含本次）</p>}
+      {data.observations.map((o,i)=><p key={i}>{o.date} · {o.result==='normal'?'正常':'异常'} {o.category}</p>)}
+      <p>历史工单未验收 · {data.outstanding_work==null?'未知':data.outstanding_work?'是':'否'} · 待复检 {data.outstanding_follow_up?'是':'否'}</p>
+    </>}
     {data.semantic && <p>人工登记 · {data.semantic.point_id} · {data.semantic.section_id} · {
       {available:'有历史定位',stale:'历史定位已过期',unavailable:'无有效定位'}[data.localization_status]}</p>}
     {data.localization && <>
@@ -134,7 +140,7 @@ function Entry({event, ...props}) {
         <Citations index={props.citations} excerpts={data.citations}/><pre>{data.report_markdown}</pre></details>}
       {data.sensor_refs?.map(id => <SensorRef key={id} id={id} index={props.index}/>)}
       {data.observations?.map(o => o.source === 'photo'
-        ? <a key={o.id} href={'/api/evidence/'+encodeURIComponent(o.id)+'/image'} target="_blank" rel="noreferrer">{o.id} · 原图</a>
+        ? <a key={o.id} href={'/api/evidence/'+encodeURIComponent(o.id)+'/image'} target="_blank" rel="noopener">{o.id} · 原图</a>
         : <SensorRef key={o.id} id={o.id} index={props.index}/>)}
       {['needs_review','no_action'].includes(m.kind) && data.evidence_refs?.filter(id => props.index.has(id))
         .map(id => <SensorRef key={id} id={id} index={props.index}/>)}
@@ -167,6 +173,7 @@ export function LiveWorkspace() {
   const [evidence,setEvidence] = useState(null);
   const {session,setSession,events,error:streamError} = useLiveSession(id);
   const pending = session?.pending_action;
+  const needsPhoto = pending?.actions.some(a=>['feedback','supply_photo'].includes(a));
   const scroller = useRef(null);
   const following = useRef(true);
   useLayoutEffect(() => {
@@ -191,13 +198,16 @@ export function LiveWorkspace() {
     const url = new URL(location.href);
     url.searchParams.set('session',value);
     history.replaceState(null,'',url);
-    setId(value); setSelection(null); setEvidence(null); setNote(''); setRef('');
+    setError(''); setId(value); setSelection(null); setEvidence(null); setNote(''); setRef('');
   }
   async function act(action) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      if (action === 'start') {
+      if (action === 'capture') {
+        const capture = await captureFeedback(session, crypto.randomUUID?.() || String(Date.now())+'-'+Math.random());
+        setRef(capture.evidence_id);
+      } else if (action === 'start') {
         const created = await request('',{incident_id:incident});
         select(created.session_id);
       } else if (['retry','cancel'].includes(action)) {
@@ -249,8 +259,13 @@ export function LiveWorkspace() {
   const knowledge = events.flatMap(e => e.type === 'knowledge.retrieved' ? e.payload.excerpts : []);
   const sources = [sourceLabels[meta.source_type],knowledge.some(k => k.fixture) && '演练知识',
     knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
-  return <div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}/>
-    <main className="rw-grid"><CameraViewport evidence={evidence} onEvidence={setEvidence}/>
+  return <div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}
+    missionId={session?.mission_binding?.mission_id}>
+    {session?.mission_binding && <MissionControl key={id} session={session} onSelect={select} busy={busy}/>}
+  </WorkspaceHeader>
+    <main className="rw-grid"><CameraViewport evidence={evidence} onEvidence={setEvidence} sessionId={id}
+      managed={!!id && (!session || !!session.mission_binding)}
+      onCapture={needsPhoto && !busy ? ()=>act('capture') : undefined}/>
       <TunnelMap key={id} spatial={spatial} locationFocus={selection?.session === id && selection.id === loadedPoint ? selection : mapFocus} task={task} selectedEvidenceId={evidence?.id} onEvidence={setEvidence} onMessage={focus}/>
       <section className="rw-panel rw-agents rw-live"><header className="rw-swarm-head"><h2>Agent Swarm · Live</h2>
         {available && <details className="rw-live-settings" open={!session}><summary>巡检会话</summary>
@@ -274,8 +289,11 @@ export function LiveWorkspace() {
       <div className="rw-action-bar"><div>{error || streamError || session?.error ? <p role="alert">{error || streamError || session.error}</p>:null}
         {pending && <><p>{pending.reason || workLabels[session.work_order?.status]}</p>
           <input aria-label="操作说明" placeholder="操作说明" value={note} onChange={e => setNote(e.target.value)}/>
-          {pending.actions.some(a => ['feedback','supply_photo'].includes(a)) && <input aria-label="新抓拍证据编号" placeholder="同点位新抓拍 EV-…" value={ref} onChange={e => setRef(e.target.value)}/>}
-          <div className="rw-action-controls">{pending.actions.map(a => <GlassButton size="sm" key={a} disabled={busy || !note.trim()} onClick={() => act(a)}>{labels[a]}</GlassButton>)}</div></>}
+          {needsPhoto && <input aria-label="新抓拍证据编号" placeholder="同点位新抓拍 EV-…" value={ref} onChange={e => setRef(e.target.value)}/>}
+          <div className="rw-action-controls">
+            {session.mission_binding && needsPhoto &&
+              <GlassButton size="sm" disabled={busy} onClick={()=>act('capture')}>任务补拍</GlassButton>}
+            {pending.actions.map(a => <GlassButton size="sm" key={a} disabled={busy || !note.trim() || (['feedback','supply_photo'].includes(a) && !ref.trim())} onClick={() => act(a)}>{labels[a]}</GlassButton>)}</div></>}
         {session?.status==='completed' && report && <button className="rw-link" onClick={() => {
           const entry = document.getElementById(report.payload.id);
           if (entry) {entry.querySelector('details').open = true; focus(entry.id);}

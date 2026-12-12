@@ -23,7 +23,8 @@ RISKS = {'unassessed': '未评估', 'low': '低', 'medium': '中', 'high': '高'
 SCHEMA_PATH = Path(__file__).with_name('evidence_schema.sql')
 SELECT = """
     SELECT evidence.*, evidence_events.id AS event_id, evidence_events.reported_at,
-           evidence_events.rowid AS event_cursor
+           evidence_events.rowid AS event_cursor,
+           EXISTS(SELECT 1 FROM mission_evidence_v1 me WHERE me.evidence_id=evidence.evidence_id) AS managed
     FROM evidence LEFT JOIN evidence_events USING (evidence_id)
 """
 FIELD_SIZES = {
@@ -65,6 +66,7 @@ class EvidenceStore:
         self.root = Path(root).resolve()
         self.database = self.root / 'evidence.sqlite3'
         self._init_lock = threading.Lock()
+        self.mission_camera_lock = threading.Lock()
         self._initialized = False
 
     def _initialize(self):
@@ -74,6 +76,7 @@ class EvidenceStore:
             self.root.mkdir(parents=True, exist_ok=True)
             with closing(sqlite3.connect(self.database)) as db:
                 db.executescript(SCHEMA_PATH.read_text(encoding='utf-8'))
+                db.executescript((SCHEMA_PATH.parent / 'roadwatch_missions/schema.sql').read_text(encoding='utf-8'))
             self._initialized = True
 
     @contextmanager
@@ -142,6 +145,8 @@ class EvidenceStore:
             return None
         result = dict(row)
         result.pop('event_cursor')
+        if result.pop('managed'):
+            result['managed'] = True
         result['status'] = 'reported' if result['event_id'] else 'captured'
         result['image_url'] = '/api/evidence/' + result['evidence_id'] + '/image'
         return result
@@ -150,31 +155,40 @@ class EvidenceStore:
     def _find(db, evidence_id):
         return db.execute(SELECT + ' WHERE evidence.evidence_id = ?', (evidence_id,)).fetchone()
 
+    @contextmanager
+    def recording(self):
+        # Keep the file only if both the original and all associations commit.
+        files = []
+        try:
+            with self._db(write=True) as db:
+                yield db, files
+        except BaseException:
+            for relative in files:
+                with suppress(OSError):
+                    self._path(relative).unlink()
+            raise
+
     def capture(self, config: RobotConfig, capture: Capture):
+        with self.recording() as (db, files):
+            return self.insert_capture(db, files, config, capture)
+
+    def insert_capture(self, db, files, config, capture):
         if capture.source_capture_time is not None:
             from roadwatch_spatial.geometry import timestamp
             timestamp(capture.source_capture_time)
         evidence_id = 'EV-' + uuid.uuid4().hex.upper()
         origin = 'mock_robot' if config.source == 'mock' else 'real_robot'
         digest = hashlib.sha256(capture.data).hexdigest()
-        relative = None
-        try:
-            with self._db(write=True) as db:
-                relative = self._save_file(config.robot_id, capture)
-                db.execute("""
-                    INSERT INTO evidence (
-                        evidence_id, robot_id, source_type, source_topic, capture_requested_at,
-                        received_at, mime_type, file_size, sha256, file_path, source_capture_time
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (evidence_id, config.robot_id, origin, capture.topic, capture.requested_at,
-                      capture.received_at, capture.mime, len(capture.data), digest, relative, capture.source_capture_time))
-                record = self._record(self._find(db, evidence_id))
-        except (OSError, sqlite3.Error):
-            if relative is not None:
-                with suppress(OSError):
-                    self._path(relative).unlink()
-            raise
-        return record
+        relative = self._save_file(config.robot_id, capture)
+        files.append(relative)
+        db.execute("""
+            INSERT INTO evidence (
+                evidence_id, robot_id, source_type, source_topic, capture_requested_at,
+                received_at, mime_type, file_size, sha256, file_path, source_capture_time
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (evidence_id, config.robot_id, origin, capture.topic, capture.requested_at,
+              capture.received_at, capture.mime, len(capture.data), digest, relative, capture.source_capture_time))
+        return self._record(self._find(db, evidence_id))
 
     def save_spatial(self, record, association):
         with self._db(write=True) as db:
@@ -212,7 +226,8 @@ class EvidenceStore:
         with self._db() as db:
             current = db.execute(
                 'SELECT reported_at, inspection_point_id, source_type FROM evidence_events '
-                'JOIN evidence USING(evidence_id) WHERE id=?', (event_id,)
+                'JOIN evidence USING(evidence_id) WHERE id=? AND NOT EXISTS '
+                '(SELECT 1 FROM mission_evidence_v1 me WHERE me.evidence_id=evidence.evidence_id)', (event_id,)
             ).fetchone()
             if not current or not current['inspection_point_id']:
                 raise ValueError('Missing inspection point')
@@ -222,6 +237,7 @@ class EvidenceStore:
                 SELECT substr(reported_at,1,10), count(*) FROM evidence_events
                 JOIN evidence USING(evidence_id)
                 WHERE inspection_point_id=? AND source_type=? AND id<>?
+                  AND NOT EXISTS (SELECT 1 FROM mission_evidence_v1 me WHERE me.evidence_id=evidence.evidence_id)
                   AND reported_at>=? AND reported_at<?
                 GROUP BY 1 ORDER BY 1
             """, (current['inspection_point_id'], current['source_type'], event_id, start, current['reported_at'])))
@@ -234,6 +250,7 @@ class EvidenceStore:
 
     def attach(self, db, event_id, refs, *, after, maximum):
         """Join the caller's operation transaction so an accepted action owns its captures."""
+        self._initialize()
         db.execute('ATTACH DATABASE ? AS captures', (str(self.database),))
         original = db.execute(SELECT + ' WHERE evidence_events.id=?', (event_id,)).fetchone()
         if not original:
@@ -244,10 +261,16 @@ class EvidenceStore:
             raise ValueError('事件证据数量超限')
         for ref in refs:
             row = self._find(db, ref)
-            if (not row or row['event_id'] or row['capture_requested_at'] < after or
+            if (not row or row['event_id'] or row['managed'] != original['managed']
+                    or row['capture_requested_at'] < after or
                     any(row[k] != original[k] for k in
                         ('robot_id', 'mission_id', 'inspection_point_id', 'source_type'))):
                 raise ValueError('回传证据须为本次操作后同机器人、任务和点位的新抓拍')
+            if row['managed'] and not db.execute('''
+                SELECT 1 FROM captures.mission_evidence_v1 WHERE evidence_id=? AND feedback_for=?
+                    AND purpose='feedback' AND sha256=?
+            ''', (ref, event_id, row['sha256'])).fetchone():
+                raise ValueError('回传照片未绑定此任务事件')
             self._read_original(row)
             if db.execute('SELECT 1 FROM captures.evidence_followups WHERE evidence_id=?', (ref,)).fetchone():
                 raise ValueError('回传证据已有关联，请提供新的抓拍')
@@ -257,16 +280,17 @@ class EvidenceStore:
         with self._db() as db:
             if db is None:
                 return []
-            rows = db.execute(SELECT + ' ORDER BY received_at DESC, evidence_id DESC LIMIT ? OFFSET ?',
+            rows = db.execute(SELECT + ' WHERE NOT managed ORDER BY received_at DESC, evidence_id DESC LIMIT ? OFFSET ?',
                               (limit, offset))
             return [self._record(row) for row in rows]
 
-    def get(self, evidence_id):
+    def get(self, evidence_id, *, authorized=True):
         with self._db() as db:
-            return self._record(self._find(db, evidence_id)) if db is not None else None
+            row = self._find(db, evidence_id) if db is not None else None
+            return self._record(row) if row and (authorized or not row['managed']) else None
 
-    def read_image(self, evidence_id):
-        record = self.get(evidence_id)
+    def read_image(self, evidence_id, *, authorized=True):
+        record = self.get(evidence_id, authorized=authorized)
         if record is None:
             return None
         return record['mime_type'], self._read_original(record)
@@ -290,11 +314,13 @@ class EvidenceStore:
             WHERE evidence_id = ?
         """, (*updated.values(), 'manual' if updated['inspection_point_id'] else None, evidence_id))
 
-    def annotate(self, evidence_id, values):
+    def annotate(self, evidence_id, values, *, authorized=True):
         with self._db(write=True) as db:
             row = self._find(db, evidence_id)
-            if row is None:
+            if row is None or (row['managed'] and not authorized):
                 return None
+            if row['managed']:
+                raise EvidenceConflict('任务证据只能通过巡检任务登记')
             if db.execute('SELECT 1 FROM evidence_followups WHERE evidence_id=?', (evidence_id,)).fetchone():
                 raise EvidenceConflict('证据已作为事件补证锁定')
             if row['event_id']:
@@ -316,11 +342,13 @@ class EvidenceStore:
             'status': 'pending_review',
         }
 
-    def report(self, evidence_id, values):
+    def report(self, evidence_id, values, *, authorized=True):
         with self._db(write=True) as db:
             row = self._find(db, evidence_id)
-            if row is None:
+            if row is None or (row['managed'] and not authorized):
                 return None, False
+            if row['managed']:
+                raise EvidenceConflict('任务证据只能通过巡检任务登记')
             if db.execute('SELECT 1 FROM evidence_followups WHERE evidence_id=?', (evidence_id,)).fetchone():
                 raise EvidenceConflict('证据已作为事件补证锁定')
             if row['event_id']:
@@ -337,7 +365,7 @@ class EvidenceStore:
         with self._db() as db:
             if db is None:
                 return []
-            rows = db.execute(SELECT + ' WHERE evidence_events.id IS NOT NULL ORDER BY reported_at, event_id')
+            rows = db.execute(SELECT + ' WHERE NOT managed AND evidence_events.id IS NOT NULL ORDER BY reported_at, event_id')
             return [self._event(self._record(row)) for row in rows]
 
     def event_page(self, after, limit):
@@ -345,7 +373,7 @@ class EvidenceStore:
             if db is None:
                 return [], after, False
             # Event rows are append-only. Their rowids already exist in V0.3 databases.
-            rows = db.execute(SELECT + ' WHERE evidence_events.rowid > ? ORDER BY evidence_events.rowid LIMIT ?',
+            rows = db.execute(SELECT + ' WHERE NOT managed AND evidence_events.rowid > ? ORDER BY evidence_events.rowid LIMIT ?',
                               (after, limit + 1)).fetchall()
             page = rows[:limit]
             next_cursor = page[-1]['event_cursor'] if page else after

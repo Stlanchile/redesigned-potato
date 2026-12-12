@@ -33,6 +33,7 @@ class IncidentState(TypedDict, total=False):
     spatial_pin: dict
     sensor_pin: dict
     knowledge_policy: int
+    mission_binding: dict
 
 
 def initial_state(session, record, limits):

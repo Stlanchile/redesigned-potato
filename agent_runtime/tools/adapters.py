@@ -9,6 +9,7 @@ from incident_agents.contracts import (
     validate,
 )
 from incident_agents.sense import QUERY
+from roadwatch_missions.history import agent_history
 from roadwatch_rag import EmbeddingError, IndexNotReady, answer_request
 from roadwatch_rag.store import NoEligibleKnowledge
 from roadwatch_sensors import FAMILIES, readiness
@@ -57,6 +58,14 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
         counts = service.evidence.history_counts(ctx.state['incident_id'])
         return Result('success' if counts else 'empty', f'此前 30 天同点位上报 {sum(counts.values())} 次',
                       {'daily_counts': counts})
+
+    def mission_history(ctx):
+        try:
+            data = agent_history(service, ctx.state)
+        except ValueError:
+            return Result('denied', '任务范围不符', reason='scope')
+        return Result('success' if data['observations'] or data['outstanding_follow_up'] else 'empty',
+                      '历史观察仅供复查，不能代表当前状态', data)
 
     def robot_ready(state):
         if robot is None or not robot.config.enabled:
@@ -141,7 +150,10 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
     registry.register(Capability('inspection.context', 'sense', empty, '人工登记、区段和定位可用性', inspection))
     registry.register(Capability('spatial.snapshot', 'sense', empty, '仅绑定的历史空间记录，非实时定位',
                                  spatial, spatial_ready))
-    registry.register(Capability('incident.history', 'sense', empty, '同来源同点位前30天每日次数', history))
+    registry.register(Capability('incident.history', 'sense', empty, '同来源同点位前30天每日次数', history,
+                                 lambda state: 'scope' if state.get('mission_binding') else ''))
+    registry.register(Capability('mission.history', 'sense', empty, '本目标前30天历史，不能作为当前证据或工程依据',
+                                 mission_history, lambda state: '' if state.get('mission_binding') else 'scope'))
     registry.register(Capability('robot.status', 'sense', empty, '仅网关缓存', status, robot_ready))
     registry.register(Capability('work_order.status', 'sense', empty, '本会话', order))
     registry.register(Capability('knowledge.search', 'rag', object_schema(query=STRING),

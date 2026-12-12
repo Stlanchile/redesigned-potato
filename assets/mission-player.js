@@ -9,7 +9,7 @@
   const stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s)%60).padStart(2,'0');
   const pad=n=>String(n).padStart(2,'0');
   function link(route){return '#dispatch/show/'+route}
-  window.missionOverview=()=>`<header class="mission-home-head"><div><div class="mission-kicker">路域智巡 / 机器人巡检</div><h1>巡检任务中心</h1></div><span>${icon('layers')} 双路线推演</span></header>
+  window.missionOverview=()=>`<header class="mission-home-head"><div><div class="mission-kicker">路域智巡 / 机器人巡检</div><h2>巡检路线演示</h2></div><span>${icon('layers')} 双路线推演</span></header>
     <div class="mission-covers">${['offline','fire'].map(r=>`<a href="${link(r)}" class="mission-cover ${r}"><img src="assets/demo-evidence/${r==='offline'?'patrol-of-lidar':'patrol-jk-launch'}.jpg" alt=""><div><span>${r==='offline'?'离线采集　/　洞外补传':'在线感知　/　应急联动'}</span><h2>${names[r]}</h2><p>${r==='offline'?'跟随两轮机器人穿过暗区、采样点和碎石坡。':'从入口机柜出动，跟踪烟火证据和现场回执。'}</p><strong>进入演讲路线　→</strong></div></a>`).join('')}</div>
     <div class="mission-chain" aria-label="智能体协作">${[['scan','感知','定位异常影像'],['brain','决策','汇集专家与预案'],['execute','执行','传递授权指令'],['check','反馈','核验现场回读']].map(([i,a,b])=>`<div>${icon(i)}<b>${a}智能体</b><small>${b}</small></div>`).join('')}</div>`;
   window.createMissionPlayer=(host,route)=>{

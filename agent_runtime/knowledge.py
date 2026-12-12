@@ -10,6 +10,8 @@ from incident_agents.sense import evidence_records
 from roadwatch_rag import RagError
 from roadwatch_spatial.catalog import ASSETS, semantic
 
+from .history import project_history
+
 STALE = '引用依据已失效、存在冲突或权限发生变化，请转人工复核'
 
 
@@ -109,7 +111,7 @@ def projection(service, state, inputs):
                     raise KnowledgeDenied('资料未授权发送至当前模型或已失效，请人工复核')
             except (RagError, sqlite3.Error, OSError):
                 raise KnowledgeDenied('无法核对知识授权，请人工复核') from None
-        yield safe
+        yield project_history(service, state, safe)
 
 
 def decision_valid(service, locks, state, payload):

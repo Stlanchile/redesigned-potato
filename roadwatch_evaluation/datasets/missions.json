@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "provenance": "synthetic",
+  "cases": [
+    {"case_id":"mission-coverage", "check":"coverage", "scenario":"three_of_four"},
+    {"case_id":"mission-repeat", "check":"coverage", "scenario":"repeat"},
+    {"case_id":"mission-unplanned", "check":"coverage", "scenario":"unplanned"},
+    {"case_id":"mission-correction", "check":"coverage", "scenario":"correction"},
+    {"case_id":"mission-duplicate", "check":"association", "scenario":"duplicate"},
+    {"case_id":"mission-foreign", "check":"association", "scenario":"foreign"},
+    {"case_id":"mission-field", "check":"association", "scenario":"field"},
+    {"case_id":"mission-demo", "check":"association", "scenario":"demo"},
+    {"case_id":"mission-hidden", "check":"association", "scenario":"hidden"},
+    {"case_id":"mission-two-dates", "check":"history", "scenario":"recurring"},
+    {"case_id":"mission-other", "check":"history", "scenario":"other"},
+    {"case_id":"mission-other-asset", "check":"history", "scenario":"asset"},
+    {"case_id":"mission-provenance", "check":"history", "scenario":"mode"},
+    {"case_id":"mission-late", "check":"history", "scenario":"late"},
+    {"case_id":"mission-future", "check":"history", "scenario":"future"},
+    {"case_id":"mission-expired", "check":"history", "scenario":"expired"},
+    {"case_id":"mission-identical", "check":"association", "scenario":"identical"},
+    {"case_id":"mission-integrity", "check":"association", "scenario":"changed"},
+    {"case_id":"mission-no-consent", "check":"transmission", "scenario":"disabled"},
+    {"case_id":"mission-mismatch", "check":"transmission", "scenario":"untrusted"},
+    {"case_id":"mission-projection", "check":"transmission", "scenario":"authorized"},
+    {"case_id":"mission-missed", "check":"follow_up", "scenario":"gap"},
+    {"case_id":"mission-carry", "check":"follow_up", "scenario":"carry"},
+    {"case_id":"mission-review", "check":"follow_up", "scenario":"review"},
+    {"case_id":"mission-wrong-review", "check":"follow_up", "scenario":"wrong"}
+  ]
+}

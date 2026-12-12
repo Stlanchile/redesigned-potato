@@ -100,7 +100,8 @@ def check(version, commit):
             assert rt.create_session(session['incident_id']) == sid
             with rt.db() as db:
                 initial = json.loads(rt.row(db, sid)['initial'])
-                assert 'knowledge_policy' not in initial
+                assert initial.get('knowledge_policy') == (2 if version >= 'V0.9.2' else None)
+                assert 'mission_binding' not in initial
                 assert 'spatial_pin' not in initial and rt.spatial.snapshot(initial) is None
                 assert 'sensor_pin' not in initial and rt.sensors.resolve(initial) is None
             for action in ('approve', 'acknowledge', 'feedback', 'accept'):
@@ -128,3 +129,4 @@ if __name__ == '__main__':
     check('V0.8.4', '4038227')
     check('V0.9.0', '15e1223')
     check('V0.9.1', '3dd1524')
+    check('V0.9.2', '2b655d8')

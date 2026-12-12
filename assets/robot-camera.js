@@ -309,7 +309,9 @@
       );
       this.evidence = new window.InspectionEvidence(points, () =>
         this.mode === 'live' && this.status?.enabled && this.endpoint ? this.endpoint + '/capture' : null);
-      this.parts.capture.addEventListener('click', () => this.evidence.open(true));
+      this.parts.capture.addEventListener('click', () => {
+        if (!window.captureMissionTarget?.()) this.evidence.open(true);
+      });
       this.parts.evidence.addEventListener('click', () => this.evidence.open());
 
       this.parts.live.disabled = !this.hasHttp;
