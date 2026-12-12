@@ -108,6 +108,9 @@ class RegistryTests(unittest.TestCase):
     def test_search_failure_and_scope_rejection_are_distinct(self):
         from roadwatch_rag import EmbeddingError, IndexNotReady
         from roadwatch_rag.store import NoEligibleKnowledge
+        self.service.evidence.incident_record.return_value = dict(
+            evidence_id=EVIDENCE, inspection_point_id=POINT, robot_id='TRON1-01',
+            source_type='mock_robot', category='other')
         registry = build_registry(self.service)
         msg = message('analysis', 'rag', 'knowledge_request', {'query': '配电'})
         ctx = Context(self.state, 'rag', msg)

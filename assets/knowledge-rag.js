@@ -49,6 +49,7 @@
     const refresh = root.querySelector('.rag-doc-refresh');
     let cursor;
     let loaded = false;
+    let generation = 0;
 
     async function preview(target, item, offset=0) {
       const url = endpoint + '/' + item.revision;
@@ -115,11 +116,10 @@
             await request(url + (conflict ? '/conflict' : '/review'), {
               digest:doc.digest, reason:reason.value.trim(), ...(conflict ? {other:other.value.trim()} : {action})
             });
-            await load();
-            message.textContent = item.revision + ' · ' + (conflict ? '冲突已登记，请管理员核实' :
-              action === 'approve' ? '审核通过，等待管理员核验' : '已拒绝');
+            await load('', item.revision + ' · ' + (conflict ? '冲突已登记，请管理员核实' :
+              action === 'approve' ? '审核通过，等待管理员核验' : '已拒绝'));
           } catch (error) {
-            status.textContent = error.message;
+            (status.isConnected ? status : message).textContent = error.message;
           } finally {
             controls.forEach(b => b.disabled = false);
           }
@@ -137,12 +137,14 @@
       }
     }
 
-    async function load(after='') {
-      if (refresh.disabled) return;
+    async function load(after='', notice='') {
+      // Every committed review needs a list read that started after its write.
+      const ticket = ++generation;
       refresh.disabled = more.disabled = true;
       message.textContent = '正在加载服务端版本…';
       try {
         const data = await request(endpoint + (after ? '?' + new URLSearchParams({after}) : ''));
+        if (ticket !== generation) return;
         if (!after) list.replaceChildren();
         for (const item of data.documents) {
           const card = element('details','rag-card rag-document');
@@ -158,11 +160,11 @@
         cursor = data.next_cursor;
         more.hidden = !cursor;
         loaded = true;
-        message.textContent = list.children.length ? '' : '暂无工程资料，请由管理员在本机导入。';
+        message.textContent = notice || (list.children.length ? '' : '暂无工程资料，请由管理员在本机导入。');
       } catch (error) {
-        message.textContent = error.message;
+        if (ticket === generation) message.textContent = (notice ? notice + '。刷新失败。' : '') + error.message;
       } finally {
-        refresh.disabled = more.disabled = false;
+        if (ticket === generation) refresh.disabled = more.disabled = false;
       }
     }
     const panel = root.querySelector('.rag-managed');

@@ -101,7 +101,7 @@ class SensorService(SensorStore):
         metric = query.question.partition('@')[0]
         ready = {s['source_id'] for s in sources if s['ready']}
         items = [r for r in batch.readings if r.source.source_id in ready
-                 and (metric == '*' or r.metric == metric) and start <= time_ns(r.observed_at) <= end]
+                 and (metric == '*' or r.metric == metric) and start <= r.observed_ns <= end]
         returned = {r.source.source_id for r in items}
         data['source_gaps'] = [dict(kind='no_samples' if s['ready'] else 'sensor_unavailable',
                                     source_id=s['source_id'], selector=query.question)
@@ -113,7 +113,7 @@ class SensorService(SensorStore):
         capacity = remaining_items(state)
         selected = []
         # Prefer current samples from each stream over a high-frequency source's history.
-        items.sort(key=lambda r: (-time_ns(r.observed_at), r.observation_id))
+        items.sort(key=lambda r: (-r.observed_ns, r.observation_id))
         streams = set()
         current, history = [], []
         for item in items:
@@ -132,7 +132,7 @@ class SensorService(SensorStore):
         readings = tuple(sorted(selected, key=lambda r: (time_ns(r.observed_at), r.id)))
         records = [r.record() for r in readings]
         prior.update({r['id']: r for r in records})
-        fusion = correlate(pin, prior.values(), ())
+        fusion = correlate(pin, prior.values(), (), batch=batch)
         ids = {r.id for r in readings}
         comparisons = [c for c in fusion['comparisons'] if ids.intersection(c['evidence_refs'])]
         gaps = [g for g in fusion['gaps'] if not g.get('evidence_refs') or ids.intersection(g['evidence_refs'])]

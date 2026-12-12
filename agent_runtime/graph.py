@@ -120,15 +120,16 @@ def build_graph(service, saver):
                 readings = invoke('sensor.' + incoming.payload['source'], incoming.payload).observations
         if pin and name in ('analysis', 'summarize'):
             records = evidence_records(history)
-            if any(o['source'] != 'photo' for o in records.values()) and (
-                    not service.sensors or not service.sensors.resolve(state)):
+            has_readings = any(o['source'] != 'photo' for o in records.values())
+            batch = service.sensors.resolve(state) if has_readings and service.sensors else None
+            if has_readings and not batch:
                 if name == 'summarize':
                     raise ContractError('绑定的传感记录不可用，请恢复原批次后重试')
                 reason = '绑定的传感记录不可用，需要人工复核'
                 review = reply(incoming, 'operator', 'needs_review', reason, dict(
                     severity='unassessed', evidence_refs=[], gaps=[reason]))
                 return dict(messages=[*state['messages'], asdict(review)], review_reason=reason)
-            fusion = correlate(pin, records.values(), outcomes)
+            fusion = correlate(pin, records.values(), outcomes, batch=batch)
         if name == 'analysis':
             catalog = tuple(service.registry.discover('analysis', state))
             budgets = {

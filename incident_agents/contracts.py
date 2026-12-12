@@ -6,6 +6,8 @@ import re
 from typing import Any, Callable, Mapping, Protocol
 from uuid import uuid4
 
+from roadwatch_spatial.geometry import timestamp
+
 
 SOURCES = ('photo', 'lidar', 'iot', 'electricity', 'water', 'gis', 'external', 'environment')
 ROLES = ('operator', 'sense', 'analysis', 'handle', 'summarize', 'rag')
@@ -25,6 +27,16 @@ def instant(value: str) -> datetime:
     if time.utcoffset() is None:
         raise ContractError('Expected a timestamp with a UTC offset')
     return time
+
+
+def sensor_key(tool, data):
+    """Canonical query identity, including rejected windows kept in the journal."""
+    start, end = data.get('start'), data.get('end')
+    try:
+        start, end = timestamp(start), timestamp(end)
+    except (ValueError, OverflowError):
+        pass
+    return tool, data.get('selector', data.get('question')), start, end
 
 
 @dataclass(frozen=True)
@@ -81,8 +93,22 @@ class EvidenceQuery:
     def __post_init__(self):
         if self.source not in SOURCES or not self.location.strip() or not self.question.strip():
             raise ContractError('Evidence request needs a supported source, location, and question')
-        if instant(self.start) >= instant(self.end):
+        start, end = self._window(self.start, self.end)
+        if start >= end:
             raise ContractError('Evidence request needs an increasing time window')
+
+    def _window(self, *values):
+        if self.source not in ('photo', 'gis', 'lidar') and all(
+                isinstance(v, str) and v.endswith('Z') for v in values):
+            try:
+                return tuple(timestamp(v) for v in values)
+            except (ValueError, OverflowError) as exc:
+                raise ContractError('Expected UTC sensor timestamps') from exc
+        return tuple(instant(v) for v in values)
+
+    def contains(self, observed_at):
+        start, at, end = self._window(self.start, observed_at, self.end)
+        return start <= at <= end
 
     def sensor_selector(self):
         if not re.fullmatch(r'(?:\*|[a-z][a-z0-9_]{0,31})(?:@[A-Za-z0-9_-]{1,64})?', self.question):

@@ -1,5 +1,6 @@
 """Append-only sensor snapshots in the existing evidence store."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from functools import lru_cache
 import sqlite3
 
 from roadwatch_spatial.dataset import binding_for
@@ -12,27 +13,36 @@ def declarations(batch):
     return canonical([asdict(source) for source in batch.sources])
 
 
-def verify(db, row, record):
-    """Re-derive every indexed row from the original bytes before trusting the snapshot."""
+def prepare(raw):
+    batch = parse(raw)
+    return batch, tuple(item.row(batch.digest) for item in batch.readings)
+
+
+def verify(db, row, record, *, derive=prepare):
+    """Always compare the current binding, source declarations and entire SQLite index."""
     require(row is not None and record['source_type'] == 'mock_robot')
-    batch = parse(row['original'])
+    batch, expected = derive(row['original'])
     require(batch.digest == row['digest'] and batch.revision == row['revision']
             and batch.batch_id == row['batch_id'] and row['event_id'] == record['event_id']
             and batch.binding == binding_for(record) and row['sources'] == declarations(batch))
     rows = db.execute('SELECT * FROM sensor_observations_v1 WHERE digest=? ORDER BY observation_id',
                       (batch.digest,))
-    for item in batch.readings:
-        require(tuple(next(rows, ())) == item.row(batch.digest))
+    for item in expected:
+        require(tuple(next(rows, ())) == item)
     require(next(rows, None) is None)
-    return batch
+    return replace(batch, binding=batch.binding.copy())
 
 
 class SensorStore:
     def __init__(self, evidence):
         self.evidence = evidence
+        # Cache only pure derivations, keyed by the exact bytes read on each
+        # access. A stale digest column cannot conceal a changed original.
+        self._derive = lru_cache(maxsize=1)(prepare)
 
     def import_bytes(self, raw):
-        batch = parse(raw)
+        require(isinstance(raw, bytes), 'invalid batch size')
+        batch, expected = self._derive(raw)
         event = batch.binding['event_id']
         record = self.evidence.incident_record(event)
         require(record and record['source_type'] == 'mock_robot' and binding_for(record) == batch.binding,
@@ -41,13 +51,12 @@ class SensorStore:
         with self.evidence._db(write=True) as db:
             existing = db.execute('SELECT * FROM sensor_batches_v1 WHERE digest=?', (batch.digest,)).fetchone()
             if existing:
-                verify(db, existing, record)
+                verify(db, existing, record, derive=self._derive)
                 return batch.digest, False
             try:
                 db.execute('INSERT INTO sensor_batches_v1 VALUES (?,?,?,?,?,?)',
                            (batch.digest, event, batch.batch_id, batch.revision, raw, declarations(batch)))
-                db.executemany('INSERT INTO sensor_observations_v1 VALUES (?,?,?,?,?,?,?)',
-                               (item.row(batch.digest) for item in batch.readings))
+                db.executemany('INSERT INTO sensor_observations_v1 VALUES (?,?,?,?,?,?,?)', expected)
             except sqlite3.IntegrityError:
                 raise ValueError('immutable batch identity conflict') from None
             # Revisions may repeat unchanged readings. Neither ID may be reassigned.
@@ -74,7 +83,7 @@ class SensorStore:
                                   (record['event_id'],))
                 for row in rows:
                     try:
-                        return verify(db, row, record).pin(record)
+                        return verify(db, row, record, derive=self._derive).pin(record)
                     except ValueError:
                         continue
         except UNAVAILABLE:
@@ -92,8 +101,9 @@ class SensorStore:
                     or record['inspection_point_id'] != state['location']):
                 return None
             with self.evidence._db() as db:
+                db.execute('BEGIN')
                 row = db.execute('SELECT * FROM sensor_batches_v1 WHERE digest=?', (pin['digest'],)).fetchone()
-                batch = verify(db, row, record)
+                batch = verify(db, row, record, derive=self._derive)
                 if batch.pin(record) == pin:
                     return batch
         except UNAVAILABLE:

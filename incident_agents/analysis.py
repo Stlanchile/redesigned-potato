@@ -2,7 +2,7 @@
 
 from .contracts import (
     BOOLEAN, SEVERITIES, STRING, ContractError, EvidenceQuery, IncidentContext, Message,
-    Model, array, check_refs, choices, object_schema, reply, validate,
+    Model, array, check_refs, choices, object_schema, reply, sensor_key, validate,
 )
 from . import grounding
 from .sense import OPERATION, QUERY, evidence_records
@@ -113,29 +113,50 @@ def uses_fixture(evidence: dict, knowledge: dict) -> bool:
     return any(record['fixture'] for record in (*evidence.values(), *knowledge.values()))
 
 
+def sensor_checks(messages):
+    """Keep the newest check per window and mark failed requests that may be retried."""
+    checks, retryable = {}, set()
+    for message in messages:
+        if message.sender != 'sense' or message.kind != 'evidence_bundle':
+            continue
+        result = message.payload.get('sensor_result')
+        if result:
+            checks[sensor_key(result['tool'], result['data'])] = message
+            if result['reason'] == 'batch_unavailable':
+                retryable.add(message.reply_to)
+    return checks, retryable
+
+
 def analysis_turn(context: IncidentContext, incoming: Message, model: Model) -> Message:
     context.check(incoming, 'analysis', ('sense', 'evidence_bundle'), ('rag', 'knowledge_result'))
     messages = context.messages(incoming)
     evidence = evidence_records(messages)
-    current = assessment(messages) if context.governed else messages
+    recent = assessment(messages)
+    current = recent if context.governed else messages
     knowledge = knowledge_records(current)
-    requests = [
-        m.payload for m in messages if (m.sender, m.kind) == ('analysis', 'evidence_request')
-    ]
+    requests = [m for m in messages if (m.sender, m.kind) == ('analysis', 'evidence_request')]
+    checks, retryable = sensor_checks(messages)
+    active = {m.id for m in checks.values()}
     gaps = [gap for m in messages if (m.sender, m.kind) == ('sense', 'evidence_bundle')
+            and ('sensor_result' not in m.payload or m.id in active)
             for gap in m.payload['gaps']]
+    # Reassessment can ask again after a transient failure. All requests
+    # still count toward the session's original follow-up budget.
+    previous = [m.payload for m in current if (m.sender, m.kind) == ('analysis', 'evidence_request')
+                and (m.id not in retryable or m in recent)]
+    results = [r for r in context.operational_results if r.get('tool') != 'knowledge.search'
+               and (not r.get('tool', '').startswith('sensor.') or not context.sensor_pin)]
+    results.extend(m.payload['sensor_result'] for m in checks.values())
     remaining = max(0, context.max_followups - len(requests))
     schema = FIELD_OUTPUT if context.governed else OUTPUT
     result = model(INSTRUCTIONS + (grounding.INSTRUCTIONS if context.governed else ''), {
-        'capabilities': list(context.capabilities), 'operational_results': [
-            r for r in context.operational_results if r.get('tool') != 'knowledge.search'],
+        'capabilities': list(context.capabilities), 'operational_results': results,
         'remaining_budgets': context.remaining_budgets,
         **({'sensor_fusion': context.sensor_fusion} if context.sensor_fusion else {}),
         'incident_id': context.incident_id, 'location': context.location,
         'latest_message': incoming.payload, 'latest_summary': incoming.text, 'observations': list(evidence.values()),
         'source_gaps': gaps, 'knowledge': list(knowledge.values()),
-        'previous_evidence_requests': [m.payload for m in current
-                                       if (m.sender, m.kind) == ('analysis', 'evidence_request')],
+        'previous_evidence_requests': previous,
         'remaining_evidence_requests': remaining,
     }, schema, {o.id: o.image for o in context.initial_evidence if o.id in evidence and o.image})
     validate(schema, result)
@@ -148,12 +169,16 @@ def analysis_turn(context: IncidentContext, incoming: Message, model: Model) -> 
         })
     if kind == 'evidence_request':
         location = context.location
+        duplicate = any(m.payload == payload for m in requests)
         if 'operation' not in payload:
             sensor = context.sensor_pin and payload['source'] != 'photo'
             try:
                 query = EvidenceQuery(**payload)
                 location = query.location
                 if sensor:
+                    checked = checks.get(sensor_key('sensor.' + query.source, payload))
+                    if checked:
+                        duplicate = checked.reply_to not in retryable
                     # Do not journal an arbitrary path, endpoint or foreign selector
                     # before the registry checks the request at dispatch.
                     _, asset = query.sensor_selector()
@@ -167,7 +192,7 @@ def analysis_turn(context: IncidentContext, incoming: Message, model: Model) -> 
                 return reply(incoming, 'operator', 'needs_review', '传感查询参数无效，需要人工复核', {
                     'severity': 'unassessed', 'evidence_refs': list(evidence), 'gaps': ['invalid_arguments'],
                 })
-        if not remaining or location != context.location or payload in requests:
+        if not remaining or location != context.location or duplicate:
             reason = ('补采轮次已用完' if not remaining else
                       '事件点位待确认' if location != context.location else '同一查询已提交')
             return reply(incoming, 'operator', 'needs_review', reason, {

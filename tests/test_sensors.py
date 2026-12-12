@@ -75,6 +75,41 @@ class SensorData(unittest.TestCase):
         self.assertEqual(self.read().outcome, 'unavailable')
         self.assertEqual(sensor_probe(self.config)['store'], 'unavailable')
 
+    def test_cached_snapshot_checks_bytes_index_and_binding_on_each_read(self):
+        self.load()
+        self.pin()
+        self.service.resolve(self.state).binding.clear()
+        self.assertIsNotNone(self.service.resolve(self.state))
+        with self.store._db(write=True) as db:
+            db.execute("UPDATE sensor_batches_v1 SET original=x'00'")
+        self.assertIsNone(self.service.resolve(self.state))
+        with self.store._db(write=True) as db:
+            db.execute('UPDATE sensor_batches_v1 SET original=?', (json.dumps(self.batch).encode(),))
+        self.assertIsNotNone(self.service.resolve(self.state))
+        with self.store._db(write=True) as db:
+            db.execute("UPDATE sensor_observations_v1 SET normalized='{}' WHERE observation_id='SN-I1'")
+        self.assertIsNone(self.service.resolve(self.state))
+
+    def test_nanosecond_query_and_latest_sample_per_metric(self):
+        start = '2026-01-01T00:00:11.999999998Z'
+        end = '2026-01-01T00:00:11.999999999Z'
+        future = '2026-01-01T00:00:12.000000001Z'
+        self.batch['sources'] = self.batch['sources'][:1]
+        self.batch['observations'] = [
+            reading('I1', 'M1', 'current', 1, 'A', at=end),
+            reading('I2', 'M1', 'current', 9, 'A', at=future),
+            reading('A1', 'M1', 'alarm', 'clear', kind='alarm', at=PHOTO_TIME),
+        ]
+        self.load()
+        self.pin()
+        query = EvidenceQuery(**dict(request('P04-CAB', selector='current'), start=start, end=end))
+        self.assertTrue(query.contains(end))
+        self.assertFalse(query.contains('2026-01-01T00:00:11.999999997Z'))
+        self.assertFalse(query.contains(PHOTO_TIME))
+        result = self.service.query(self.state, query)
+        self.assertEqual([r.id for r in result.readings], ['SN-I1'])
+        self.assertEqual([g['kind'] for g in result.data['gaps']], ['alarm_unchecked'])
+
     def test_disabled_cli_and_real_import_command(self):
         path = self.root / 'local.json'
         path.write_text(json.dumps(self.batch))

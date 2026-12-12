@@ -47,11 +47,32 @@ async function run() {
     }
     win.setContentSize(1360,900);
   }
-  const plan = async (title,targets,removeTarget)=>{
+  const plan = async (title,targets,removeTarget,failRefresh=false)=>{
     await click('[data-im=new]');
     await set('[name=title]',title);
     for (const target of targets) await click('[name=target][value="'+target+'"]');
+    if (failRefresh) await js(`(() => {
+      const fetchRequest = window.fetch;
+      let committed = false;
+      window.fetch = async (url, init) => {
+        const response = await fetchRequest(url, init);
+        if (url==='/api/missions' && init?.method==='POST' && response.ok) committed = true;
+        else if (url==='/api/missions' && committed) {
+          window.fetch = fetchRequest;
+          return Response.json({error:'模拟刷新失败'}, {status:503});
+        }
+        return response;
+      };
+    })()`);
     await click('[data-im-form=plan] [type=submit]');
+    if (failRefresh) {
+      await wait('document.querySelector("[data-missions] [role=status]")?.textContent.includes("模拟刷新失败")');
+      assert.equal(await js('!!document.querySelector("[data-im-form=plan]")'),false);
+      await click('[data-im=refresh]');
+      await idle();
+      assert.equal(await js(`(async()=> (await (await fetch('/api/missions')).json()).missions
+        .filter(m=>m.title===${JSON.stringify(title)}).length)()`),1);
+    }
     if (removeTarget) {
       await click('[data-im=edit]');
       await click('[name=target][value="'+removeTarget+'"]');
@@ -63,6 +84,12 @@ async function run() {
   const observe = async (target,note,abnormal)=>{
     await click('[data-pick="'+target+'"]');
     await set('[name=note]',note);
+    if (target==='P01') {
+      await click('[data-rw-period="1"]');
+      await wait('document.querySelector(\'[data-rw-period="1"]\').getAttribute("aria-pressed")==="true"');
+      await idle();
+      assert.equal(await js(el('[name=note]')+'.value'),note);
+    }
     if (abnormal) {
       await set('[name=category]','lining_crack');
       await click('[data-camera=capture]');
@@ -99,7 +126,7 @@ async function run() {
     await win.loadURL(url+'/#tunnel');
     await wait('!!document.querySelector(".robot-camera img")?.naturalWidth');
     await js('window.firstCamera=document.querySelector(".robot-camera");true');
-    await plan('上次巡检',['P01','P02-LIN'],'P01');
+    await plan('上次巡检',['P01','P02-LIN'],'P01',true);
     assert.equal(await js('document.querySelector("[data-pick][aria-pressed=true]").dataset.pick'),'P02-LIN');
     await observe('P02-LIN','先前巡检记录',true);
     await close('');

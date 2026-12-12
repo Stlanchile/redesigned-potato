@@ -69,7 +69,11 @@ def authorize(service, db, state, records):
     url = service.settings['model.base_url'].rstrip('/')
     if not url or service.settings['model.trusted_base_url'].rstrip('/') != url:
         return False
-    return service.rag().valid(db, records, scope(service, state), endpoint=url, require_permission=True)
+    return service.rag().valid(
+        db, records, scope(service, state), endpoint=url, require_permission=True,
+        include_fixture=state['fixture'], legacy=state.get('knowledge_policy') != 2,
+        exclude_incident_id=state['incident_id'],
+    )
 
 
 @contextmanager
@@ -92,6 +96,8 @@ def projection(service, state, inputs):
             if 'document_id' in value and 'text' in value:
                 if value not in supplied:
                     raise KnowledgeDenied('知识快照不匹配')
+                if value['id'] in managed and value['id'].endswith('#1'):
+                    return {'id': value['id'], 'fixture': value['fixture']}
                 return {k: value[k] for k in ('id', 'text', 'role', 'fixture', 'category') if k in value}
             return {k: project(v) for k, v in value.items() if k not in ('matches', 'excerpts')}
         if isinstance(value, list):
@@ -106,7 +112,7 @@ def projection(service, state, inputs):
     with ExitStack() as locks:
         if managed:
             try:
-                db = locks.enter_context(service.rag()._db(write=True))
+                db = locks.enter_context(service.rag()._db())
                 if not authorize(service, db, state, managed.values()):
                     raise KnowledgeDenied('资料未授权发送至当前模型或已失效，请人工复核')
             except (RagError, sqlite3.Error, OSError):

@@ -12,7 +12,7 @@ const comparisons = {transition:'状态变化', conflict:'观测冲突', incompa
   unresolved:'缺少可比较的误差范围', unaligned:'观测时刻不同', shared_source:'来源重叠', corroborated:'独立来源印证'};
 const gaps = {...comparisons, stale:'读数已过期', invalid:'观测质量无效', alarm_unchecked:'待核查告警',
   uncorroborated_alarm:'告警缺少独立印证', item_limit:'证据额度不足，读数未全部返回',
-  sensor_unavailable:'来源不可用', no_samples:'没有匹配的读数'};
+  latest_unchecked:'尚未核对最新读数', sensor_unavailable:'来源不可用', no_samples:'没有匹配的读数'};
 const label = m => metrics[m.metric] || m.metric;
 const reading = m => (values[m.normalized_value] ?? m.normalized_value) + (m.normalized_unit ? ' ' + m.normalized_unit : '');
 const freshness = m => m.quality !== 'valid' ? '质量无效' : m.freshness === 'fresh' ? '有效期内' : '已过期';

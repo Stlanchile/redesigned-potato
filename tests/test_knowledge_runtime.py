@@ -14,7 +14,7 @@ from agent_runtime.runtime import Runtime, limits
 from incident_agents.contracts import STRING, object_schema
 from roadwatch_config import load
 from roadwatch_evaluation.knowledge import ENDPOINT, permit, prepare
-from roadwatch_evaluation.knowledge_workflow import DOCUMENT, build, decision
+from roadwatch_evaluation.knowledge_workflow import DOCUMENT, action, build, decision
 from roadwatch_evaluation.sensors import incident, stopped
 from robot_gateway import RobotConfig
 from server import RoadWatchServer
@@ -42,8 +42,17 @@ class Operational(unittest.TestCase):
     def start(self, scenario='valid'):
         def model(name, state):
             def choose(_, inputs, schema, images):
+                if name == 'summarize':
+                    self.summary = inputs
+                    return dict(overview='验收', lesson=dict(
+                        title='记录', body='复核图像', evidence_refs=[state['evidence_id']]))
                 if not inputs['knowledge']:
                     kind, payload = 'knowledge_request', {'query': '红灯'}
+                elif scenario == 'uncited':
+                    cited, other = sorted(inputs['knowledge'], key=lambda item: item['id'], reverse=True)
+                    kind, payload = decision(dict(inputs, knowledge=[cited]), 'valid')
+                    payload['findings'] = [other['text']]
+                    payload['steps'][0]['completion_check'] = other['text']
                 elif scenario == 'contradiction':
                     kind = 'knowledge_conflict'
                     payload = dict(
@@ -54,6 +63,11 @@ class Operational(unittest.TestCase):
                     )
                 else:
                     kind, payload = decision(inputs, scenario)
+                    if state['fixture']:
+                        payload.pop('finding_support')
+                        for step in payload['steps']:
+                            step.pop('knowledge_refs')
+                            step.pop('evidence_refs')
                 return dict(result=dict(kind=kind, text='synthetic', payload=payload))
 
             return choose
@@ -191,6 +205,57 @@ class Operational(unittest.TestCase):
         with self.assertRaises(KnowledgeDenied):
             with dispatch(dict(knowledge=[dict(refs[0], text='forged')])):
                 self.fail('Altered record')
+
+    def test_uncited_prose_stays_local_after_revocation(self):
+        text = '红灯资料只供初次研判'
+        other = prepare(self.store, dict(DOCUMENT, document_id='ENG-OTHER', body=text))
+        permit(self.store, other)
+        plan = self.start('uncited')['work_order']['plan']
+        self.assertEqual(plan['findings'], [text])
+        self.assertEqual(plan['knowledge_refs'], [self.key + '#s1'])
+        self.store.transition(other, 'revoke', 'admin', 'changed', purpose='model')
+        for name in ('approve', 'acknowledge', 'feedback', 'accept'):
+            result = action(self.rt, self.sid, name)
+        self.assertEqual(result['status'], 'completed')
+        self.assertNotIn(text, str(self.summary))
+        self.assertEqual(self.summary['knowledge'][0]['text'], DOCUMENT['body'])
+        self.assertIn(text, self.rt.records(self.sid, 'report')['report_markdown'])
+
+    def test_pending_model_response_allows_revocation_before_retry(self):
+        self.start()
+        state = self.state()
+        refs = next(m['payload']['excerpts'] for m in state['messages'] if m['kind'] == 'knowledge_result')
+
+        def pending(request, timeout):
+            # The request has been handed off. Another connection must be able
+            # to commit a revocation even if the response never arrives.
+            self.store.transition(self.key, 'revoke', 'admin', 'changed', purpose='model')
+            raise TimeoutError()
+
+        opener = Mock(side_effect=pending)
+        provider = Multimodal('analysis', Mock(), opener, self.settings,
+                              project=lambda inputs: projection(self.rt, state, inputs))
+        with patch('agent_runtime.provider.time.sleep'), self.assertRaises(KnowledgeDenied):
+            provider('system', dict(knowledge=refs), object_schema(note=STRING), {})
+        opener.assert_called_once()
+
+    def test_engineering_fixture_requires_demo_profile_and_model_permission(self):
+        self.evidence, record, _ = incident(self.root)
+        self.event = record['event_id']
+        self.store.transition(self.key, 'withdraw', 'admin', 'demo only')
+        key = prepare(self.store, dict(DOCUMENT, document_id='ENG-FIXTURE', fixture=True))
+        permit(self.store, key)
+        self.assertEqual(self.start()['status'], 'waiting_human')
+        state = self.state()
+        refs = next(m['payload']['excerpts'] for m in state['messages'] if m['kind'] == 'knowledge_result')
+        self.assertEqual(refs[0]['id'], key + '#s1')
+        with patch.object(self.store, 'allow_fixtures', False), self.assertRaises(KnowledgeDenied):
+            with projection(self.rt, state, dict(knowledge=refs)):
+                self.fail('Production profile')
+        self.store.transition(key, 'revoke', 'admin', 'changed', purpose='model')
+        with self.assertRaises(KnowledgeDenied):
+            with projection(self.rt, state, dict(knowledge=refs)):
+                self.fail('No grant')
 
     def test_registered_demo_and_model_ids_never_grant_field_applicability(self):
         state = initial_state('example', self.evidence.incident_record(self.event), limits(self.settings))

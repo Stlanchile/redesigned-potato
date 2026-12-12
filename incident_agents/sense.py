@@ -2,7 +2,7 @@
 
 from .contracts import (
     SOURCES, STRING, ContractError, EvidenceQuery, EvidenceReader, EvidenceUnavailable,
-    IncidentContext, Message, Observation, choices, instant, object_schema, reply, validate,
+    IncidentContext, Message, Observation, choices, object_schema, reply, validate,
 )
 
 
@@ -71,7 +71,7 @@ def sense_turn(context: IncidentContext, incoming: Message,
                 gaps.append({'source': query.source, 'status': 'missing',
                              'detail': '来源未提供测量时间，无法确认查询范围'})
                 continue
-            if not instant(query.start) <= instant(reading.observed_at) <= instant(query.end):
+            if not query.contains(reading.observed_at):
                 gaps.append({'source': query.source, 'status': 'stale',
                              'detail': '读数超出请求时间窗口'})
                 continue

@@ -98,8 +98,8 @@ class Multimodal:
             usage = {}
             retry_after = 0
             try:
-                # Hold the revision transaction through dispatch, never across
-                # journal writes, retry backoff or response processing.
+                # Reauthorize and serialize each attempt in one snapshot. The
+                # opener can block until response headers arrive.
                 with self.project(inputs) if self.project else nullcontext(inputs) as safe:
                     if self.url != config['model.base_url'].rstrip('/') or not allowed(config, 'model'):
                         raise ModelError('data_policy_denied')
@@ -107,8 +107,7 @@ class Multimodal:
                         safe = strip_history(safe)
                     parts[0]['text'] = json.dumps(safe, ensure_ascii=False)
                     request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
-                    response = self.open(request, timeout=timeout)
-                with response as opened:
+                with self.open(request, timeout=timeout) as opened:
                     raw = opened.read(1_000_001)
                 if len(raw) > 1_000_000:
                     raise ModelError('invalid_response')

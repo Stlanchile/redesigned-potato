@@ -92,7 +92,7 @@ python -m roadwatch_rag release ENG-EXAMPLE@2 --supersedes ENG-EXAMPLE@1 --actor
 python -m roadwatch_rag withdraw ENG-EXAMPLE@2 --actor 管理员 --reason 暂停使用并复核来源
 ```
 
-发布、替代和撤回在同一事务内更新检索资格。未生效、到期、已替代或撤回的版本不能支持新决策。历史报告始终展示原引用。模型报告矛盾时走人工复核，只有操作席和管理员能改变资料治理状态。
+发布、替代和撤回在同一事务内更新检索资格。替代版本必须在操作当天（UTC）有效。未生效或已过期的新版会被拒绝，旧版状态保持不变。待新版生效后须重新执行替代命令。已替代或撤回的版本不能支持新决策。历史报告始终展示原引用。模型报告矛盾时走人工复核，只有操作席和管理员能改变资料治理状态。
 
 ## 检索、传输与研判
 
@@ -109,6 +109,8 @@ python -m roadwatch_rag index --vectors
 python -m roadwatch_rag revoke ENG-EXAMPLE@1 --purpose embedding --actor 管理员 --reason 索引授权终止
 python -m roadwatch_rag revoke ENG-EXAMPLE@1 --purpose model --actor 管理员 --reason 模型授权终止
 ```
+
+复盘时只将方案版本、演练标记、风险等级和引用编号传给模型，完整研判文字和步骤保留在本地工单及报告中。旧会话的受管全文引用（`#1`）须与迁移原文一致，且原修订已核验、发布、适用并获当前端点授权。核对通过后只传该引用的编号和演练标记。
 
 只有 `index --vectors` 会从知识 CLI 调用向量服务。按端点要求配置模型和凭据，详见 `.env.rag.example`。每批发送前核对授权和代次，全部成功后按端点和模型原子发布。普通 `index` 重建本地全文索引。向量索引过期或缺失不会扩大可用范围，现场检索不向向量服务发送查询。
 

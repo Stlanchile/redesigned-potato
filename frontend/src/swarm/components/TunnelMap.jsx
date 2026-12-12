@@ -131,11 +131,14 @@ export function TunnelMap({ spatial, locationFocus, task, selectedEvidenceId, on
     setMap(current => ({ ...current, request: { point: [node.x, node.y], scale: 1.42 } }));
   }, [selectNode]);
 
-  function focusLocation(id, reveal = false) {
+  function focusLocation(id, { reveal = false, incident = false } = {}) {
     const next = level === 'inspection' && localIds.has(id) ? 'inspection' : 'tunnel';
     if (!MapDataProvider.scene(next, primaryTunnelId).nodes.some(n => n.id === id)) return;
     const node = positionIn(next, primaryTunnelId, id, 1.12);
-    if (node) setSelection({ id, item: node });
+    if (!node) return;
+    const selection = { id, item: node };
+    if (incident) selection.event = task.live ? task.incidentId : node.incidentId;
+    setSelection(selection);
     if (reveal) {
       const rect = panel.current.getBoundingClientRect();
       if (rect.top < 0 || rect.bottom > innerHeight) panel.current.scrollIntoView({ block: 'nearest' });
@@ -152,7 +155,7 @@ export function TunnelMap({ spatial, locationFocus, task, selectedEvidenceId, on
     }
     onManual();
     if (locationFocus.facility) setLayers(current => ({ ...current, facilities: true }));
-    focusLocation(locationFocus.facility || locationFocus.id, locationFocus.reveal);
+    focusLocation(locationFocus.facility || locationFocus.id, { reveal: locationFocus.reveal });
   }, [locationFocus]);
 
   useLayoutEffect(() => {
@@ -289,9 +292,7 @@ export function TunnelMap({ spatial, locationFocus, task, selectedEvidenceId, on
         }} locateEvent={() => {
           onManual();
           if (metric && taskNode) return showMetric(task.nodeId);
-          if (!task.nodeId || !MapDataProvider.scene('tunnel', primaryTunnelId).nodes.some(n => n.id === task.nodeId)) return;
-          const node = positionIn(level === 'inspection' ? 'inspection' : 'tunnel', primaryTunnelId, task.nodeId, 1.12);
-          setSelection({ id: node.id, item: node, event: task.live ? task.incidentId : node.incidentId });
+          focusLocation(task.nodeId, { incident: true });
         }} fullscreen={toggle} active={active} popup={popup}
           onPopup={name => {
             if (name === 'search') onManual();

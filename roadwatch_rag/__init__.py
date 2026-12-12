@@ -33,6 +33,7 @@ def answer_request(
     if legacy:
         hits = store.search(
             incoming.payload['query'],
+            context=context,
             exclude_incident_id=incoming.incident_id,
             include_fixture=include_fixture,
             require_corpus=require_corpus,

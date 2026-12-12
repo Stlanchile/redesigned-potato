@@ -15,7 +15,8 @@ from roadwatch_evaluation.__main__ import selected_suites
 from roadwatch_evaluation.common import OfflineEmbedder, dataset
 from roadwatch_evaluation.sensors import incident, request, run_case, stopped
 from roadwatch_rag import RagStore
-from roadwatch_sensors.fixture import fixture
+from roadwatch_sensors import SensorService
+from roadwatch_sensors.fixture import PHOTO_TIME, fixture, reading, source
 from roadwatch_spatial.dataset import binding_for
 from robot_gateway import Capture, RobotConfig, utc_now
 from test_incident_agents import model_output
@@ -71,7 +72,7 @@ class SensorRuntime(unittest.TestCase):
     def submit(self, action, refs=None):
         pending = self.rt.get_session(self.sid)['pending_action']
         body = dict(action_id=action, action=action, note='核验', evidence_refs=refs or [],
-                    **{k: pending[k] for k in ('interrupt_id', 'expected_version', 'work_order_id')})
+                    **{k: pending[k] for k in ('interrupt_id', 'expected_version', 'work_order_id') if k in pending})
         self.rt.resume_session(self.sid, body)
         self.rt.resume_session(self.sid, body)
         return stopped(self.rt, self.sid)
@@ -138,6 +139,45 @@ class SensorRuntime(unittest.TestCase):
         self.assertEqual(self.start()['status'], 'needs_review')
         gaps = self.seen[-1]['sensor_fusion']['gaps']
         self.assertTrue(any(g['kind'] == 'no_samples' and g.get('end') == first['end'] for g in gaps))
+
+    def test_short_window_cannot_hide_newer_conflict(self):
+        early = '2026-01-01T00:00:10Z'
+        self.raw['sources'] = [source(k, 'electricity', 'P04-CAB', 'current') for k in 'AB']
+        self.raw['observations'] = [
+            reading(k + str(i), k, 'current', 10 if k == 'B' and i else 1.2, 'A', at=at, uncertainty=0)
+            for k in 'AB' for i, at in enumerate([early, PHOTO_TIME])
+        ]
+        self.questions = [dict(request('P04-CAB', selector='current'), end=early)]
+        self.assertEqual(self.start()['status'], 'needs_review')
+        fusion = self.seen[-1]['sensor_fusion']
+        self.assertEqual([g['kind'] for g in fusion['gaps']], ['latest_unchecked'] * 2)
+        self.assertFalse(any(f['current'] for f in fusion['facts']))
+        self.assertFalse(any(c['kind'] == 'corroborated' for c in fusion['comparisons']))
+
+    def test_batch_unavailable_reassessment_retries_without_resetting_budgets(self):
+        with patch.object(SensorService, 'resolve', return_value=None):
+            self.assertEqual(self.start()['status'], 'needs_review')
+        self.assertIn('batch_unavailable', str(self.seen[-1]['sensor_fusion']['gaps']))
+        self.assertEqual(self.submit('reassess')['status'], 'waiting_human')
+        self.assertEqual(self.seen[-1]['remaining_evidence_requests'],
+                         self.seen[0]['remaining_evidence_requests'] - 2)
+        self.assertFalse(self.seen[-1]['sensor_fusion']['gaps'])
+        self.assertNotIn('batch_unavailable', str(self.seen[-1]))
+        self.assertIn('batch_unavailable', str(self.rt.records(self.sid, 'messages')))
+
+    def test_equivalent_retry_clears_only_matching_window(self):
+        original = SensorService.resolve
+        self.questions = ['alarm', dict(request('P04-CAB'), end=PHOTO_TIME.replace('Z', '.0Z'))]
+        calls = []
+
+        def transient(service, state):
+            calls.append(state)
+            return original(service, state) if len(calls) > 1 else None
+
+        with patch.object(SensorService, 'resolve', transient):
+            self.assertEqual(self.start()['status'], 'waiting_human')
+        self.assertFalse(self.seen[-1]['sensor_fusion']['gaps'])
+        self.assertNotIn('batch_unavailable', str(self.seen[-1]))
 
     def test_bad_selector_is_never_journaled_or_echoed_to_model(self):
         self.questions = ['/private/local-file']

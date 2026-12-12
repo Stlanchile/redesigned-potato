@@ -20,7 +20,7 @@ from incident_agents.contracts import ContractError, Message, instant, reply
 from roadwatch_config import load
 from roadwatch_config.provider import allowed
 from roadwatch_missions.store import binding
-from roadwatch_sensors import SensorService
+from roadwatch_sensors import SensorService, correlate
 from roadwatch_spatial import SpatialService
 from robot_gateway import utc_now
 
@@ -350,7 +350,8 @@ class Runtime:
             def local(instructions, inputs, schema, images):
                 audit('started', {'model': 'mock_model'})
                 with projection(self, state, inputs) as safe:
-                    return self.models(name, state)(instructions, safe, schema, images)
+                    model = self.models(name, state)
+                return model(instructions, safe, schema, images)
             return local
 
         settings = self.settings
@@ -556,9 +557,15 @@ class Runtime:
                 plan = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])['plan']
                 if not decision_valid(self, locks, state, plan):
                     raise Conflict(STALE)
-            if (action in ('approve', 'accept') and state.get('sensor_pin')
-                    and (not self.sensors or not self.sensors.resolve(state))):
-                raise Conflict('绑定的传感记录不可用，请恢复原批次或转人工复核')
+            if action in ('approve', 'accept') and state.get('sensor_pin'):
+                batch = self.sensors.resolve(state) if self.sensors else None
+                if not batch:
+                    raise Conflict('绑定的传感记录不可用，请恢复原批次或转人工复核')
+                # Orders drafted by older versions could omit newer readings.
+                records = {o['id']: o for (raw,) in db.execute('SELECT body FROM messages WHERE sid=?', (sid,))
+                           for o in json.loads(raw)['payload'].get('observations', [])}
+                if correlate(state['sensor_pin'], records.values(), (), batch=batch)['gaps']:
+                    raise Conflict('传感核查尚未完成，请转人工复核')
             if refs:
                 at = db.execute(
                     "SELECT at FROM events WHERE sid=? AND type='approval.required' ORDER BY seq DESC LIMIT 1",

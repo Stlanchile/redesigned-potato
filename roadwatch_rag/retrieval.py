@@ -120,13 +120,18 @@ def lexical(db, query, keys, limit):
 
 
 class Retrieval(Governance):
-    def _eligible(self, db, context, include_fixture=False, exclude_incident_id=None, *, browse=False):
+    def _eligible(self, db, context, include_fixture=False, exclude_incident_id=None, *, browse=False,
+                  revisions=None):
         eligible, excluded = {}, {}
-        for row in db.execute(
+        sql = (
             'SELECT r.*,d.incident_id FROM revisions r JOIN documents d USING(document_id,version) '
-            "WHERE r.state='released' AND (d.fixture=0 OR ?)",
-            (include_fixture and self.allow_fixtures,),
-        ):
+            "WHERE r.state='released' AND (d.fixture=0 OR ?)"
+        )
+        params = [include_fixture and self.allow_fixtures]
+        if revisions is not None:
+            sql += ' AND r.revision IN (SELECT value FROM json_each(?))'
+            params.append(json.dumps(sorted(revisions)))
+        for row in db.execute(sql, params):
             key = row['revision']
             if status(row) != 'released' or (
                 exclude_incident_id and row['incident_id'] == exclude_incident_id
@@ -219,14 +224,41 @@ class Retrieval(Governance):
                 fixture=bool(row['fixture']),
             )
 
-    def valid(self, db, excerpts, context, *, endpoint=None, require_permission=False):
-        eligible, _ = self._eligible(db, context)
+    def valid(self, db, excerpts, context, *, endpoint=None, require_permission=False,
+              include_fixture=False, legacy=False, exclude_incident_id=None):
+        excerpts = list(excerpts)
+        keys = {item['id'].rpartition('#')[0] for item in excerpts}
+        eligible, _ = self._eligible(db, context, include_fixture, exclude_incident_id, revisions=keys)
         for item in excerpts:
-            chunk = db.execute('SELECT * FROM chunks WHERE id=?', (item['id'],)).fetchone()
-            if not chunk or chunk['revision'] not in eligible:
+            key, _, section = item['id'].rpartition('#')
+            if key not in eligible:
                 return False
-            row, _ = eligible[chunk['revision']]
-            if item != citation(row, chunk):
+            row, _ = eligible[key]
+            if legacy and section == '1':
+                # Pre-section sessions pinned the entire approved document. Verify
+                # it against the migrated, sealed revision without re-sending it.
+                if json.loads(row['extraction'])['format'] != 'legacy':
+                    return False
+                original = db.execute(
+                    "SELECT body FROM documents WHERE document_id=? AND version=? AND status='approved'",
+                    (row['document_id'], row['version']),
+                ).fetchone()
+                if not original:
+                    return False
+                meta = details(row)
+                expected = dict(id=key + '#1', document_id=row['document_id'], version=str(row['version']),
+                                text=meta['title'] + '\n' + original['body'], fixture=meta['fixture'],
+                                source=meta['source'])
+            else:
+                chunk = db.execute('SELECT * FROM chunks WHERE id=? AND revision=?', (item['id'], key)).fetchone()
+                if not chunk:
+                    return False
+                expected = citation(row, chunk)
+                if legacy:
+                    expected = {k: expected[k] for k in ('id', 'document_id', 'version', 'text', 'source', 'fixture')}
+            if legacy and 'source' not in item:
+                expected.pop('source')
+            if item != expected:
                 return False
             if require_permission and not self.permitted(db, row, 'model', endpoint):
                 return False

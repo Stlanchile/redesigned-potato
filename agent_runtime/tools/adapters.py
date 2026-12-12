@@ -109,7 +109,7 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
             legacy = ctx.state.get('knowledge_policy') != 2
             answer = answer_request(service.rag(), ctx.message, include_fixture=ctx.state['fixture'],
                                     legacy=legacy, require_corpus=legacy,
-                                    context=None if legacy else scope(service, ctx.state))
+                                    context=scope(service, ctx.state))
         except IndexNotReady:
             return Result('unavailable', '知识索引尚未初始化', reason='index_not_ready')
         except NoEligibleKnowledge:

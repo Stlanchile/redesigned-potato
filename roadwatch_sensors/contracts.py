@@ -1,6 +1,7 @@
 """Closed v1 wire format. Only validated, bounded values can become model evidence."""
 from dataclasses import asdict, dataclass
 from decimal import Decimal
+from functools import cached_property
 from graphlib import TopologicalSorter
 import hashlib
 import json
@@ -125,13 +126,17 @@ class Reading:
     roots: tuple[str, ...]
     valid_until_ns: int
 
+    @cached_property
+    def observed_ns(self):
+        return time_ns(self.observed_at)
+
     def row(self, digest):
         return (digest, self.observation_id, self.source.source_id, self.native_id,
-                self.source.asset_id, time_ns(self.observed_at), canonical(asdict(self)))
+                self.source.asset_id, self.observed_ns, canonical(asdict(self)))
 
     def project(self, pin):
         source = self.source
-        age = time_ns(pin['reference_time']) - time_ns(self.observed_at)
+        age = time_ns(pin['reference_time']) - self.observed_ns
         require(age >= 0)
         stale = time_ns(pin['reference_time']) > self.valid_until_ns
         status = 'invalid' if self.quality != 'valid' else 'stale' if stale else 'available'
@@ -195,6 +200,17 @@ class Batch:
     sources: tuple[Source, ...]
     readings: tuple[Reading, ...]
 
+    def latest(self, reference_time):
+        """Latest sample per stream, including invalid samples, before the incident."""
+        end = time_ns(reference_time)
+        latest = {}
+        for item in self.readings:
+            at = item.observed_ns
+            if 0 <= end - at <= 86400 * 10**9:
+                key = item.source.source_id, item.metric
+                latest[key] = max(at, latest.get(key, at))
+        return latest
+
     def pin(self, record):
         capture = record['source_capture_time']
         reference = capture or record['reported_at']
@@ -203,16 +219,18 @@ class Batch:
         alarms = {}
         for item in self.readings:
             key = item.source.source_id
-            coverage[key].append(item.observed_at)
-            if item.metric == 'alarm' and 0 <= end - time_ns(item.observed_at) <= 86400 * 10**9:
-                alarms[key] = max(item.observed_at, alarms.get(key, item.observed_at), key=time_ns)
+            coverage[key].append(item)
+            if item.metric == 'alarm' and 0 <= end - item.observed_ns <= 86400 * 10**9:
+                if key not in alarms or item.observed_ns >= alarms[key].observed_ns:
+                    alarms[key] = item
         sources = []
         for source in self.sources:
-            times = coverage[source.source_id]
+            items = coverage[source.source_id]
+            alarm = alarms.get(source.source_id)
             sources.append(dict(asdict(source), metrics=list(source.metrics),
-                                alarm_at=alarms.get(source.source_id),
-                                start=min(times, key=time_ns, default=None),
-                                end=max(times, key=time_ns, default=None)))
+                                alarm_at=alarm.observed_at if alarm else None,
+                                start=min(items, key=lambda r: r.observed_ns).observed_at if items else None,
+                                end=max(items, key=lambda r: r.observed_ns).observed_at if items else None))
         return dict(**self.binding, digest=self.digest, revision=self.revision,
                     catalog_version=CATALOG['version'], sources=sources, reference_time=reference,
                     time_basis='capture' if capture else 'report_context')

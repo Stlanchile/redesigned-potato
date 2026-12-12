@@ -14,8 +14,10 @@ app.on('window-all-closed',()=>{});
 app.on('quit',()=>rmSync(profile,{recursive:true,force:true}));
 const pause = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
-async function run() {
-  const child = spawn(process.env.PYTHON || '.venv/bin/python',['tests/swarm_live_fixture.py'],{
+async function run(station=false) {
+  const args = ['tests/swarm_live_fixture.py'];
+  if (station) args.push('--station-focus');
+  const child = spawn(process.env.PYTHON || '.venv/bin/python',args,{
     cwd:root,env:{...process.env,PYTHONPATH:root},stdio:['ignore','pipe','inherit']});
   const stopped = once(child,'exit');
   let win;
@@ -34,6 +36,17 @@ async function run() {
     };
     const btn = label=>'[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==='+JSON.stringify(label)+')';
     const click = async label=>{await wait(btn(label)+' && !'+btn(label)+'.disabled'); await js(btn(label)+'.click()');};
+    if (station) {
+      await win.loadURL(config.url+'/swarm.html?mode=live');
+      await click('启动会话');
+      await wait('!!document.querySelector("[data-location=P03][data-active=true]")');
+      await click('栅格地图');
+      await wait('!!document.querySelector(".rw-grid-raster") && !!document.querySelector("[data-asset=P03-DRAIN]")');
+      await js('document.querySelector(\'[aria-label="聚焦事件"]\').click()');
+      await wait('!!document.querySelector(".rw-map[data-level=tunnel][data-metric=false] [data-location=P03][data-active=true]")');
+      console.log('Station event focus from a grid containing only facilities passed.');
+      return;
+    }
     const enter = (label,value)=>js(`(() => {
       const el=document.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});
@@ -69,9 +82,29 @@ async function run() {
         writeFileSync(process.env.KNOWLEDGE_SHOTS+'-review-'+width+'.png',(await win.webContents.capturePage()).toPNG());
       }
     }
-    await js("document.querySelector('.rag-decision textarea').value='已逐段对照演练原文'");
+    await js("document.querySelectorAll('.rag-document > summary')[1].click()");
+    await wait("document.querySelectorAll('.rag-decision textarea').length === 2");
+    await js(`(() => {
+      document.querySelectorAll('.rag-decision textarea').forEach(el => el.value='已逐段对照演练原文');
+      const fetchRequest = window.fetch;
+      window.fetch = async (url, init) => {
+        const response = await fetchRequest(url, init);
+        if (url === '/api/knowledge/documents') {
+          window.fetch = fetchRequest;
+          await response.clone().json();
+          await new Promise(resolve => window.releaseReviewList = resolve);
+        }
+        return response;
+      };
+    })()`);
     await click('已核对提取内容，审核通过');
-    await wait("document.querySelector('.rag-document summary')?.textContent.includes('待核验')");
+    await wait('!!window.releaseReviewList');
+    await js("document.querySelectorAll('.rag-decision .teal')[1].click()");
+    const bothApproved = "[...document.querySelectorAll('.rag-document > summary')].filter(el=>el.textContent.includes('待核验')).length === 2";
+    await wait(bothApproved);
+    await js('window.releaseReviewList()');
+    await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+    assert(await js(bothApproved));
     await js("document.querySelector('.rag-document summary').click()");
     await wait("!!document.querySelector('.rag-decision textarea')");
     await js("document.querySelector('.rag-decision textarea').value='演练矛盾条款';document.querySelector('.rag-decision input').value='ENG-UI@2'");
@@ -208,4 +241,4 @@ async function run() {
     await stopped;
   }
 }
-app.whenReady().then(run).then(()=>app.quit(),err=>{console.error(err);app.exit(1)});
+app.whenReady().then(()=>run()).then(()=>run(true)).then(()=>app.quit(),err=>{console.error(err);app.exit(1)});

@@ -381,6 +381,8 @@ class Governance:
                         "SELECT * FROM revisions WHERE document_id=? AND state='released'",
                         (row['document_id'],),
                     ).fetchone()
+                    if prior and status(dict(row, state='released')) != 'released':
+                        raise ReviewConflict('Replacement must be effective on the release date')
                     if prior and not other:
                         other = prior['revision']
                         self._conflict(db, row, other, actor, reason)

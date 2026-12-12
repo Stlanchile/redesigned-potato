@@ -3,6 +3,8 @@ from collections import defaultdict
 from decimal import Decimal
 from itertools import combinations
 
+from incident_agents.contracts import sensor_key
+
 from .contracts import time_ns
 
 
@@ -28,27 +30,22 @@ def compare(left, right):
     return 'corroborated'
 
 
-def correlate(pin, records, results):
+def correlate(pin, records, results, *, batch=None):
     facts, comparisons, uncertainties, gaps = [], [], [], []
     series = defaultdict(list)
     by_condition = defaultdict(list)
     current = set()
-    checked = {}
-    for result in results:
+    latest_by_stream = batch.latest(pin['reference_time']) if batch else {}
+    checked = {sensor_key(r['tool'], r['data']): r for r in results if r['tool'].startswith('sensor.')}
+    for result in checked.values():
         tool = result['tool']
-        if not tool.startswith('sensor.'):
-            continue
         data = result['data']
-        key = (tool, data.get('selector'), data.get('start'), data.get('end'))
-        if result['outcome'] == 'success':
-            checked.pop(key, None)
-        elif result['outcome'] != 'conflict':
-            checked[key] = result['reason'] or result['outcome']
+        if result['outcome'] not in ('success', 'conflict'):
+            gaps.append(dict(kind=result['reason'] or result['outcome'], tool=tool,
+                             selector=data.get('selector'), start=data.get('start'), end=data.get('end')))
         gaps.extend(data.get('source_gaps', []))
         if data.get('truncated'):
             gaps.append(dict(kind='item_limit', tool=tool))
-    for (tool, selector, start, end), kind in checked.items():
-        gaps.append(dict(kind=kind, tool=tool, selector=selector, start=start, end=end))
     if pin['time_basis'] == 'report_context':
         uncertainties.append(dict(kind='capture_time_unknown'))
     for record in records:
@@ -68,9 +65,11 @@ def correlate(pin, records, results):
         if latest and not any(time_ns(r['observed_at']) == time_ns(latest) for r in series.get(
                 (source['asset_id'], 'alarm', source['source_id']), ())):
             gaps.append(dict(kind='alarm_unchecked', source_id=source['source_id']))
-    for (asset, metric, _), items in series.items():
+    for (asset, metric, source), items in series.items():
         items.sort(key=lambda r: (time_ns(r['observed_at']), r['id']))
-        latest = time_ns(items[-1]['observed_at'])
+        latest = latest_by_stream.get((source, metric))
+        if latest != time_ns(items[-1]['observed_at']):
+            gaps.append(dict(kind='latest_unchecked', source_id=source, metric=metric))
         previous = None
         for r in items:
             at = time_ns(r['observed_at'])

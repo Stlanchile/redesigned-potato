@@ -41,6 +41,22 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(case['case_id']), TemporaryDirectory() as root:
                 self.assertTrue(run_case(case, root)['passed'])
 
+    def test_event_cursor_skips_managed_tail_and_sees_next_public_event(self):
+        s = self.s
+        prior, _ = s.store.report(capture(s.store), META)
+        s.start()
+        s.abnormal()
+        page, cursor, more = s.store.event_page(0, 1)
+        self.assertEqual([e['id'] for e in page], [prior['id']])
+        self.assertFalse(more)
+        self.assertEqual(cursor, 2)
+        self.assertEqual(s.store.event_page(1, 1), ([], cursor, False))
+        self.assertEqual(s.store.event_page(99, 1), ([], 99, False))
+        following, _ = s.store.report(capture(s.store), META)
+        page, _, more = s.store.event_page(cursor, 1)
+        self.assertFalse(more)
+        self.assertEqual([e['id'] for e in page], [following['id']])
+
     def test_lazy_and_concurrent_creation_and_capture(self):
         s = self.s
         self.assertEqual(s.service.read()['missions'], [])

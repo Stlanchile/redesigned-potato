@@ -59,11 +59,11 @@
     const query = new URLSearchParams(location.search);
     let login=false;
     let mission, list=[], catalogs={}, target, pending=[], generation=0, controller, busy=false, retry;
-    let editing=false, draft, offset=0, reference;
+    let editing=false, draft, offset=0, reference, saved;
     const find = selector => root.querySelector(selector);
     const camera = root.parentElement.querySelector('[data-camera="capture"]');
     const legacy = root.parentElement.querySelector('[data-camera="evidence"]');
-    const selected = () => mission?.status==='active' && !editing;
+    const selected = () => mission?.status==='active' && !editing && !saved;
     const photoLabel = photo => time(photo.received_at)+' · '+photo.evidence_id.slice(-8);
     const active = () => root.isConnected && !controller?.signal.aborted;
     function message(value, error=false) {
@@ -102,6 +102,7 @@
       }
       mission=detail;
       editing=false;
+      saved=null;
       if (id) {
         target ||= mission.targets.find(t=>!t.covered)?.target_id || mission.targets[0].target_id;
         const url = new URL(location.href);
@@ -273,20 +274,21 @@
         await fn();
       } catch (error) {
         if (error.name!=='AbortError' && root.isConnected) {
-          if (!catalogs.exercise || error.status===403) {
+          if (saved || !catalogs.exercise || error.status===403) {
             if (error.status===403) {
               try {
                 const info=await request('/api/runtime/capabilities',null,controller.signal);
                 login=info.authentication.mode==='session';
               } catch { /* The service may also be offline. */ }
             }
-            root.innerHTML='<h1>巡检任务中心</h1><div role="status"></div>'+row(button('refresh','重试')+
+            root.innerHTML='<h1>巡检任务中心</h1><div role="status"></div>'+row(button('refresh',saved?'刷新任务':'重试')+
               (login?'<a href="/auth/login?next=missions">操作员登录</a>':''));
-            mission=null;
+            if (error.status===403) mission=null;
             setCamera();
           }
-          message(error.status===403 ? '查看服务端任务需要操作员授权。' :
-            (error.message || '任务服务不可用')+(error.status===409?' 请刷新后核对。':''),true);
+          const detail=error.status===403 ? '查看服务端任务需要操作员授权。' :
+            (error.message || '任务服务不可用')+(error.status===409?' 请刷新后核对。':'');
+          message((saved ? saved.notice+' 刷新失败，请重新加载。' : '')+detail,true);
         }
       } finally {
         busy=false;
@@ -303,6 +305,8 @@
       const result=await request(path,{...input,action_id:retry.id},controller.signal);
       retry=null;
       if (!active()) return;
+      // Acknowledged writes are complete. Recovery retries only the reads.
+      saved={id:result.mission_id,notice};
       if (resource==='captures') draft.photos.push(result.evidence_id);
       if (resource==='observations') draft=null;
       await load(result.mission_id,notice);
@@ -312,7 +316,7 @@
       const form=new FormData(find('[data-im-form=observe]'));
       draft={...Object.fromEntries(form),photos:form.getAll('photo')};
       return save('captures',{target_id:target},'已保存任务原图，请登记观察。')
-        .finally(()=>{draft=null;});
+        .finally(()=>{if (!saved) draft=null;});
     }
     window.captureMissionTarget=()=>{
       if (!root.isConnected) return false;
@@ -341,7 +345,7 @@
           case 'new': return edit(null);
           case 'edit': return edit(mission);
           case 'back': editing=false; return render();
-          case 'refresh': return load(mission?.mission_id);
+          case 'refresh': return load(saved?.id ?? mission?.mission_id,saved?.notice);
           case 'capture': return capture();
           case 'previous': return past(offset-50,reference);
           case 'next': return past(offset+50,reference);
@@ -397,9 +401,16 @@
     };
   }
 
-  let unmount;
+  let unmount, mounted;
   window.mountInspectionMissions = root => {
+    // Chart and map changes rebuild the tunnel view. Preserve the active
+    // form, pending requests and camera binding until we leave the view.
+    if (root && mounted) {
+      if (root!==mounted) root.replaceWith(mounted);
+      return;
+    }
     unmount?.();
+    mounted=root;
     unmount=root ? mount(root) : null;
   };
 })();

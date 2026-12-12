@@ -175,6 +175,28 @@ class Governance(unittest.TestCase):
         meta.write_text(json.dumps(dict(DOCUMENT, version=2)))
         self.assertEqual(command('import', meta, '--actor', 'operator')['revision'], 'ENG-WORK@2')
 
+    def test_authorization_checks_only_the_cited_revisions(self):
+        key = prepare(self.store, DOCUMENT)
+        permit(self.store, key)
+        prepare(self.store, dict(DOCUMENT, document_id='ENG-OTHER'))
+        cited = self.store.resolve(key + '#s1')
+        with self.store._db() as db, patch.object(self.store, 'intact', wraps=self.store.intact) as intact:
+            self.assertTrue(self.store.valid(db, [cited], DOCUMENT['scope'],
+                                             endpoint=ENDPOINT, require_permission=True))
+            self.assertEqual([call.args[1]['revision'] for call in intact.call_args_list], [key])
+            self.assertFalse(self.store.valid(db, [cited], {'locations': ['P03']}))
+
+    def test_inactive_replacement_preserves_the_current_release(self):
+        key = prepare(self.store, self.meta | dict(body='红灯复核'))
+        for version, dates in enumerate([dict(effective_from='2099-01-01'),
+                                         dict(effective_until='2000-01-01')], 2):
+            new = prepare(self.store, dict(self.meta, body='红灯修订', version=version,
+                                           lifecycle='verified', **dates))
+            with self.assertRaises(ReviewConflict):
+                self.store.transition(new, 'release', 'admin', 'replace', other=key)
+            self.assertEqual(self.store.inspect(new)['status'], 'verified')
+            self.assertEqual(self.store.search('红灯')[0]['id'], key + '#s1')
+
     def test_concurrent_reviews_supersession_and_conflict_resolution(self):
         key = prepare(self.store, self.meta | dict(body='红灯复核'))
         old = self.store.search('红灯')[0]
@@ -258,6 +280,16 @@ class Governance(unittest.TestCase):
         now = migrated.transition(key, 'release', 'admin', 'confirmed')
         self.assertNotEqual(before['digest'], now['digest'])
         self.assertEqual(migrated.search('红灯')[0]['id'], 'ENG-LEGACY@1#s1')
+        original = migrated.resolve(key + '#1')
+        section = migrated.resolve(key + '#s1')
+        compact = {k: section[k] for k in original}
+        with migrated._db() as db:
+            for item in (original, compact):
+                self.assertTrue(migrated.valid(db, [item], {}, legacy=True))
+                self.assertFalse(migrated.valid(db, [item], {}))
+                self.assertFalse(migrated.valid(db, [dict(item, text='changed')], {}, legacy=True))
+                self.assertFalse(migrated.valid(db, [item], {}, legacy=True, require_permission=True,
+                                                endpoint=ENDPOINT))
 
     def test_repeated_search_keeps_canonical_identity_and_rejects_changed_excerpts(self):
         prepare(self.store, self.meta | dict(body='红灯影像'))

@@ -68,15 +68,13 @@ def summary(data):
 
 def project_history(service, state, inputs):
     safe = strip_history(inputs)
-    if not state.get('mission_binding'):
-        return safe
-    # A model can echo history in its proposal. Never retransmit that prose in
-    # a later Summarize call, including after a policy change or a restart.
-    if 'plan' in safe and any(
-        m['payload'].get('operational_result', {}).get('tool') == TOOL for m in state['messages']
-    ):
+    # Proposal prose can echo any retrieved document or mission history, even
+    # sources omitted from the final citations. Keep the full plan local.
+    if 'plan' in safe:
         safe['plan'] = {k: v for k, v in safe['plan'].items()
                         if k in ('version', 'fixture', 'severity', 'evidence_refs', 'knowledge_refs')}
+    if not state.get('mission_binding'):
+        return safe
     if inputs.get('latest_message', {}).get('operational_result', {}).get('tool') == TOOL:
         safe.pop('latest_summary', None)
     # Recover the permitted copy only from the server's Sense messages.

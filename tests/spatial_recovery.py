@@ -26,6 +26,68 @@ finally:
 """
 
 
+def check_field_citation(source, data):
+    """Resume an actual pre-governance field order after re-authorizing its revision."""
+    from agent_runtime.runtime import Runtime
+    from evidence_store import EvidenceStore
+    from roadwatch_config import load
+    from roadwatch_evaluation.knowledge import ENDPOINT, permit
+    from roadwatch_evaluation.knowledge_workflow import action
+    from roadwatch_rag import RagStore
+    from test_swarm_runtime import model
+
+    script = """
+import sys
+from test_swarm_runtime import runtime, wait, META, JPEG, RobotConfig, Capture, utc_now
+rt = runtime(sys.argv[1])
+try:
+    rt.rag().import_reviewed(dict(document_id='ENG-LEGACY', version=1, category='guide',
+        title='配电检查', body='配电红灯复核', source='example'), 'synthetic')
+    rt.rag().build_index()
+    now = utc_now()
+    ref = rt.evidence.capture(RobotConfig(source='robot'), Capture('image/jpeg', JPEG, now, now, '/synthetic'))
+    event, _ = rt.evidence.report(ref['evidence_id'], dict(META, inspection_point_id='P04-CAB', mission_id='M'))
+    sid = rt.create_session(event['id'])
+    assert wait(rt, sid, 'waiting_human')['work_order']['plan']['knowledge_refs'] == ['ENG-LEGACY@1#1']
+    print(sid)
+finally:
+    rt.close()
+"""
+    sid = subprocess.check_output(
+        [sys.executable, '-B', '-c', script, str(data)], cwd=source,
+        env={'PYTHONPATH': str(source) + ':' + str(source / 'tests')},
+    ).decode().strip()
+    key = 'ENG-LEGACY@1'
+    rag = RagStore(data / 'rag.db', trusted={'model': ENDPOINT})
+    for step in ('submit', 'approve'):
+        rag.transition(key, step, 'operator', 'synthetic')
+    rag.transition(key, 'verify', 'admin', 'synthetic',
+                   attestation=dict(scope={'all': True}, authority='test'))
+    rag.transition(key, 'release', 'admin', 'synthetic')
+    permit(rag, key)
+    settings = load(data, {}, {'model.base_url': ENDPOINT, 'model.trusted_base_url': ENDPOINT})
+    sent = []
+
+    def inspect_model(name, state):
+        def respond(instructions, inputs, schema, images):
+            sent.append(inputs)
+            return model(name, state)(instructions, inputs, schema, images)
+        return respond
+
+    rt = Runtime(data / 'swarm', EvidenceStore(data / 'evidence'), lambda: rag,
+                 inspect_model, settings, local_embedding=True)
+    try:
+        for step in ('approve', 'acknowledge', 'feedback', 'accept'):
+            result = action(rt, sid, step)
+        assert result['status'] == 'completed'
+        assert sent[-1]['knowledge'] == [dict(id=key + '#1', fixture=False)]
+        assert '配电红灯复核' not in str(sent)
+        assert rt.records(sid, 'report')['citations'] == [rag.resolve(key + '#1')]
+        print('3dd1524 restored a reauthorized field citation without sending the legacy document')
+    finally:
+        rt.close()
+
+
 def check_baseline(source, folder):
     """Compare the portable benchmark with the actual archived vector-only reader."""
     from roadwatch_evaluation.common import dataset
@@ -88,6 +150,7 @@ def check(version, commit):
             archive.extractall(source, filter='data')
         if commit == '3dd1524':
             check_baseline(source, Path(tmp))
+            check_field_citation(source, Path(tmp) / 'field')
         sid, prior, events = json.loads(subprocess.check_output(
             [sys.executable, '-c', START, str(data)], cwd=source,
             env={'PYTHONPATH': str(source) + ':' + str(source / 'tests')},

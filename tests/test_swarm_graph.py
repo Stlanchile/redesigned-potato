@@ -9,7 +9,13 @@ from incident_agents.contracts import Observation
 
 class Services:
     def __init__(self):
+        self.evidence = self
         self.registry = build_registry(self)
+
+    def incident_record(self, incident):
+        if incident == CASE:
+            return dict(evidence_id=EVIDENCE, inspection_point_id=POINT, robot_id='TRON1-01',
+                        source_type='mock_robot', category='other')
 
     def observations(self, state):
         return (Observation(EVIDENCE, 'photo', EVIDENCE, POINT, None, 'test', True),)
@@ -70,6 +76,7 @@ def workflow(choose=None, *, risk='low', evidence=3, knowledge=3, store=None):
             inspection_point_id=POINT,
             risk_level=risk,
             source_type='mock_robot',
+            robot_id='TRON1-01',
         ),
         dict(evidence=evidence, knowledge=knowledge, tools=16),
     )

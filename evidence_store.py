@@ -373,8 +373,16 @@ class EvidenceStore:
             if db is None:
                 return [], after, False
             # Event rows are append-only. Their rowids already exist in V0.3 databases.
+            # Read the page and high-water mark from the same snapshot so a
+            # concurrent public event cannot be skipped behind a managed tail.
+            db.execute('BEGIN')
             rows = db.execute(SELECT + ' WHERE NOT managed AND evidence_events.rowid > ? ORDER BY evidence_events.rowid LIMIT ?',
                               (after, limit + 1)).fetchall()
             page = rows[:limit]
-            next_cursor = page[-1]['event_cursor'] if page else after
-            return [self._event(self._record(row)) for row in page], next_cursor, len(rows) > limit
+            more = len(rows) > limit
+            if more:
+                next_cursor = page[-1]['event_cursor']
+            else:
+                last = db.execute('SELECT max(rowid) FROM evidence_events').fetchone()[0]
+                next_cursor = max(after, last or 0)
+            return [self._event(self._record(row)) for row in page], next_cursor, more

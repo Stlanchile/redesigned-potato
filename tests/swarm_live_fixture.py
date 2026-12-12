@@ -2,6 +2,7 @@
 
 import json
 import signal
+import sys
 import tempfile
 from pathlib import Path
 from roadwatch_config import load
@@ -79,8 +80,13 @@ def run():
             now = utc_now()
             photo = rt.evidence.capture(config, Capture('image/jpeg', JPEG, now, now, '/synthetic', PHOTO_TIME))
             ref = photo['evidence_id']
-            event, _ = rt.evidence.report(ref, dict(META, inspection_point_id='P04-CAB', mission_id='M-04'))
-            path.write_text(json.dumps(fixture(binding_for(rt.evidence.get(ref)))))
+            point = 'P03' if '--station-focus' in sys.argv else 'P04-CAB'
+            event, _ = rt.evidence.report(ref, dict(META, inspection_point_id=point, mission_id='M-04'))
+            recording = fixture(binding_for(rt.evidence.get(ref)))
+            if point == 'P03':
+                assets = recording['registration']['assets']
+                recording['registration']['assets'] = {'P03-DRAIN': assets['P04-CAB']}
+            path.write_text(json.dumps(recording))
             rt.sensors.import_bytes(json.dumps(sensor_fixture(binding_for(rt.evidence.get(ref)))).encode())
             second = rt.evidence.capture(config, Capture('image/jpeg', JPEG, now, now, '/synthetic', PHOTO_TIME))
             other, _ = rt.evidence.report(second['evidence_id'], dict(META, inspection_point_id='P04-VENT', mission_id='M-05'))
@@ -102,7 +108,7 @@ def run():
                         url=url,
                         incident=event['id'],
                         review=review,
-                        point='P04-CAB', evidence=ref,
+                        point=point, evidence=ref,
                     )
                 ),
                 flush=True,
