@@ -169,9 +169,23 @@ def embedding_probe(settings, budget):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('service', choices=['model', 'embedding', 'all'])
+    parser.add_argument('service', choices=['model', 'embedding', 'all', 'network', 'robot', 'field', 'stability'])
+    parser.add_argument('--duration', type=int, default=600, help='Stability observation in seconds')
+    parser.add_argument('--interval', type=int, default=30, help='Seconds between stability samples')
+    parser.add_argument('--gateway-pid', type=int, help='Local gateway PID for optional CPU and RSS measurements')
     args = parser.parse_args()
     s = load()
+    if args.service in ('network', 'robot', 'field', 'stability'):
+        import roadwatch_field as field
+        if args.service == 'stability':
+            if args.duration < 1 or args.interval < 5:
+                parser.error('duration must be positive and interval at least five seconds')
+            return field.stability(s, args.duration, args.interval, args.gateway_pid)
+        config = field.RobotConfig.from_env(s)
+        reports = {name: probe(config) for name, probe in [('network', field.network), ('robot', field.robot)]
+                   if args.service in (name, 'field')}
+        print(json.dumps(reports, indent=2))
+        return int(any(r['status'] != 'passed' for r in reports.values()))
     budget = Budget(s['evaluation.max_calls'])
     results = {
         name: probe(s, budget)

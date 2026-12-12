@@ -177,12 +177,16 @@ def status_fields(data):
     if not isinstance(data, dict) or type(data.get('fresh')) is not bool:
         raise ValueError('invalid robot status (fresh must be a boolean)')
     result = {'fresh': data['fresh']}
-    for name in ('topic', 'codec', 'ros_format', 'last_error'):
+    for name in ('topic', 'codec', 'ros_format'):
         value = data.get(name)
         result[name] = (value[:500].encode('utf-8', errors='replace').decode('utf-8')
                         if isinstance(value, str) else None)
+    # Bridge errors can contain arbitrary paths, credentials or upstream URLs.
+    result['last_error'] = 'bridge_error' if data.get('last_error') else None
     for name in ('frames', 'rejected', 'frame_bytes', 'ros_version'):
         value = data.get(name)
+        if name == 'ros_version' and value in ('1', '2'):
+            value = int(value)
         result[name] = value if type(value) is int and 0 <= value < 2**63 else None
     for name in ('fps', 'age_s'):
         value = data.get(name)
@@ -259,6 +263,7 @@ class RobotGateway:
     def _request(self, path, mime):
         if self._stopped.is_set():
             raise OSError('robot gateway stopped')
+        # An origin-bound connection ignores environment proxies and never follows redirects.
         connection = http.client.HTTPConnection(self._origin.hostname, self._origin.port,
                                                 timeout=self.config.connect_timeout)
         upstream = response = None
@@ -306,6 +311,8 @@ class RobotGateway:
                 with self._request('/stream', STREAM_TYPE) as response:
                     if response.status != 200:
                         raise ValueError(f'robot stream returned HTTP {response.status}')
+                    if response.headers.get_content_type() != STREAM_TYPE:
+                        raise InvalidFrame('unexpected robot stream media type')
                     with self._changed:
                         self._stream_state, self._retry_at = 'streaming', None
                         self._connection_sequence = self._accepted
