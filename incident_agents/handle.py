@@ -54,6 +54,8 @@ def handle_turn(context: IncidentContext, incoming: Message) -> Message:
     if receipts and updated_at < instant(receipts[-1]['at']):
         raise ContractError('Work update predates the preceding receipt')
     refs = update['evidence_refs']
+    if any(ref.startswith('SN-') for ref in refs):
+        raise ContractError('Sensor readings cannot replace returned photographs')
     if len(set(refs)) != len(refs) or (update['action'] == 'feedback' and not refs):
         raise ContractError('Feedback requires distinct returned evidence references')
     order = {**prior, 'status': status, 'receipts': [*receipts, deepcopy(update)]}

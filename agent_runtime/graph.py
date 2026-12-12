@@ -9,6 +9,8 @@ from langgraph.types import interrupt
 
 from incident_agents import sense_turn, analysis_turn, handle_turn, summarize_turn
 from incident_agents.contracts import ContractError, IncidentContext, Message, reply
+from incident_agents.sense import evidence_records
+from roadwatch_sensors import correlate, remaining_items
 from .policy import review_reason
 from .tools import Context, Request
 
@@ -27,6 +29,7 @@ class IncidentState(TypedDict, total=False):
     robot_id: str
     tool_results: list[dict]
     spatial_pin: dict
+    sensor_pin: dict
 
 
 def initial_state(session, record, limits):
@@ -78,14 +81,25 @@ def build_graph(service, saver):
         events = []
         outcomes = list(state.get('tool_results', ()))
         observations = ()
+        readings = ()
         limits = state['limits']
         budgets = {}
         catalog = ()
+        pin = state.get('sensor_pin')
+        fusion = {}
 
         def invoke(tool, arguments=None, message=incoming):
             ctx = Context(state, name, message, events)
             result = service.registry.invoke(ctx, Request(tool, arguments or {}))
-            outcomes.append(dict(tool=tool, **result.public()))
+            projection = result.public()
+            if tool.startswith('sensor.'):
+                # Readings live in evidence bundles. Do not repeat them in every model request.
+                projection['data'] = {k: v for k, v in result.data.items()
+                                      if k in ('selector', 'truncated', 'start', 'end', 'source_gaps')}
+                if pin:
+                    projection['data'].update(selector=message.payload['question'], start=message.payload['start'],
+                                              end=message.payload['end'])
+            outcomes.append(dict(tool=tool, **projection))
             return result
 
         if name == 'sense':
@@ -96,7 +110,18 @@ def build_graph(service, saver):
             elif 'operation' in incoming.payload:
                 invoke(incoming.payload['operation'])
             else:
-                invoke('sensor.' + incoming.payload['source'])
+                readings = invoke('sensor.' + incoming.payload['source'], incoming.payload).observations
+        if pin and name in ('analysis', 'summarize'):
+            records = evidence_records(history)
+            if any(o['source'] != 'photo' for o in records.values()) and (
+                    not service.sensors or not service.sensors.resolve(state)):
+                if name == 'summarize':
+                    raise ContractError('绑定的传感记录不可用，请恢复原批次后重试')
+                reason = '绑定的传感记录不可用，需要人工复核'
+                review = reply(incoming, 'operator', 'needs_review', reason, dict(
+                    severity='unassessed', evidence_refs=[], gaps=[reason]))
+                return dict(messages=[*state['messages'], asdict(review)], review_reason=reason)
+            fusion = correlate(pin, records.values(), outcomes)
         if name == 'analysis':
             catalog = tuple(service.registry.discover('analysis', state))
             budgets = {
@@ -106,16 +131,22 @@ def build_graph(service, saver):
             }
             # Recheck SHA-256 and byte limits immediately before every vision call.
             observations = service.observations(state)
+            if pin:
+                budgets['sensor_items'] = remaining_items(state)
         context = IncidentContext(
             state['incident_id'], state['evidence_id'], state['location'], observations, history,
-            limits['evidence'], catalog, tuple(outcomes), budgets,
+            limits['evidence'], catalog, tuple(outcomes), budgets, fusion, pin or {},
         )
         reason = ''
         if name == 'sense':
-            result = sense_turn(context, incoming)
+            result = sense_turn(context, incoming, lambda query: readings)
         elif name == 'analysis':
             result = analysis_turn(context, incoming, service.model(name, state))
-            reason = review_reason(result, history, state)
+            reason = review_reason(result, history, state, fusion)
+            if pin and reason and result.kind in ('plan', 'no_action'):
+                result = reply(incoming, 'operator', 'needs_review', reason, dict(
+                    severity=result.payload['severity'], evidence_refs=result.payload['evidence_refs'],
+                    gaps=[reason]))
             if result.kind == 'evidence_request' and result.payload.get('source') == 'photo':
                 if invoke('photo.request', message=result).outcome != 'success':
                     raise ContractError('人工补拍申请无效')

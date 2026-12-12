@@ -63,11 +63,37 @@ async function run() {
     await wait("document.querySelector('.rw-map-inspector')?.textContent.includes("+JSON.stringify(config.incident)+")");
     const calls = () => js('[...document.querySelectorAll("[data-call]")].map(el=>el.dataset.call)');
     const seen = await calls();
-    assert.equal(seen.length, 6);
+    assert.equal(seen.length, 7);
     assert.equal(new Set(seen).size, seen.length);
-    assert.match(await js(`document.querySelector('[data-tool="incident.history"][data-outcome=failed]').textContent`), /service_error/);
-    assert.doesNotMatch(await js('document.body.textContent'), /private diagnostic/);
+    assert(await js(`!!document.querySelector('[data-tool="incident.history"][data-outcome=empty]')`));
     assert.match(await js(`document.querySelector('[data-tool="knowledge.search"]').textContent`), /版本/);
+    const sensor = 'document.querySelector(\'[data-tool="sensor.electricity"]\')';
+    assert.match(await js(sensor + ".querySelector('summary').textContent"),/电气.*成功.*有效期内/);
+    assert.match(await js(sensor + '.textContent'), /1200 mA.*1.2 A/);
+    assert.match(await js(sensor + '.textContent'), /合成.*±0.02/);
+    assert.equal(await js("document.querySelectorAll('a[href*=\"SN-\"]').length"),0);
+    await js(`document.querySelector('.rw-message [data-sensor-ref="SN-A1"]').click()`);
+    await wait("document.activeElement.id.endsWith('-SN-A1') && document.querySelector('.rw-sensor details').open");
+    assert(await js("!!document.querySelector('.rw-sensor-trend svg') && !!document.querySelector('[data-comparison=transition]')"));
+    await wait(`!!document.querySelector('[data-sensor-asset="P04-CAB"]')`);
+    if (process.env.SWARM_SENSOR_SCREENSHOT) {
+      await js("document.querySelector('.rw-sensor').scrollIntoView({block:'start'})");
+      await pause(350);
+      writeFileSync(process.env.SWARM_SENSOR_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
+    }
+    for (const width of [390,320]) {
+      win.setContentSize(width,840);
+      await wait('innerWidth === '+width);
+      await js(`document.querySelector('.rw-message [data-sensor-ref="SN-A1"]').click()`);
+      await pause(180);
+      const widths = await js(`[document.documentElement, ...document.querySelectorAll('.rw-thread,.rw-sensor,.rw-action-bar')]
+        .map(el => [el.clientWidth,el.scrollWidth])`);
+      assert(widths.every(([visible,content]) => content <= visible+1), JSON.stringify(widths));
+    }
+    win.setContentSize(1360,880);
+    await js(`document.querySelector('[data-sensor-asset="P04-CAB"]').click()`);
+    await wait(`!!document.querySelector('[data-asset="P04-CAB"][data-active=true]')`);
+    await click('示意图');
     await js(`document.querySelector('[data-tool="spatial.snapshot"] summary').click()`);
     await wait(`!!document.querySelector('[data-focus-asset="P04-CAB"]')`);
     await js(`document.querySelector('[data-focus-asset="P04-CAB"]').click()`);
@@ -103,6 +129,7 @@ async function run() {
     }
     await wait("document.querySelector('.rw-live').textContent.includes('会话结束') && document.querySelector('.rw-thread pre')");
     assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/演练操作/);
+    assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/传感观测.*[\s\S]*SN-A1/);
     if(process.env.SWARM_LIVE_SCREENSHOT) writeFileSync(process.env.SWARM_LIVE_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
     await js(`document.querySelector('[data-tool="spatial.snapshot"] summary').click();
       document.querySelector('[data-focus-asset="P04-CAB"]').click()`);
@@ -113,7 +140,25 @@ async function run() {
       history.dispatchEvent(new Event('change',{bubbles:true}));
     })()`);
     await wait('!document.querySelector(".rw-grid-raster, .rw-map-mode, [data-focus-asset], .rw-metric-track")');
-    console.log('Live SSE, refresh, approval, fresh Mock Robot feedback, acceptance and report passed.');
+    await wait('!document.querySelector(".rw-sensor, [data-sensor-ref]")');
+    await js(`(() => {
+      const history = document.querySelector('[aria-label="历史会话"]');
+      history.value = ${JSON.stringify(config.review)};
+      history.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+    await wait('!!document.querySelector(".rw-sensor[data-outcome=conflict]")');
+    await wait(btn('登记复核结论')+' !== undefined');
+    assert.match(await js(`document.querySelector('[data-tool="incident.history"][data-outcome=failed]').textContent`), /service_error/);
+    assert.doesNotMatch(await js('document.body.textContent'), /private diagnostic/);
+    assert.equal(await js(btn('审批')+' === undefined'),true);
+    const before = await js("document.querySelector('.rw-map-inspector')?.textContent");
+    await js("document.querySelector('.rw-sensor[data-outcome=empty] summary').click()");
+    assert.equal(await js("document.querySelector('.rw-sensor[data-outcome=empty] button')"),null);
+    assert.equal(await js("document.querySelector('.rw-map-inspector')?.textContent"),before);
+    await js("document.querySelector('.rw-sensor[data-outcome=conflict] summary').click()");
+    assert.equal(await js("document.querySelectorAll('[data-comparison=conflict] button').length"),2);
+    assert.equal(await js("document.querySelectorAll('.rw-sensor-trend').length"),0);
+    console.log('Live SSE, sensors, narrow layouts, map, review, approval, Mock feedback and report passed.');
   } finally {
     win?.close();
     if(child.exitCode===null) child.kill();

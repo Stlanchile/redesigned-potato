@@ -1,6 +1,8 @@
 # 路域智巡 · 隧道巡检与联动 V0.6.0
 
-### Live Swarm V0.9.0
+### Live Swarm V0.9.1
+
+Live 可为模拟事件绑定本地传感批次。智能体可核对原图、电气告警、环境与设备记录，冲突或缺少独立印证时转人工复核。默认关闭，运行 `.venv/bin/python -m roadwatch_diagnostics sensors` 可先做离线检查。[传感导入、研判演练与恢复](docs/sensors-v0.9.1.md)
 
 Replay 的团山隧道 P04 局部巡检可切换示意图和栅格地图，按记录时间查看合成轨迹与证据。Live 仅为明确绑定本地导出的模拟事件提供空间快照，实机保留人工点位。运行 `.venv/bin/python -m roadwatch_diagnostics spatial` 可离线检查。[空间数据、试用与验收](docs/spatial-v0.9.0.md)
 

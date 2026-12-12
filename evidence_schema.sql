@@ -53,4 +53,30 @@ CREATE TABLE IF NOT EXISTS evidence_spatial_v1 (
     x REAL NOT NULL, y REAL NOT NULL, yaw REAL NOT NULL,
     PRIMARY KEY (evidence_id, sha256, catalog_version, registration_revision)
 );
+
+CREATE TABLE IF NOT EXISTS sensor_batches_v1 (
+    digest TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL REFERENCES evidence_events(id),
+    batch_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    original BLOB NOT NULL,
+    sources TEXT NOT NULL,
+    UNIQUE (event_id, revision),
+    UNIQUE (event_id, batch_id)
+);
+
+CREATE TABLE IF NOT EXISTS sensor_observations_v1 (
+    digest TEXT NOT NULL REFERENCES sensor_batches_v1(digest),
+    observation_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    native_id TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    observed_ns INTEGER NOT NULL,
+    normalized TEXT NOT NULL,
+    PRIMARY KEY (digest, observation_id),
+    UNIQUE (digest, source_id, native_id)
+);
+CREATE INDEX IF NOT EXISTS sensor_asset_time ON sensor_observations_v1(digest, asset_id, observed_ns);
+CREATE INDEX IF NOT EXISTS sensor_source_time ON sensor_observations_v1(digest, source_id, observed_ns);
+CREATE INDEX IF NOT EXISTS sensor_time ON sensor_observations_v1(digest, observed_ns);
 COMMIT;

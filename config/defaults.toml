@@ -13,6 +13,9 @@ reconnect_max_delay = 15
 dataset_path = ""
 freshness_seconds = 2.0
 
+[sensors]
+enabled = false
+
 [evidence]
 max_image_bytes = 33554432
 data_dir = "data/evidence"

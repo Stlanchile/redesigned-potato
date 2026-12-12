@@ -46,7 +46,8 @@
 
 - session.created / started / failed / completed / cancelled 描述执行生命周期。
 - agent.started / message / handoff / completed / failed 和 graph.updated 描述真实业务节点与 Graph 的进展。agent.message.payload 就是现有 Message，包括 id、reply_to、sender、recipient、kind、text 与领域 payload。
-- tool.started / completed / unavailable / failed 描述只读证据、检索和归档工具。model.started / completed / failed 记录实际 Provider 尝试、模型名称和可用的 Token 用量。
+- tool.started / completed / unavailable / failed / rejected 描述只读证据、检索和归档工具。model.started / completed / failed 记录实际 Provider 尝试、模型名称和可用的 Token 用量。
+- [V0.9.1 传感工具](sensors-v0.9.1.md) 沿用 SSE v1。按 call_id 合并工具状态。data.observations 是有数量上限的观测，data.comparisons 和 data.gaps 记录支持编号和待核查项。evidence_bundle 中的 sensor_result 描述查询结果。含有传感记录的报告增加 sensor_refs 和 sensor_fusion。只有 source 为 photo 的观测可访问原图接口。没有传感上传或原批次下载接口。
 - evidence.loaded / requested / unavailable / created、knowledge.requested / retrieved / unavailable 携带证据来源、缺口或精确版本摘录。evidence.created 表示本次人工操作登记了新抓拍关联。
 - approval.required / received、workorder.created / updated、report.created、lesson.pending_review 对应中断与业务落库。
 - 会话可为 queued、running、waiting_human、waiting_evidence、needs_review、failed、completed、cancelled。resolved 是工单验收状态。实体设施是否恢复还需现场证据和工程确认。

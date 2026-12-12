@@ -23,6 +23,7 @@ from .graph import build_graph, initial_state
 from .provider import Multimodal, ModelError
 from roadwatch_config import load
 from roadwatch_spatial import SpatialService
+from roadwatch_sensors import SensorService
 from roadwatch_config.provider import allowed
 
 
@@ -54,6 +55,7 @@ class Runtime:
         self.path = root / 'operations.sqlite3'
         self.evidence, self.rag, self.models = evidence, rag, models
         self.spatial = SpatialService(self.settings, evidence)
+        self.sensors = SensorService(evidence, self.spatial) if self.settings['sensors.enabled'] else None
         self.lock = threading.RLock()
         self.pool = ThreadPoolExecutor(self.settings["swarm.workers"], thread_name_prefix='roadwatch')
         self.active = set()
@@ -75,7 +77,7 @@ class Runtime:
             """)
         self.conn = sqlite3.connect(root / 'checkpoints.sqlite3', check_same_thread=False)
         # The provider also enforces transmission policy at the actual network boundary.
-        self.registry = build_registry(self, robot, self, embedding_allowed=(
+        self.registry = build_registry(self, robot, self, sensors=self.sensors, embedding_allowed=(
             local_embedding or allowed(self.settings, 'rag')
         ))
         self.graph = build_graph(self, SqliteSaver(self.conn))
@@ -130,6 +132,10 @@ class Runtime:
             pin = self.spatial.pin(record)
             if pin:
                 state['spatial_pin'] = pin
+            if self.sensors:
+                sensor_pin = self.sensors.pin(record)
+                if sensor_pin:
+                    state['sensor_pin'] = sensor_pin
             db.execute(
                 "INSERT INTO sessions(id,incident,initial,status) VALUES(?,?,?,'queued')",
                 (sid, incident, json.dumps(state)),
@@ -506,14 +512,21 @@ class Runtime:
             state = json.loads(row['initial'])
             if self.settings.profile == 'production' and state['fixture']:
                 raise Conflict('生产环境禁止授权演练工单')
+            if (action in ('approve', 'accept') and state.get('sensor_pin')
+                    and (not self.sensors or not self.sensors.resolve(state))):
+                raise Conflict('绑定的传感记录不可用，请恢复原批次或转人工复核')
             if refs:
                 at = db.execute(
                     "SELECT at FROM events WHERE sid=? AND type='approval.required' ORDER BY seq DESC LIMIT 1",
                     (sid,),
                 ).fetchone()[0]
-                self.evidence.attach(
-                    db, row['incident'], refs, after=at, maximum=state['limits']['evidence_items']
-                )
+                maximum = state['limits']['evidence_items']
+                if state.get('sensor_pin'):
+                    sensor_ids = {o['id'] for (raw,) in db.execute('SELECT body FROM messages WHERE sid=?', (sid,))
+                                  for o in json.loads(raw)['payload'].get('observations', [])
+                                  if o['source'] != 'photo'}
+                    maximum -= len(sensor_ids) + int(action == 'supply_photo')
+                self.evidence.attach(db, row['incident'], refs, after=at, maximum=maximum)
                 for ref in refs:
                     self.emit(db, sid, 'evidence.created', {'id': ref, 'location': state['location']})
             if action == 'accept':

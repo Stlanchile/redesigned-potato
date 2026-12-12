@@ -192,7 +192,7 @@ const inspection = {
 };
 
 export const DemoTopologyProvider = { network, secondaryInfrastructure, alerts };
-export const ExistingTunnelProvider = { infrastructure, inspection, nodes: mainNodes };
+export const ExistingTunnelProvider = { catalog, infrastructure, inspection, nodes: mainNodes };
 export const MapDataProvider = {
   scene(level, tunnelId) {
     if (level === 'network') return DemoTopologyProvider.network;

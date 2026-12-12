@@ -5,6 +5,8 @@ import {WorkspaceHeader} from './components/WorkspaceHeader';
 import {CameraViewport} from './components/CameraViewport';
 import {sources, useSpatialMap} from './components/map/MetricMap';
 import {TunnelMap} from './components/TunnelMap';
+import {SensorCard, SensorRef} from './components/SensorCard';
+import {sensorIndex} from './adapters/sensors';
 import {request, useLiveSession} from './hooks/useLiveSession';
 import {ExistingTunnelProvider} from './adapters/demoMap';
 import {workLabels} from './adapters/spatialReplay';
@@ -18,7 +20,7 @@ const sourceLabels = {real_robot:'Real Robot', mock_robot:'Mock Evidence'};
 const toolStates = {'tool.started':'执行中','tool.completed':'已完成','tool.unavailable':'来源不可用',
   'tool.failed':'失败','tool.rejected':'已拒绝'};
 const outcomes = {success:'成功',empty:'无匹配记录',unsupported:'尚未接入',unavailable:'来源不可用',
-  stale:'已过期',failed:'失败',invalid_arguments:'参数无效',denied:'已拒绝'};
+  stale:'已过期',failed:'失败',invalid_arguments:'参数无效',denied:'已拒绝',conflict:'观测冲突',invalid_quality:'质量无效'};
 const tools = {sense:'读取现场证据',rag:'检索维护知识库',submit_lesson:'登记候选经验',
   'evidence.load':'读取现场证据','spatial.snapshot':'空间快照','inspection.context':'巡检记录','incident.history':'同点位历史',
   'robot.status':'机器人状态','knowledge.search':'检索维护知识库','work_order.status':'工单状态',
@@ -55,10 +57,11 @@ function threadEntries(events) {
   return entries;
 }
 
-function ToolCard({event, images, onSelect, point, spatial, onAsset}) {
+function ToolCard({event, images, onSelect, point, spatial, onAsset, index, onTarget}) {
   const m = event.payload;
   const data = m.data || {};
   const status = data.waiting_evidence ? event.resolution || '等待人工补证' : outcomes[m.outcome] || toolStates[event.type];
+  if (m.tool.startsWith('sensor.')) return <SensorCard {...{event,status,index,point,spatial,onTarget}}/>;
   const rows = Object.entries({...m.arguments,...data,...data.daily_counts})
     .filter(([key]) => key !== 'source' || !data.localization)
     .filter(([key]) => fields[key] || /^\d{4}-\d{2}-\d{2}$/.test(key));
@@ -119,13 +122,19 @@ function Entry({event, ...props}) {
         <time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleTimeString()}</time></div>
       <p>{m.text}</p>
       {m.kind === 'work_order' && <details><summary>{data.order_id} · {workLabels[data.status] || data.status}</summary>
+        {data.plan.evidence_refs.filter(id => props.index.has(id)).map(id => <SensorRef key={id} id={id} index={props.index}/>)}
         {data.plan.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action} · {step.completion_check}</p>)}
         {data.receipts.map((r,i) => <p key={i}>{r.actor} · {r.fixture ? '演练回执' : '人工回执'} · {r.note} {r.evidence_refs.join(' ')}</p>)}</details>}
       {m.kind === 'knowledge_result' && data.excerpts.map(k => <details key={k.id}><summary>{k.id} · {k.fixture?'演练知识':'已审核知识'}</summary>{k.source} · {k.text}</details>)}
       {m.kind === 'incident_report' && <details><summary>事件报告</summary><pre>{data.report_markdown}</pre></details>}
-      {data.observations?.map(o => <a key={o.id} href={'/api/evidence/'+encodeURIComponent(o.id)+'/image'} target="_blank" rel="noreferrer">{o.id} · 原图</a>)}
+      {data.sensor_refs?.map(id => <SensorRef key={id} id={id} index={props.index}/>)}
+      {data.observations?.map(o => o.source === 'photo'
+        ? <a key={o.id} href={'/api/evidence/'+encodeURIComponent(o.id)+'/image'} target="_blank" rel="noreferrer">{o.id} · 原图</a>
+        : <SensorRef key={o.id} id={o.id} index={props.index}/>)}
+      {['needs_review','no_action'].includes(m.kind) && data.evidence_refs?.filter(id => props.index.has(id))
+        .map(id => <SensorRef key={id} id={id} index={props.index}/>)}
       {m.kind === 'plan' && <details><summary>{data.findings.join(' · ')} · {data.severity}</summary>
-        <p>依据 {data.evidence_refs.concat(data.knowledge_refs).join(' · ')}</p>
+        <p>依据 {data.evidence_refs.map(id => <SensorRef key={id} id={id} index={props.index}/>)} · {data.knowledge_refs.join(' · ')}</p>
         {data.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action}</p>)}</details>}
       {data.operation && <p>{tools[data.operation]}</p>}
       {m.kind === 'evidence_request' && !data.operation && <details><summary>{data.question}</summary>{data.source} · {data.location} · {data.start} — {data.end}</details>}
@@ -220,12 +229,13 @@ export function LiveWorkspace() {
   const order = messages.findLast(e => e.payload.kind === 'work_order');
   const report = messages.findLast(e => e.payload.kind === 'incident_report');
   const recent = messages.at(-1)?.payload;
-  const query = recent?.kind === 'evidence_request' && recent.payload.location === meta.inspection_point_id
+  const query = recent?.kind === 'evidence_request' && recent.payload.source === 'photo' && recent.payload.location === meta.inspection_point_id
     ? {messageId:recent.id,label:'请求现场补证'} : null;
   const task = {query,live:true,nodeId:loadedPoint,incidentId:session?.incident_id,robotId:meta.robot_id,images,
     status:session?.work_order?.status,statusLabel:workLabels[session?.work_order?.status] || meta.inspection_point_id,
     pulse:query?.messageId || report?.event_id || order?.event_id || matches.at(-1)?.event_id || located.at(-1)?.event_id,provenance:'demo',work:order?.payload,report:report?.payload};
   const visible = useMemo(() => threadEntries(events),[events]);
+  const index = useMemo(() => sensorIndex(visible),[visible]);
   const knowledge = events.flatMap(e => e.type === 'knowledge.retrieved' ? e.payload.excerpts : []);
   const sources = [sourceLabels[meta.source_type],knowledge.some(k => k.fixture) && '演练知识',
     knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
@@ -247,7 +257,9 @@ export function LiveWorkspace() {
       </header><div className="rw-thread" aria-label="实时消息" ref={scroller} onScroll={e => {
         const list = e.currentTarget;
         following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
-      }}><ol>{visible.map(e => <Entry key={e.sequence} event={e} images={images} point={loadedPoint} onSelect={selectResult} spatial={spatial}
+      }}><ol key={id}>{visible.map(e => <Entry key={e.sequence} event={e} images={images} point={loadedPoint} onSelect={selectResult} spatial={spatial}
+        index={index} onTarget={target => setSelection({id:loadedPoint,session:id,reveal:true,
+          ...(target.metric ? {asset:target.id} : {facility:target.id})})}
         onAsset={asset => setSelection({id:loadedPoint,session:id,asset,reveal:true})}/>)}</ol></div>
       <div className="rw-action-bar"><div>{error || streamError || session?.error ? <p role="alert">{error || streamError || session.error}</p>:null}
         {pending && <><p>{pending.reason || workLabels[session.work_order?.status]}</p>

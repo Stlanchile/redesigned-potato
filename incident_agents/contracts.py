@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
+import re
 from typing import Any, Callable, Mapping, Protocol
 from uuid import uuid4
 
@@ -51,7 +52,7 @@ class Observation:
     metadata: Json = field(default_factory=dict)
 
     def __post_init__(self):
-        if self.source not in SOURCES or self.status not in ('available', 'stale', 'conflicting'):
+        if self.source not in SOURCES or self.status not in ('available', 'stale', 'conflicting', 'invalid'):
             raise ContractError('Invalid observation source or status')
         if not all(isinstance(v, str) and v.strip() for v in (self.id, self.source_ref, self.text)):
             raise ContractError('Observation ID, source reference, and text are required')
@@ -82,6 +83,12 @@ class EvidenceQuery:
             raise ContractError('Evidence request needs a supported source, location, and question')
         if instant(self.start) >= instant(self.end):
             raise ContractError('Evidence request needs an increasing time window')
+
+    def sensor_selector(self):
+        if not re.fullmatch(r'(?:\*|[a-z][a-z0-9_]{0,31})(?:@[A-Za-z0-9_-]{1,64})?', self.question):
+            raise ContractError('Invalid sensor selector')
+        metric, _, asset = self.question.partition('@')
+        return metric, asset
 
 
 class EvidenceUnavailable(Exception):
@@ -130,6 +137,8 @@ class IncidentContext:
     capabilities: tuple[Json, ...] = ()
     operational_results: tuple[Json, ...] = ()
     remaining_budgets: Json = field(default_factory=dict)
+    sensor_fusion: Json = field(default_factory=dict)
+    sensor_pin: Json = field(default_factory=dict, repr=False)
 
     def __post_init__(self):
         if not self.incident_id.strip() or not self.evidence_id.strip():

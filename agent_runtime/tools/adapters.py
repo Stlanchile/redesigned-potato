@@ -1,14 +1,16 @@
 """Bounded projections of existing, injected services."""
 
 from incident_agents.analysis import RAG_RESULT
-from incident_agents.contracts import SOURCES, STRING, object_schema, validate
+from incident_agents.contracts import SOURCES, STRING, EvidenceQuery, object_schema, validate
+from incident_agents.sense import QUERY
+from roadwatch_sensors import FAMILIES, readiness
 from roadwatch_rag import EmbeddingError, IndexNotReady, answer_request
 from roadwatch_rag.store import NoEligibleKnowledge
 from .contracts import Capability, Result
 from .registry import Registry
 
 
-def build_registry(service, robot=None, journal=None, *, embedding_allowed=True):
+def build_registry(service, robot=None, journal=None, *, embedding_allowed=True, sensors=None):
     registry = Registry(journal)
 
     def load(ctx):
@@ -111,6 +113,16 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True)
     def photo(ctx):
         return Result('success', '等待操作员补拍', {'waiting_evidence': True})
 
+    def sensor(ctx):
+        result = sensors.query(ctx.state, EvidenceQuery(**ctx.message.payload))
+        labels = {'success': '读取观测', 'empty': '时段内无读数', 'stale': '观测已过期',
+                  'invalid_quality': '观测质量无效', 'conflict': '存在矛盾观测',
+                  'unavailable': '绑定的传感记录不可用', 'denied': '证据数量已达上限'}
+        summary = labels[result.outcome]
+        if result.readings:
+            summary += f' · {len(result.readings)} 条'
+        return Result(result.outcome, summary, result.data, result.reason, result.readings)
+
     empty = object_schema()
     registry.register(Capability('evidence.load', 'sense', empty, '事件原图及关联照片', load))
     registry.register(Capability('inspection.context', 'sense', empty, '人工登记、区段和定位可用性', inspection))
@@ -124,6 +136,9 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True)
     registry.register(Capability('photo.request', 'analysis', empty, 'photo 时间窗口查询，人工补拍', photo))
     registry.register(Capability('lesson.submit', 'submit_lesson', empty, '验收后登记待审核', lesson))
     for source in SOURCES:
-        if source != 'photo':
-            registry.register(Capability('sensor.' + source, 'sense', empty, '未接入', None))
+        if sensors is not None and source in FAMILIES:
+            registry.register(Capability('sensor.' + source, 'sense', QUERY, '事件前 24 小时内，限已登记量测和设施',
+                                         sensor, lambda state, family=source: readiness(state, family)))
+        elif source != 'photo':
+            registry.register(Capability('sensor.' + source, 'sense', QUERY, '未接入', None))
     return registry

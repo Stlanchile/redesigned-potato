@@ -6,7 +6,7 @@ from typing import Callable, Literal, Protocol
 from incident_agents.contracts import Message, Observation
 
 Outcome = Literal['success', 'empty', 'unsupported', 'unavailable', 'stale', 'failed',
-                  'invalid_arguments', 'denied']
+                  'invalid_arguments', 'denied', 'conflict', 'invalid_quality']
 
 
 @dataclass(frozen=True)

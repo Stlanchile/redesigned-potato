@@ -3,6 +3,8 @@
 import argparse
 import json
 import math
+import sqlite3
+from contextlib import closing
 import tempfile
 import time
 from dataclasses import replace
@@ -167,14 +169,46 @@ def embedding_probe(settings, budget):
     return result
 
 
+def sensor_probe(settings):
+    from roadwatch_evaluation.sensors import run_case
+    from roadwatch_sensors.store import verify
+    from evidence_store import SELECT
+
+    case = next(c for c in dataset('sensors')['cases'] if c['case_id'] == 'sensor-current')
+    with tempfile.TemporaryDirectory() as temp:
+        test = run_case(case, temp)
+    report = dict(mode='offline', hardware='not_tested', enabled=settings['sensors.enabled'],
+                  fixture='passed' if test['passed'] else 'failed', store='disabled', validated_batches=0)
+    path = Path(settings['evidence.data_dir']) / 'evidence.sqlite3'
+    if report['enabled']:
+        report['store'] = 'empty'
+        if path.is_file():
+            try:
+                with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
+                    db.row_factory = sqlite3.Row
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sensor_batches_v1'").fetchone():
+                        for row in db.execute('SELECT * FROM sensor_batches_v1'):
+                            record = db.execute(SELECT + ' WHERE evidence_events.id=?', (row['event_id'],)).fetchone()
+                            verify(db, row, record)
+                            report['validated_batches'] += 1
+                            report['store'] = 'validated'
+            except (sqlite3.Error, ValueError, TypeError, OSError):
+                report['store'] = 'unavailable'
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('service', choices=['model', 'embedding', 'all', 'spatial', 'network', 'robot', 'field', 'stability'])
+    parser.add_argument('service', choices=['model', 'embedding', 'all', 'spatial', 'sensors', 'network', 'robot', 'field', 'stability'])
     parser.add_argument('--duration', type=int, default=600, help='Stability observation in seconds')
     parser.add_argument('--interval', type=int, default=30, help='Seconds between stability samples')
     parser.add_argument('--gateway-pid', type=int, help='Local gateway PID for optional CPU and RSS measurements')
     args = parser.parse_args()
     s = load()
+    if args.service == 'sensors':
+        report = sensor_probe(s)
+        print(json.dumps(report, indent=2))
+        return int(report['fixture'] != 'passed' or report['store'] == 'unavailable')
     if args.service == 'spatial':
         from roadwatch_spatial import OPTIONAL_ERRORS
         from roadwatch_spatial.dataset import recording, replay_dataset

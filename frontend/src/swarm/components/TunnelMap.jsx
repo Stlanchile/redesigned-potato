@@ -151,7 +151,8 @@ export function TunnelMap({ spatial, locationFocus, task, selectedEvidenceId, on
       return;
     }
     onManual();
-    focusLocation(locationFocus.id, locationFocus.reveal);
+    if (locationFocus.facility) setLayers(current => ({ ...current, facilities: true }));
+    focusLocation(locationFocus.facility || locationFocus.id, locationFocus.reveal);
   }, [locationFocus]);
 
   useLayoutEffect(() => {

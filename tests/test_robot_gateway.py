@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import socket
 import time
 import unittest
 from contextlib import ExitStack, contextmanager
@@ -203,15 +204,17 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(self.request(app, self.prefix + 'frame')[0], 503)
             self.assertEqual(self.request(app, self.prefix + 'stream')[0], 503)
             self.assertEqual(mock.connections, 0)
-        mock = MockRobot()
-        port = mock.server_port
-        mock.server_close()
+        # Reserve a non-listening port so the dashboard cannot reuse the offline robot's address.
+        offline = self.enterContext(socket.socket())
+        offline.bind(('127.0.0.1', 0))
+        port = offline.getsockname()[1]
         with running(RoadWatchServer(('127.0.0.1', 0), RobotConfig(
                 enabled=True, base_url=f'http://127.0.0.1:{port}', status_interval=0.05,
                 connect_timeout=0.2, read_timeout=0.3, reconnect_max_delay=0.1))) as app:
             result = wait_for(lambda: self.status(app), lambda item: item['state'] == 'offline')
             self.assertFalse(result['http_reachable'])
             self.assertIsNone(result['camera_fresh'])
+            offline.close()
             with running(MockRobot(port, 'png')):
                 wait_for(lambda: self.status(app), lambda item: item['state'] == 'live')
 

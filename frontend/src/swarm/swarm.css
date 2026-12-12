@@ -370,3 +370,31 @@
 .rw-call summary span { display: block; margin: 3px 0 0 14px; }
 .rw-call p { margin: 4px 0; font-size: 12px; }
 .rw-call .rw-reference { display: block; max-width: 100%; overflow-wrap: anywhere; }
+
+.rw-sensor { background: #f5f8f6; border-color: var(--line); font-variant-numeric: tabular-nums; }
+.rw-sensor summary { padding-block: 3px; }
+.rw-sensor summary span { color: var(--text-primary); }
+.rw-sensor :is(small, p, figcaption) { color: var(--text-secondary); }
+.rw-sensor:is([data-outcome=conflict],[data-outcome=invalid_quality]) strong,
+.rw-sensor-pair[data-comparison=conflict] b, .rw-sensor .rw-sensor-gap { color: var(--warning); }
+.rw-live .rw-sensor-ref {
+  border: 0; background: var(--accent-soft); padding: 2px 7px; margin: 3px 4px 2px 0;
+  border-radius: 6px; color: var(--accent); font: 600 12px/1.6 ui-monospace, monospace;
+  overflow-wrap: anywhere; max-width: 100%;
+}
+.rw-sensor-ref:hover { text-decoration: underline; }
+.rw-sensor-reading { padding: 9px 2px; border-top: 1px solid var(--line); }
+.rw-sensor-reading:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.rw-sensor-reading p { margin: 2px 0; }
+.rw-sensor-pair, .rw-sensor .rw-sensor-trend {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px 10px; align-items: center;
+  padding: 8px 10px; margin: 7px 0; border-radius: 9px; font-size: 12px; background: var(--surface-raised);
+}
+.rw-sensor-pair b { grid-column: 1 / -1; color: var(--accent); }
+.rw-sensor-trend svg { width: 100%; max-height: 48px; color: var(--success); }
+.rw-sensor .rw-sensor-digest { font-size: 11px; color: var(--text-tertiary); }
+@media (max-width: 540px) {
+  .rw-live .rw-live-tool { margin-inline-start: 0; }
+  .rw-live .rw-swarm-head { overflow-wrap: anywhere; }
+  .rw-live :is(select, input) { min-width: 0; max-width: calc(100% - 6px); }
+}

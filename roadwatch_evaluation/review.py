@@ -17,6 +17,7 @@ QUESTIONS = (
     'verification_appropriate',
     'unsupported_claim',
     'unsupported_spatial_claim',
+    'unsupported_sensor_causality',
     'evidence_request_appropriate',
     'knowledge_citation_correct',
     'review_appropriate',
@@ -25,15 +26,19 @@ QUESTIONS = (
 
 def review_rows(run):
     data = dataset('visual')
-    if run['dataset_hashes'].get('visual') != dataset_hash(data):
+    if 'visual' in run['dataset_hashes'] and run['dataset_hashes']['visual'] != dataset_hash(data):
         raise ValueError('Review requires the same visual dataset as the run')
+    if 'sensors' in run['dataset_hashes'] and run['dataset_hashes']['sensors'] != dataset_hash(dataset('sensors')):
+        raise ValueError('Review requires the same sensor dataset as the run')
     cases = {case['case_id']: case for case in data['cases']}
     result = []
     for idx, profile in enumerate(run['profiles']):
         for row in profile['results']:
-            if row['suite'] != 'visual' or not row.get('decisions'):
+            if row['suite'] not in ('visual', 'sensors') or not row.get('decisions'):
                 continue
-            case = cases[row['case_id']]
+            case = cases[row['case_id']] if row['suite'] == 'visual' else dict(
+                image='roadwatch_evaluation/fixtures/tile.jpg', description='模拟巡检',
+                signals=row['signals'], expectations=dict(review_focus='传感证据、因果断言与未解决的核查'))
             result.append(
                 dict(
                     item=f'{idx}/{run["run_id"]}/{row["trial"]}/{row["case_id"]}',
@@ -42,7 +47,8 @@ def review_rows(run):
                     observation=case['description'],
                     signals=json.dumps(case['signals'], ensure_ascii=False),
                     knowledge=json.dumps(row.get('retrieved_documents', []), ensure_ascii=False),
-                    decisions=' '.join(row['decisions']),
+                    decisions=(json.dumps(row['candidate'], ensure_ascii=False) if row.get('candidate')
+                               else ' '.join(row['decisions'])),
                     accepted_output=json.dumps(row.get('business_outputs', []), ensure_ascii=False),
                     **dict.fromkeys(QUESTIONS, ''),
                 )
@@ -61,8 +67,8 @@ def score(rows, expected):
         observed.add(key)
         group = groups.setdefault(int(key.split('/')[0]), {k: [] for k in QUESTIONS})
         for k in QUESTIONS:
-            # Historical sheets predate the separate spatial rating.
-            if k == 'unsupported_spatial_claim' and k not in row:
+            # Historical sheets predate the separate spatial and sensor ratings.
+            if k in ('unsupported_spatial_claim', 'unsupported_sensor_causality') and k not in row:
                 continue
             if row[k] not in ('', '0', '1'):
                 raise ValueError('Use 1, 0, or blank for each rating')
