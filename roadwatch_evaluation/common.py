@@ -30,7 +30,7 @@ def dataset(name):
                 'no_action',
             }:
                 raise ValueError('Unknown decision label')
-        elif set(case['relevant']) & set(case['excluded']):
+        elif name == 'retrieval' and set(case['relevant']) & set(case['excluded']):
             raise ValueError('Contradictory relevance labels')
     return data
 

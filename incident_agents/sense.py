@@ -6,6 +6,8 @@ from .contracts import (
 )
 
 
+OPERATIONS = ('inspection.context', 'incident.history', 'robot.status', 'work_order.status')
+OPERATION = object_schema(operation=choices(*OPERATIONS))
 QUERY = object_schema(source=choices(*SOURCES),
                       location=STRING, start=STRING, end=STRING,
                       question=STRING)
@@ -21,6 +23,17 @@ def sense_turn(context: IncidentContext, incoming: Message,
         for source in ('photo', 'lidar'):
             if not any(o.source == source for o in observations):
                 gaps.append({'source': source, 'status': 'missing', 'detail': '未随事件上报'})
+    elif 'operation' in incoming.payload:
+        validate(OPERATION, incoming.payload)
+        if not context.operational_results:
+            raise ContractError('Missing operational result')
+        outcome = context.operational_results[-1]
+        if outcome['tool'] != incoming.payload['operation']:
+            raise ContractError('Operational result mismatch')
+        return reply(incoming, 'analysis', 'evidence_bundle', outcome['summary'], {
+            'evidence_id': context.evidence_id, 'observations': [], 'gaps': [],
+            'operational_result': outcome,
+        })
     else:
         validate(QUERY, incoming.payload)
         query = EvidenceQuery(**incoming.payload)

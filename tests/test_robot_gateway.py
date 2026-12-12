@@ -268,5 +268,40 @@ class GatewayTests(unittest.TestCase):
                 self.assertTrue(0.7 < third['retry_in_s'] <= 1.0)
 
 
+class BridgeContinuity(unittest.TestCase):
+    def test_compressed_status_and_direct_transport(self):
+        from robot_gateway import RobotGateway, status_fields, read_status
+        fields = status_fields(dict(fresh=True, ros_version='2', ros_format='jpeg compressed bgr8',
+                                    age_s=0.1, last_error='private upstream'))
+        self.assertEqual((fields['ros_version'], fields['last_error']), (2, 'bridge_error'))
+        self.assertEqual(fields['ros_format'], 'jpeg compressed bgr8')
+        with running(MockRobot()) as robot, patch.dict(os.environ, {
+            'http_proxy': 'http://127.0.0.1:1', 'no_proxy': '', 'NO_PROXY': '',
+        }):
+            gateway = RobotGateway(RobotConfig(enabled=True, source='mock',
+                                   base_url=f'http://127.0.0.1:{robot.server_port}'))
+            with gateway._request('/api/status', 'application/json') as response:
+                self.assertTrue(read_status(response, 2)['fresh'])
+
+
+    def test_bridge_redirect_stays_on_configured_origin(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from robot_gateway import RobotGateway
+
+        class Redirect(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header('Location', destination)
+                self.end_headers()
+
+        with running(MockRobot()) as target, running(ThreadingHTTPServer(('127.0.0.1', 0), Redirect)) as bridge:
+            destination = f'http://127.0.0.1:{target.server_port}/api/frame'
+            gateway = RobotGateway(RobotConfig(enabled=True, source='mock',
+                                   base_url=f'http://127.0.0.1:{bridge.server_port}'))
+            with gateway._request('/api/status', 'application/json') as response:
+                self.assertEqual(response.status, 302)
+            self.assertEqual(target.frame_requests, 0)
+
+
 if __name__ == '__main__':
     unittest.main()

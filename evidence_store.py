@@ -8,7 +8,7 @@ import tempfile
 import threading
 import uuid
 from contextlib import closing, contextmanager, suppress
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from robot_gateway import Capture, RobotConfig, utc_now
@@ -178,6 +178,25 @@ class EvidenceStore:
             if db is None:
                 return None
             return self._record(db.execute(SELECT + ' WHERE evidence_events.id=?', (event_id,)).fetchone())
+
+    def history_counts(self, event_id):
+        """Only UTC day totals leave the store. Report timestamps use fixed-width UTC milliseconds."""
+        with self._db() as db:
+            current = db.execute(
+                'SELECT reported_at, inspection_point_id, source_type FROM evidence_events '
+                'JOIN evidence USING(evidence_id) WHERE id=?', (event_id,)
+            ).fetchone()
+            if not current or not current['inspection_point_id']:
+                raise ValueError('Missing inspection point')
+            end = datetime.fromisoformat(current['reported_at'].replace('Z', '+00:00')).astimezone(timezone.utc)
+            start = (end - timedelta(days=30)).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+            return dict(db.execute("""
+                SELECT substr(reported_at,1,10), count(*) FROM evidence_events
+                JOIN evidence USING(evidence_id)
+                WHERE inspection_point_id=? AND source_type=? AND id<>?
+                  AND reported_at>=? AND reported_at<?
+                GROUP BY 1 ORDER BY 1
+            """, (current['inspection_point_id'], current['source_type'], event_id, start, current['reported_at'])))
 
     def related_ids(self, event_id):
         with self._db() as db:

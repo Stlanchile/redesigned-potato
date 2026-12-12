@@ -1,0 +1,108 @@
+"""Bounded projections of existing, injected services."""
+
+from incident_agents.analysis import RAG_RESULT
+from incident_agents.contracts import SOURCES, STRING, object_schema, validate
+from roadwatch_rag import EmbeddingError, IndexNotReady, answer_request
+from roadwatch_rag.store import NoEligibleKnowledge
+from .contracts import Capability, Result
+from .registry import Registry
+
+
+def build_registry(service, robot=None, journal=None, *, embedding_allowed=True):
+    registry = Registry(journal)
+
+    def load(ctx):
+        items = service.observations(ctx.state)
+        refs = [item.id for item in items if item.source == 'photo']
+        return Result('success', f'已核验 {len(refs)} 张原图', {'evidence_refs': refs}, observations=items)
+
+    def inspection(ctx):
+        row = service.evidence.incident_record(ctx.state['incident_id'])
+        if not row or row['evidence_id'] != ctx.state['evidence_id']:
+            return Result('unavailable', '缺少巡检记录', reason='missing_record')
+        fields = ('mission_id', 'robot_id', 'inspection_point_id', 'location_source', 'reported_at',
+                  'category', 'risk_level')
+        return Result('success', '人工登记的巡检点位', {k: row[k] for k in fields})
+
+    def history(ctx):
+        counts = service.evidence.history_counts(ctx.state['incident_id'])
+        return Result('success' if counts else 'empty', f'此前 30 天同点位上报 {sum(counts.values())} 次',
+                      {'daily_counts': counts})
+
+    def robot_ready(state):
+        if robot is None or not robot.config.enabled:
+            return 'robot_disabled'
+        if ((robot.config.source == 'mock') != state['fixture']
+                or state.get('robot_id', robot.config.robot_id) != robot.config.robot_id):
+            return 'scope'
+        return ''
+
+    def status(ctx):
+        row = service.evidence.incident_record(ctx.state['incident_id'])
+        if not row or row['robot_id'] != robot.config.robot_id:
+            return Result('denied', '机器人不匹配', reason='scope')
+        cached = robot.status()
+        data = {key: cached[key] for key in ('state', 'http_reachable', 'camera_fresh',
+                'gateway_frame_fresh', 'age_s', 'max_frame_age_s', 'stream_state')}
+        source_age = (cached.get('source_status') or {}).get('age_s')
+        data['camera_age_s'] = source_age
+        expired = any(age is not None and age > data['max_frame_age_s']
+                      for age in (data['age_s'], source_age))
+        if data['state'] == 'stale' or (data['http_reachable'] and expired):
+            return Result('stale', '网关画面已过期', data, 'frame_stale')
+        if data['state'] == 'live' and data['http_reachable'] and data['camera_fresh'] and data['gateway_frame_fresh']:
+            return Result('success', '网关缓存画面有效', data)
+        return Result('unavailable', '暂无可用画面', data, data['state'])
+
+    def order(ctx):
+        session = service.get_session(ctx.state['session_id'])
+        if session['incident_id'] != ctx.state['incident_id']:
+            return Result('denied', '事件不匹配', reason='scope')
+        if not session['work_order']:
+            return Result('empty', '尚未生成工单')
+        return Result('success', '当前工单', dict(status=session['work_order']['status'],
+                                             version=session['work_order_version']))
+
+    def knowledge_ready(state):
+        return '' if embedding_allowed else 'data_policy_denied'
+
+    def knowledge(ctx):
+        try:
+            answer = answer_request(service.rag(), ctx.message, include_fixture=ctx.state['fixture'],
+                                    require_corpus=True)
+        except IndexNotReady:
+            return Result('unavailable', '知识索引尚未初始化', reason='index_not_ready')
+        except NoEligibleKnowledge:
+            return Result('unavailable', '知识库缺少可用的已审核资料', reason='no_corpus')
+        except EmbeddingError as exc:
+            if str(exc) == 'data_policy_denied':
+                return Result('denied', '部署策略未授权发送检索资料', reason='data_policy_denied')
+            return Result('failed', 'Embedding 服务不可用', reason='embedding_failed')
+        validate(RAG_RESULT, answer.payload)
+        if not ctx.state['fixture'] and any(hit['fixture'] for hit in answer.payload['excerpts']):
+            return Result('denied', '检索来源不匹配', reason='scope')
+        refs = [{k: hit[k] for k in ('id', 'document_id', 'version', 'fixture')}
+                for hit in answer.payload['excerpts']]
+        return Result('success' if refs else 'empty', answer.text, {'knowledge_refs': refs}, answer=answer)
+
+    def lesson(ctx):
+        key = service.rag().submit_lesson(ctx.message.payload['lesson_candidate'])
+        return Result('success', '候选经验待审核', {'lesson_id': key})
+
+    def photo(ctx):
+        return Result('success', '等待操作员补拍', {'waiting_evidence': True})
+
+    empty = object_schema()
+    registry.register(Capability('evidence.load', 'sense', empty, '事件原图及关联照片', load))
+    registry.register(Capability('inspection.context', 'sense', empty, '人工登记，无机器人位姿', inspection))
+    registry.register(Capability('incident.history', 'sense', empty, '同来源同点位前30天每日次数', history))
+    registry.register(Capability('robot.status', 'sense', empty, '仅网关缓存', status, robot_ready))
+    registry.register(Capability('work_order.status', 'sense', empty, '本会话', order))
+    registry.register(Capability('knowledge.search', 'rag', object_schema(query=STRING),
+                                 'knowledge_request，已审核版本', knowledge, knowledge_ready))
+    registry.register(Capability('photo.request', 'analysis', empty, 'photo 时间窗口查询，人工补拍', photo))
+    registry.register(Capability('lesson.submit', 'submit_lesson', empty, '验收后登记待审核', lesson))
+    for source in SOURCES:
+        if source != 'photo':
+            registry.register(Capability('sensor.' + source, 'sense', empty, '未接入', None))
+    return registry

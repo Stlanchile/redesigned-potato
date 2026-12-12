@@ -361,3 +361,12 @@
 }
 .rw-live-tool { margin-inline-start: 42px; }
 .rw-live .rw-message-body > a { display: block; overflow-wrap: anywhere; color: var(--accent); }
+.rw-call {
+  min-width: 0; padding: 3px 12px; border-radius: 14px; overflow-wrap: anywhere;
+  background: rgb(255 255 255 / 44%); border: 1px solid rgb(255 255 255 / 68%);
+}
+.rw-call summary strong { color: var(--accent); font-weight: 600; }
+.rw-call:is([data-outcome=failed],[data-outcome=denied],[data-outcome=stale]) strong { color: #94471b; }
+.rw-call summary span { display: block; margin: 3px 0 0 14px; }
+.rw-call p { margin: 4px 0; font-size: 12px; }
+.rw-call .rw-reference { display: block; max-width: 100%; overflow-wrap: anywhere; }

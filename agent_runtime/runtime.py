@@ -14,12 +14,15 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 from langsmith import tracing_context
 
-from incident_agents.contracts import ContractError, EvidenceUnavailable
+from evidence_store import EvidenceImageError
+from incident_agents.contracts import ContractError, instant
 from robot_gateway import utc_now
 from .evidence import observations
+from .tools import build_registry
 from .graph import build_graph, initial_state
 from .provider import Multimodal, ModelError
 from roadwatch_config import load
+from roadwatch_config.provider import allowed
 
 
 class Conflict(ValueError):
@@ -41,7 +44,7 @@ def limits(settings=None):
 
 
 class Runtime:
-    def __init__(self, root, evidence, rag, models=None, settings=None):
+    def __init__(self, root, evidence, rag, models=None, settings=None, robot=None, *, local_embedding=False):
         self.settings = settings
         root = Path(root)
         root.mkdir(exist_ok=True, parents=True)
@@ -69,6 +72,10 @@ class Runtime:
                 PRIMARY KEY(sid,id), UNIQUE(sid,interrupt));
             """)
         self.conn = sqlite3.connect(root / 'checkpoints.sqlite3', check_same_thread=False)
+        # The provider also enforces transmission policy at the actual network boundary.
+        self.registry = build_registry(self, robot, self, embedding_allowed=(
+            local_embedding or settings is None or allowed(settings, 'rag')
+        ))
         self.graph = build_graph(self, SqliteSaver(self.conn))
         with self.db() as db:
             # Charge unfinished execution up to the configured budget after abrupt shutdown.
@@ -77,6 +84,8 @@ class Runtime:
                 (time.time(),),
             )
             recover = db.execute("SELECT id FROM sessions WHERE status IN ('queued','running')").fetchall()
+            for row in recover:
+                self.close_attempts(db, row['id'], 'interrupted')
         for row in recover:
             self.schedule(row['id'])
 
@@ -247,8 +256,50 @@ class Runtime:
     def observations(self, state):
         return observations(self.evidence, state)
 
-    def read(self, query):
-        raise EvidenceUnavailable('该传感器尚未接入')
+    @staticmethod
+    def _remaining(db, state):
+        used = db.execute(
+            "SELECT count(*) FROM events WHERE sid=? AND type='tool.started'", (state['session_id'],)
+        ).fetchone()[0]
+        return max(0, state['limits'].get('tools', 16) - used)
+
+    def remaining_tools(self, state):
+        with self.db() as db:
+            return self._remaining(db, state)
+
+    def start_tool(self, state, payload):
+        sid = state['session_id']
+        with self.db(True) as db:
+            row = self.row(db, sid)
+            if row['status'] != 'running' or row['node_start'] is None or row['incident'] != state['incident_id']:
+                raise Conflict('会话未运行')
+            if row['active_seconds'] + time.time() - row['node_start'] >= state['limits']['seconds']:
+                reason = '执行时间预算已用完'
+            elif not self._remaining(db, state):
+                reason = '工具调用预算已用完'
+            else:
+                self.emit(db, sid, 'tool.started', payload)
+                return
+            self.emit(db, sid, 'tool.rejected', dict(payload, outcome='denied', reason='budget',
+                                                    duration_ms=0, summary=reason))
+        raise ContractError(reason)
+
+    def close_attempts(self, db, sid, reason):
+        # A committed terminal and its owning turn always share one transaction.
+        pending = {}
+        for at, kind, raw in db.execute(
+            "SELECT at,type,payload FROM events WHERE sid=? AND type LIKE 'tool.%' ORDER BY seq", (sid,)
+        ):
+            data = json.loads(raw)
+            key = data.get('call_id', data['tool'])
+            if kind == 'tool.started':
+                pending[key] = (at, data)
+            else:
+                pending.pop(key, None)
+        for at, data in pending.values():
+            elapsed = max(0, round((instant(utc_now()) - instant(at)).total_seconds() * 1000))
+            self.emit(db, sid, 'tool.failed', dict(data, duration_ms=elapsed, outcome='failed',
+                                                  summary='调用未完成', reason=reason))
 
     def model(self, name, state):
         sid = state['session_id']
@@ -296,16 +347,8 @@ class Runtime:
                 or row['active_seconds'] >= state['limits']['seconds']
             ):
                 raise ContractError('执行预算已用完')
-            if name in ('sense', 'rag', 'submit_lesson'):
-                used = db.execute(
-                    "SELECT count(*) FROM events WHERE sid=? AND type='tool.started'", (sid,)
-                ).fetchone()[0]
-                if used >= state['limits'].get('tools', 16):
-                    raise ContractError('工具调用预算已用完')
             db.execute('UPDATE sessions SET steps=steps+1,node_start=? WHERE id=?', (time.time(), sid))
             self.emit(db, sid, 'agent.started', {'agent': name})
-            if name in ('sense', 'rag', 'submit_lesson'):
-                self.emit(db, sid, 'tool.started', {'tool': name})
         try:
             result = fn()
             with self.db(True) as db:
@@ -314,18 +357,13 @@ class Runtime:
                     raise Conflict('会话已取消')
                 if row['active_seconds'] + time.time() - row['node_start'] > state['limits']['seconds']:
                     raise ContractError('执行时间预算已用完')
+                for kind, event in result.pop('_tool_events', ()):
+                    self.emit(db, sid, kind, event)
                 for msg in result.get('messages', []):
                     self.message(db, sid, msg)
                 if 'lesson_id' in result:
                     self.emit(db, sid, 'lesson.pending_review', {'lesson_id': result['lesson_id']})
                 db.execute('INSERT INTO turns VALUES(?,?,?,?)', (sid, mid, name, json.dumps(result)))
-                if name in ('sense', 'rag', 'submit_lesson'):
-                    latest = result.get('messages', [{}])[-1]
-                    unavailable = name == 'rag' and not latest['payload']['excerpts']
-                    unavailable |= name == 'sense' and not latest['payload']['observations']
-                    self.emit(
-                        db, sid, 'tool.unavailable' if unavailable else 'tool.completed', {'tool': name}
-                    )
                 if name in ('analysis', 'summarize'):
                     self.emit(db, sid, 'agent.validated', {'agent': name, 'decision': result['messages'][-1]['kind'],
                               'references_checked': bool(result['messages'][-1]['payload'].get('evidence_refs'))})
@@ -335,8 +373,8 @@ class Runtime:
             with self.db(True) as db:
                 if self.row(db, sid)['status'] == 'running':
                     self.emit(db, sid, 'agent.failed', {'agent': name, 'error': getattr(exc, 'category', type(exc).__name__)})
-                    if name in ('sense', 'rag', 'submit_lesson'):
-                        self.emit(db, sid, 'tool.failed', {'tool': name})
+                    reason = 'evidence_integrity' if isinstance(exc, EvidenceImageError) else 'turn_failed'
+                    self.close_attempts(db, sid, reason)
             raise
         finally:
             with self.db(True) as db:
@@ -509,6 +547,7 @@ class Runtime:
                 ).fetchone():
                     raise Conflict('经验已登记，会话即将结束')
                 db.execute("UPDATE sessions SET status='cancelled',pending=NULL WHERE id=?", (sid,))
+                self.close_attempts(db, sid, 'cancelled')
                 self.emit(db, sid, 'session.cancelled', {})
                 return
             if operation != 'retry' or row['status'] != 'failed':

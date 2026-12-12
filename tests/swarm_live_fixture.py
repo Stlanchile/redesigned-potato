@@ -8,14 +8,30 @@ from roadwatch_config import load
 from robot_gateway import RobotConfig
 from server import RoadWatchServer
 from test_robot_gateway import running
-from test_swarm_runtime import META, runtime
+from test_swarm_runtime import META, runtime, model
+from test_incident_agents import model_output, request
 from mock_robot import MockRobot
 from urllib.request import Request, urlopen
 
 
+def live_model(agent, state):
+    def answer(instructions, inputs, schema, images):
+        if agent == 'analysis' and not inputs['previous_evidence_requests']:
+            return model_output('evidence_request', dict(request('photo', '补拍'), location=inputs['location']))
+        if agent == 'analysis' and len(inputs['previous_evidence_requests']) == 1:
+            return model_output('evidence_request', {'operation': 'incident.history'})
+        return model(agent, state)(instructions, inputs, schema, images)
+    return answer
+
+
+def offline_history(event_id):
+    raise OSError('private diagnostic')
+
+
 def run():
     with tempfile.TemporaryDirectory() as temp, running(MockRobot()) as robot:
-        rt = runtime(temp)
+        rt = runtime(temp, live_model)
+        rt.evidence.history_counts = offline_history
         rt.rag().seed()
         rt.rag().build_index()
         config = RobotConfig(enabled=True, source='mock', base_url=f'http://127.0.0.1:{robot.server_port}')

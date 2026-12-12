@@ -1,6 +1,5 @@
 """Durable, single-path graph over the RoadWatch domain message contract."""
 
-import sqlite3
 from dataclasses import asdict
 from typing import TypedDict
 from uuid import uuid4
@@ -11,8 +10,7 @@ from langgraph.types import interrupt
 from incident_agents import sense_turn, analysis_turn, handle_turn, summarize_turn
 from incident_agents.contracts import ContractError, IncidentContext, Message, reply
 from .policy import review_reason
-from roadwatch_rag import RagError, EmbeddingError, IndexNotReady, answer_request
-from roadwatch_rag.store import NoEligibleKnowledge
+from .tools import Context, Request, build_registry
 
 
 class IncidentState(TypedDict, total=False):
@@ -26,6 +24,8 @@ class IncidentState(TypedDict, total=False):
     lesson_id: str
     review_reason: str
     limits: dict
+    robot_id: str
+    tool_results: list[dict]
 
 
 def initial_state(session, record, limits):
@@ -35,6 +35,7 @@ def initial_state(session, record, limits):
         incident_id=start.incident_id,
         evidence_id=record['evidence_id'],
         location=record['inspection_point_id'],
+        robot_id=record.get('robot_id'),
         risk=record['risk_level'],
         fixture=record['source_type'] == 'mock_robot',
         messages=[asdict(start)],
@@ -44,7 +45,7 @@ def initial_state(session, record, limits):
 
 def pending(state):
     latest = state['messages'][-1]
-    if latest['kind'] == 'evidence_request' and latest['payload']['source'] == 'photo':
+    if latest['kind'] == 'evidence_request' and latest['payload'].get('source') == 'photo':
         return {'actions': ['supply_photo', 'request_review'], 'reason': latest['text']}
     if latest['kind'] == 'work_order' and latest['payload']['status'] in ('rejected', 'needs_review'):
         return {'actions': ['record_review'], 'reason': '登记人工复核结论并结束本次会话'}
@@ -70,46 +71,72 @@ def pending(state):
 def build_graph(service, saver):
     graph = StateGraph(IncidentState)
 
+    registry = getattr(service, 'registry', None) or build_registry(service)
+
     def turn(name, state):
         history = tuple(Message(**m) for m in state['messages'])
         incoming = history[-1]
-        observations = service.observations(state) if name in ('sense', 'analysis') else ()
+        events = []
+        outcomes = list(state.get('tool_results', ()))
+        observations = ()
+        limits = state['limits']
+        budgets = {}
+        catalog = ()
+
+        def invoke(tool, arguments=None, message=incoming):
+            ctx = Context(state, name, message, events)
+            result = registry.invoke(ctx, Request(tool, arguments or {}))
+            outcomes.append(dict(tool=tool, **result.public()))
+            return result
+
+        if name == 'sense':
+            if incoming.kind == 'start':
+                observations = invoke('evidence.load').observations
+                if not observations:
+                    raise ContractError('事件图像不可用')
+            elif 'operation' in incoming.payload:
+                invoke(incoming.payload['operation'])
+            else:
+                invoke('sensor.' + incoming.payload['source'])
+        if name == 'analysis':
+            catalog = tuple(registry.discover('analysis', state))
+            budgets = {
+                'evidence': max(0, limits['evidence'] - sum(m.kind == 'evidence_request' for m in history)),
+                'knowledge': max(0, limits['knowledge'] - sum(m.kind == 'knowledge_result' for m in history)),
+                'tools': registry.journal.remaining_tools(state) if registry.journal else
+                         max(0, limits.get('tools', 16) - len(outcomes)),
+            }
+            # Recheck SHA-256 and byte limits immediately before every vision call.
+            observations = service.observations(state)
         context = IncidentContext(
-            state['incident_id'],
-            state['evidence_id'],
-            state['location'],
-            observations,
-            history,
-            state['limits']['evidence'],
+            state['incident_id'], state['evidence_id'], state['location'], observations, history,
+            limits['evidence'], catalog, tuple(outcomes), budgets,
         )
         reason = ''
         if name == 'sense':
-            result = sense_turn(context, incoming, service.read)
+            result = sense_turn(context, incoming)
         elif name == 'analysis':
             result = analysis_turn(context, incoming, service.model(name, state))
             reason = review_reason(result, history, state)
+            if result.kind == 'evidence_request' and result.payload.get('source') == 'photo':
+                if invoke('photo.request', message=result).outcome != 'success':
+                    raise ContractError('人工补拍申请无效')
         elif name == 'rag':
-            try:
-                result = answer_request(
-                    service.rag(), incoming, include_fixture=state['fixture'], require_corpus=True
-                )
-            except (RagError, sqlite3.Error) as exc:
-                reasons = {
-                    IndexNotReady: '知识索引尚未初始化',
-                    NoEligibleKnowledge: '知识库缺少可用的已审核资料',
-                    EmbeddingError: 'Embedding 服务不可用',
-                }
-                detail = reasons.get(type(exc), '知识库暂不可用')
-                if isinstance(exc, EmbeddingError) and str(exc) == 'data_policy_denied':
-                    detail = '部署策略未授权发送检索资料'
-                result = reply(incoming, 'analysis', 'knowledge_result', detail, {'excerpts': []})
+            found = invoke('knowledge.search', incoming.payload)
+            result = found.answer or reply(incoming, 'analysis', 'knowledge_result', found.summary, {'excerpts': []})
         elif name == 'handle':
             result = handle_turn(context, incoming)
         elif name == 'summarize':
             result = summarize_turn(context, incoming, service.model(name, state))
+        elif name == 'submit_lesson':
+            lesson = invoke('lesson.submit')
+            if lesson.outcome != 'success':
+                raise ContractError('候选经验尚未获准登记')
+            return {'lesson_id': lesson.data['lesson_id'], '_tool_events': events}
         else:
             raise ContractError('Unknown agent')
-        return {'messages': [*state['messages'], asdict(result)], 'review_reason': reason}
+        return {'messages': [*state['messages'], asdict(result)], 'review_reason': reason,
+                'tool_results': outcomes, '_tool_events': events}
 
     def human(state):
         action = interrupt(pending(state))
@@ -166,7 +193,7 @@ def build_graph(service, saver):
         m = state['messages'][-1]
         if m['kind'] == 'work_order' and m['payload']['status'] in ('rejected', 'needs_review'):
             return 'human'
-        if m['kind'] == 'evidence_request' and m['payload']['source'] == 'photo':
+        if m['kind'] == 'evidence_request' and m['payload'].get('source') == 'photo':
             return 'human'
         routes = {
             ('operator', 'review_record'): END,
@@ -196,13 +223,7 @@ def build_graph(service, saver):
     graph.add_conditional_edges('human', route)
     graph.add_node(
         'submit_lesson',
-        lambda s: service.run(
-            'submit_lesson',
-            s,
-            lambda: {
-                'lesson_id': service.rag().submit_lesson(s['messages'][-1]['payload']['lesson_candidate'])
-            },
-        ),
+        lambda s: service.run('submit_lesson', s, lambda: turn('submit_lesson', s)),
     )
     graph.add_edge('submit_lesson', END)
     graph.add_edge(START, 'sense')

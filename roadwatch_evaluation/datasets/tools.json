@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "provenance": "synthetic",
+  "cases": [
+    {"case_id":"RW-TOOL-001","scenario":"discovery","tool":"inspection.context","outcome":"success"},
+    {"case_id":"RW-TOOL-002","scenario":"original","tool":"evidence.load","outcome":"success"},
+    {"case_id":"RW-TOOL-003","scenario":"corrupt","tool":"evidence.load","outcome":"failed"},
+    {"case_id":"RW-TOOL-004","scenario":"reviewed","tool":"knowledge.search","outcome":"success"},
+    {"case_id":"RW-TOOL-005","scenario":"no_match","tool":"knowledge.search","outcome":"empty"},
+    {"case_id":"RW-TOOL-006","scenario":"no_corpus","tool":"knowledge.search","outcome":"unavailable"},
+    {"case_id":"RW-TOOL-007","scenario":"disabled","tool":"robot.status","outcome":"unavailable"},
+    {"case_id":"RW-TOOL-008","scenario":"offline","tool":"robot.status","outcome":"unavailable"},
+    {"case_id":"RW-TOOL-009","scenario":"stale","tool":"robot.status","outcome":"stale"},
+    {"case_id":"RW-TOOL-010","scenario":"lidar","tool":"sensor.lidar","outcome":"unsupported"},
+    {"case_id":"RW-TOOL-011","scenario":"history","tool":"incident.history","outcome":"success"},
+    {"case_id":"RW-TOOL-012","scenario":"arguments","tool":"incident.history","outcome":"invalid_arguments"},
+    {"case_id":"RW-TOOL-013","scenario":"unauthorized","tool":"lesson.submit","outcome":"denied"},
+    {"case_id":"RW-TOOL-014","scenario":"foreign","tool":"inspection.context","outcome":"denied"},
+    {"case_id":"RW-TOOL-015","scenario":"photo","tool":"photo.request","outcome":"success"},
+    {"case_id":"RW-TOOL-016","scenario":"budget","tool":"incident.history","outcome":"denied"},
+    {"case_id":"RW-TOOL-017","scenario":"order","tool":"work_order.status","outcome":"empty"}
+  ]
+}

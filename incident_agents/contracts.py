@@ -6,7 +6,7 @@ from typing import Any, Callable, Mapping, Protocol
 from uuid import uuid4
 
 
-SOURCES = ('photo', 'lidar', 'iot', 'electricity', 'water', 'gis', 'external')
+SOURCES = ('photo', 'lidar', 'iot', 'electricity', 'water', 'gis', 'external', 'environment')
 ROLES = ('operator', 'sense', 'analysis', 'handle', 'summarize', 'rag')
 SEVERITIES = ('unassessed', 'low', 'medium', 'high')
 Json = dict[str, Any]
@@ -127,6 +127,9 @@ class IncidentContext:
     initial_evidence: tuple[Observation, ...] = ()
     history: tuple[Message, ...] = ()
     max_followups: int = 3
+    capabilities: tuple[Json, ...] = ()
+    operational_results: tuple[Json, ...] = ()
+    remaining_budgets: Json = field(default_factory=dict)
 
     def __post_init__(self):
         if not self.incident_id.strip() or not self.evidence_id.strip():

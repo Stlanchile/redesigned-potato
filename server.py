@@ -597,7 +597,7 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.robot = RobotGateway(robot_config)
         if not self.live_error:
             from agent_runtime.runtime import Runtime
-            self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store, settings=s)
+            self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store, settings=s, robot=self.robot)
         self.robot.start()
 
     def knowledge_store(self):

@@ -12,9 +12,13 @@ def observations(store, state):
         if (
             not record
             or not record['robot_id']
+            or (state.get('robot_id') and record['robot_id'] != state['robot_id'])
             or record['inspection_point_id'] != state['location']
             or (index == 0 and record['event_id'] != state['incident_id'])
-            or record['source_type'] not in ('mock_robot', 'real_robot')
+            or record['source_type'] != ('mock_robot' if state['fixture'] else 'real_robot')
+            or (index and (record['event_id'] or any(
+                record[k] != result[0].metadata[k] for k in ('robot_id', 'mission_id')
+            )))
         ):
             raise ContractError('证据缺少有效事件、位置或机器人来源')
         total_bytes += record['file_size']

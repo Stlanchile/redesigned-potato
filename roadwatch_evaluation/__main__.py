@@ -21,6 +21,7 @@ from .common import (
     dataset_hash,
     synthetic_settings,
 )
+from .tools import run_case
 from .report import save
 from .runner import retrieve, workflow
 
@@ -29,9 +30,17 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
 
+def selected_suites(args):
+    if args.suite == 'tools' and args.real:
+        raise ValueError('Tool cases require offline mode')
+    if args.suite == 'all':
+        return ('visual', 'retrieval') if args.real else ('visual', 'retrieval', 'tools')
+    return (args.suite,)
+
+
 def run(args):
     s = load()
-    suites = ('visual', 'retrieval') if args.suite == 'all' else (args.suite,)
+    suites = selected_suites(args)
     datasets = {suite: dataset(suite) for suite in suites}
     if 'retrieval' in datasets and datasets['retrieval']['corpus_version'] != BUNDLED_VERSION:
         raise ValueError('Retrieval labels do not match corpus')
@@ -138,7 +147,10 @@ def run(args):
                                 )
                             else:
                                 try:
-                                    if suite == 'visual':
+                                    if suite == 'tools':
+                                        with tempfile.TemporaryDirectory(dir=root) as folder:
+                                            row.update(run_case(case, folder))
+                                    elif suite == 'visual':
                                         with tempfile.TemporaryDirectory(dir=root) as folder:
                                             row.update(
                                                 workflow(case, folder, store, cfg, args.real, budget)
@@ -172,7 +184,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description='Evaluate fixed RoadWatch inspection fixtures')
     parser.add_argument('command', choices=['run'])
-    parser.add_argument('--suite', choices=['all', 'visual', 'retrieval'], default='all')
+    parser.add_argument('--suite', choices=['all', 'visual', 'retrieval', 'tools'], default='all')
     parser.add_argument('--real', action='store_true')
     parser.add_argument(
         '--model', action='append', help='Explicit analysis model on the configured endpoint'
@@ -181,6 +193,8 @@ def main():
     parser.add_argument('--trials', type=int, default=1)
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/evaluations')
     args = parser.parse_args()
+    if args.real and args.suite == 'tools':
+        parser.error('Tool cases require offline mode')
     if (args.model and not args.real) or not 1 <= args.trials <= 100:
         parser.error('Model selection requires --real; trials must be 1 to 100')
     if args.model:
@@ -188,7 +202,7 @@ def main():
         if not all(args.model) or len(set(args.model)) != len(args.model):
             parser.error('Provide distinct nonempty model identifiers; use --trials to repeat a model')
     if args.case:
-        suites = ('visual', 'retrieval') if args.suite == 'all' else [args.suite]
+        suites = selected_suites(args)
         if set(args.case) - {c['case_id'] for suite in suites for c in dataset(suite)['cases']}:
             parser.error('Unknown case in selected suite')
     return run(args)

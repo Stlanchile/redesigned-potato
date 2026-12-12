@@ -111,7 +111,8 @@ def retrieve(case, store):
 def workflow(case, root, store, settings, real, budget):
     evidence = EvidenceStore(Path(root) / 'evidence')
     rt = EvaluationRuntime(
-        Path(root) / 'swarm', evidence, lambda: store, None if real else offline_model, settings
+        Path(root) / 'swarm', evidence, lambda: store, None if real else offline_model, settings,
+        local_embedding=not real,
     )
     rt.budget = budget
     rt.signals = case['signals']
