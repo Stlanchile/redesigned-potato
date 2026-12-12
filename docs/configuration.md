@@ -1,5 +1,7 @@
 # RoadWatch V0.8.1 配置
 
+本地 FTS5 检索仅使用 `rag.db_path` 和 `rag.limit`。向量端点、模型、密钥和相似度阈值仅用于可选向量功能。受管资料还需[按用途、版本与端点授权](knowledge-v0.9.2.md)。
+
 | 配置 | 环境变量 | 兼容名称 | 默认值 | 敏感 |
 |---|---|---|---|---|
 | robot.enabled | ROADWATCH_ROBOT_ENABLED | ROBOT_ENABLED | `false` | 否 |

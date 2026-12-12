@@ -12,6 +12,8 @@ from incident_agents.contracts import ContractError, IncidentContext, Message, r
 from incident_agents.sense import evidence_records
 from roadwatch_sensors import correlate, remaining_items
 from .policy import review_reason
+from .knowledge import governed, KnowledgeDenied
+from .provider import ModelError
 from .tools import Context, Request
 
 
@@ -30,6 +32,7 @@ class IncidentState(TypedDict, total=False):
     tool_results: list[dict]
     spatial_pin: dict
     sensor_pin: dict
+    knowledge_policy: int
 
 
 def initial_state(session, record, limits):
@@ -53,6 +56,9 @@ def pending(state):
         return {'actions': ['supply_photo', 'request_review'], 'reason': latest['text']}
     if latest['kind'] == 'work_order' and latest['payload']['status'] in ('rejected', 'needs_review'):
         return {'actions': ['record_review'], 'reason': '登记人工复核结论并结束本次会话'}
+    if latest['kind'] == 'needs_review' and any(
+            m['kind'] == 'work_order' for m in state['messages']):
+        return {'actions': ['record_review'], 'reason': latest['text']}
     if state.get('review_reason') or latest['kind'] in ('needs_review', 'no_action'):
         return {
             'actions': ['reassess', 'record_review'],
@@ -135,15 +141,29 @@ def build_graph(service, saver):
                 budgets['sensor_items'] = remaining_items(state)
         context = IncidentContext(
             state['incident_id'], state['evidence_id'], state['location'], observations, history,
-            limits['evidence'], catalog, tuple(outcomes), budgets, fusion, pin or {},
+            limits['evidence'], catalog, tuple(outcomes), budgets, fusion, pin or {}, governed(state),
         )
         reason = ''
         if name == 'sense':
             result = sense_turn(context, incoming, lambda query: readings)
+        elif name == 'analysis' and incoming.kind == 'knowledge_result' and incoming.payload.get('outcome') in (
+                'conflict', 'integrity_failure', 'index_not_ready', 'service_error', 'no_corpus'):
+            reason = incoming.text
+            result = reply(incoming, 'operator', 'needs_review', reason, dict(
+                severity='unassessed', evidence_refs=[], gaps=[incoming.payload['outcome']]))
         elif name == 'analysis':
-            result = analysis_turn(context, incoming, service.model(name, state))
-            reason = review_reason(result, history, state, fusion)
-            if pin and reason and result.kind in ('plan', 'no_action'):
+            try:
+                result = analysis_turn(context, incoming, service.model(name, state))
+            except (ContractError, ModelError) as exc:
+                if isinstance(exc, ModelError) and exc.category != 'schema_validation_error':
+                    raise
+                if not context.governed and not isinstance(exc, KnowledgeDenied):
+                    raise
+                reason = str(exc) if isinstance(exc, KnowledgeDenied) else '依据不足或引用、建议未通过校验，请人工复核'
+                result = reply(incoming, 'operator', 'needs_review', reason, dict(
+                    severity='unassessed', evidence_refs=[], gaps=[getattr(exc, 'category', 'invalid_support')]))
+            reason = reason or review_reason(result, history, state, fusion)
+            if (pin or context.governed) and reason and result.kind in ('plan', 'no_action'):
                 result = reply(incoming, 'operator', 'needs_review', reason, dict(
                     severity=result.payload['severity'], evidence_refs=result.payload['evidence_refs'],
                     gaps=[reason]))
@@ -152,11 +172,19 @@ def build_graph(service, saver):
                     raise ContractError('人工补拍申请无效')
         elif name == 'rag':
             found = invoke('knowledge.search', incoming.payload)
-            result = found.answer or reply(incoming, 'analysis', 'knowledge_result', found.summary, {'excerpts': []})
+            failure = {'excerpts': []}
+            if state.get('knowledge_policy') == 2:
+                failure.update(contract='2', outcome=found.reason or 'service_error', matches=[])
+            result = found.answer or reply(incoming, 'analysis', 'knowledge_result', found.summary, failure)
         elif name == 'handle':
             result = handle_turn(context, incoming)
         elif name == 'summarize':
-            result = summarize_turn(context, incoming, service.model(name, state))
+            try:
+                result = summarize_turn(context, incoming, service.model(name, state))
+            except KnowledgeDenied as exc:
+                reason = str(exc)
+                result = reply(incoming, 'operator', 'needs_review', reason, dict(
+                    severity='unassessed', evidence_refs=[], gaps=[exc.category]))
         elif name == 'submit_lesson':
             lesson = invoke('lesson.submit')
             if lesson.outcome != 'success':

@@ -5,6 +5,7 @@ import {WorkspaceHeader} from './components/WorkspaceHeader';
 import {CameraViewport} from './components/CameraViewport';
 import {sources, useSpatialMap} from './components/map/MetricMap';
 import {TunnelMap} from './components/TunnelMap';
+import {Citations, citationIndex} from './components/Citations';
 import {SensorCard, SensorRef} from './components/SensorCard';
 import {sensorIndex} from './adapters/sensors';
 import {request, useLiveSession} from './hooks/useLiveSession';
@@ -124,9 +125,13 @@ function Entry({event, ...props}) {
       {m.kind === 'work_order' && <details><summary>{data.order_id} · {workLabels[data.status] || data.status}</summary>
         {data.plan.evidence_refs.filter(id => props.index.has(id)).map(id => <SensorRef key={id} id={id} index={props.index}/>)}
         {data.plan.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action} · {step.completion_check}</p>)}
+        <Citations index={props.citations} refs={data.plan.knowledge_refs}/>
         {data.receipts.map((r,i) => <p key={i}>{r.actor} · {r.fixture ? '演练回执' : '人工回执'} · {r.note} {r.evidence_refs.join(' ')}</p>)}</details>}
-      {m.kind === 'knowledge_result' && data.excerpts.map(k => <details key={k.id}><summary>{k.id} · {k.fixture?'演练知识':'已审核知识'}</summary>{k.source} · {k.text}</details>)}
-      {m.kind === 'incident_report' && <details><summary>事件报告</summary><pre>{data.report_markdown}</pre></details>}
+      {m.kind === 'knowledge_result' && <Citations index={props.citations} excerpts={data.excerpts} matches={data.matches}/>}
+      {['needs_review','no_action'].includes(m.kind) && <Citations index={props.citations} refs={data.knowledge_refs}/>}
+      {m.kind === 'needs_review' && data.knowledge_refs && <p>{data.gaps.join(' · ')}</p>}
+      {m.kind === 'incident_report' && <details><summary>事件报告</summary>
+        <Citations index={props.citations} excerpts={data.citations}/><pre>{data.report_markdown}</pre></details>}
       {data.sensor_refs?.map(id => <SensorRef key={id} id={id} index={props.index}/>)}
       {data.observations?.map(o => o.source === 'photo'
         ? <a key={o.id} href={'/api/evidence/'+encodeURIComponent(o.id)+'/image'} target="_blank" rel="noreferrer">{o.id} · 原图</a>
@@ -134,8 +139,12 @@ function Entry({event, ...props}) {
       {['needs_review','no_action'].includes(m.kind) && data.evidence_refs?.filter(id => props.index.has(id))
         .map(id => <SensorRef key={id} id={id} index={props.index}/>)}
       {m.kind === 'plan' && <details><summary>{data.findings.join(' · ')} · {data.severity}</summary>
-        <p>依据 {data.evidence_refs.map(id => <SensorRef key={id} id={id} index={props.index}/>)} · {data.knowledge_refs.join(' · ')}</p>
-        {data.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action}</p>)}</details>}
+        <p>依据 {data.evidence_refs.map(id => <SensorRef key={id} id={id} index={props.index}/>)}</p>
+        {data.finding_support?.map((item, i) => <p key={i}>{item.kind === 'observation' ? '观测' : '推断'} · {data.findings[i]}
+          {' · '}{[...item.evidence_refs, ...item.knowledge_refs].join(' · ')}</p>)}
+        {data.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action}
+          {step.knowledge_refs && ' · ' + [...step.evidence_refs, ...step.knowledge_refs].join(' · ')}</p>)}
+        <Citations index={props.citations} refs={data.knowledge_refs}/></details>}
       {data.operation && <p>{tools[data.operation]}</p>}
       {m.kind === 'evidence_request' && !data.operation && <details><summary>{data.question}</summary>{data.source} · {data.location} · {data.start} — {data.end}</details>}
       {m.kind === 'knowledge_request' && <p>{data.query}</p>}
@@ -236,6 +245,7 @@ export function LiveWorkspace() {
     pulse:query?.messageId || report?.event_id || order?.event_id || matches.at(-1)?.event_id || located.at(-1)?.event_id,provenance:'demo',work:order?.payload,report:report?.payload};
   const visible = useMemo(() => threadEntries(events),[events]);
   const index = useMemo(() => sensorIndex(visible),[visible]);
+  const citations = useMemo(() => citationIndex(events), [events]);
   const knowledge = events.flatMap(e => e.type === 'knowledge.retrieved' ? e.payload.excerpts : []);
   const sources = [sourceLabels[meta.source_type],knowledge.some(k => k.fixture) && '演练知识',
     knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
@@ -258,7 +268,7 @@ export function LiveWorkspace() {
         const list = e.currentTarget;
         following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
       }}><ol key={id}>{visible.map(e => <Entry key={e.sequence} event={e} images={images} point={loadedPoint} onSelect={selectResult} spatial={spatial}
-        index={index} onTarget={target => setSelection({id:loadedPoint,session:id,reveal:true,
+        index={index} citations={citations} onTarget={target => setSelection({id:loadedPoint,session:id,reveal:true,
           ...(target.metric ? {asset:target.id} : {facility:target.id})})}
         onAsset={asset => setSelection({id:loadedPoint,session:id,asset,reveal:true})}/>)}</ol></div>
       <div className="rw-action-bar"><div>{error || streamError || session?.error ? <p role="alert">{error || streamError || session.error}</p>:null}

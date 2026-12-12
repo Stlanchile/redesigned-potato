@@ -47,6 +47,37 @@ async function run() {
           if(!patch.ok) throw Error('annotation failed');
           return data.evidence_id;
         })()`);
+    await win.loadURL(config.url+'/#knowledge');
+    await wait("!!document.querySelector('.rag-managed summary')");
+    await js("document.querySelector('.rag-managed summary').click()");
+    await wait("document.querySelectorAll('.rag-document').length === 2");
+    await js("document.querySelector('.rag-document summary').click()");
+    await wait("!!document.querySelector('.rag-preview .rag-chunk')");
+    assert.match(await js("document.querySelector('.rag-chunk').textContent"), /原文 <b>不可执行<\/b>/);
+    assert.equal(await js("document.querySelector('.rag-chunk b')"),null);
+    await js("document.querySelector('.rag-history summary').click()");
+    assert.match(await js("document.querySelector('.rag-history').textContent"), /ENG-UI@2/);
+    for(const width of [1360,390,320]) {
+      win.setContentSize(width,840);
+      await wait('innerWidth === '+width);
+      const widths = await js(`[...document.querySelectorAll('.rag-panel,.rag-document,.rag-preview,.rag-chunk')]
+          .map(el => [el.clientWidth,el.scrollWidth,el.getBoundingClientRect().right])`);
+      assert(widths.every(([visible,content,right]) => content <= visible+1 && right<=width+1), JSON.stringify(widths));
+      if(process.env.KNOWLEDGE_SHOTS) {
+        await js("document.querySelector('.rag-managed').scrollIntoView()");
+        await pause(220);
+        writeFileSync(process.env.KNOWLEDGE_SHOTS+'-review-'+width+'.png',(await win.webContents.capturePage()).toPNG());
+      }
+    }
+    await js("document.querySelector('.rag-decision textarea').value='已逐段对照演练原文'");
+    await click('已核对提取内容，审核通过');
+    await wait("document.querySelector('.rag-document summary')?.textContent.includes('待核验')");
+    await js("document.querySelector('.rag-document summary').click()");
+    await wait("!!document.querySelector('.rag-decision textarea')");
+    await js("document.querySelector('.rag-decision textarea').value='演练矛盾条款';document.querySelector('.rag-decision input').value='ENG-UI@2'");
+    await click('报告冲突');
+    await wait("document.querySelector('.rag-document summary')?.textContent.includes('有冲突')");
+    win.setContentSize(1360,880);
     await win.loadURL(config.url+'/swarm.html?mode=live');
     assert.equal(await js("document.querySelector('input[type=password]') === null"),true);
     await click('启动会话');
@@ -81,12 +112,22 @@ async function run() {
       await pause(350);
       writeFileSync(process.env.SWARM_SENSOR_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
     }
-    for (const width of [390,320]) {
+    const citation = "document.querySelector('.rw-citation')";
+    await wait(citation+"?.textContent.includes('SHA-256')");
+    await js(citation+".open=true");
+    const snapshot = await js(citation+".textContent");
+    assert.match(snapshot, /演练资料/);
+    assert.match(snapshot, /匹配/);
+    assert(await js("document.querySelectorAll('.rw-citation').length >= 3"));
+    for (const width of [1360,390,320]) {
       win.setContentSize(width,840);
       await wait('innerWidth === '+width);
       await js(`document.querySelector('.rw-message [data-sensor-ref="SN-A1"]').click()`);
-      await pause(180);
-      const widths = await js(`[document.documentElement, ...document.querySelectorAll('.rw-thread,.rw-sensor,.rw-action-bar')]
+      await js(citation+".scrollIntoView({block:'center'})");
+      await pause(320);
+      if(process.env.KNOWLEDGE_SHOTS) writeFileSync(process.env.KNOWLEDGE_SHOTS+'-citation-'+width+'.png',
+        (await win.webContents.capturePage()).toPNG());
+      const widths = await js(`[document.documentElement, ...document.querySelectorAll('.rw-thread,.rw-sensor,.rw-action-bar,.rw-citation')]
         .map(el => [el.clientWidth,el.scrollWidth])`);
       assert(widths.every(([visible,content]) => content <= visible+1), JSON.stringify(widths));
     }
@@ -118,6 +159,7 @@ async function run() {
     await win.loadURL(await js('location.href'));
     await wait(btn('审批')+' !== undefined && document.querySelectorAll(".rw-message-item").length === '+count);
     assert.deepEqual(await calls(), seen);
+    assert.equal(await js(citation+'.textContent'),snapshot);
     for (const action of ['审批','签收','提交现场回执','确认验收']) {
       await wait(btn(action)+' !== undefined');
       await enter('操作说明','演练操作 · '+action);
@@ -130,6 +172,7 @@ async function run() {
     await wait("document.querySelector('.rw-live').textContent.includes('会话结束') && document.querySelector('.rw-thread pre')");
     assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/演练操作/);
     assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/传感观测.*[\s\S]*SN-A1/);
+    assert.equal(await js("document.querySelector('.rw-thread pre').parentElement.querySelector('.rw-citation').textContent"),snapshot);
     if(process.env.SWARM_LIVE_SCREENSHOT) writeFileSync(process.env.SWARM_LIVE_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
     await js(`document.querySelector('[data-tool="spatial.snapshot"] summary').click();
       document.querySelector('[data-focus-asset="P04-CAB"]').click()`);

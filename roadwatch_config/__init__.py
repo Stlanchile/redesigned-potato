@@ -4,6 +4,7 @@ import math
 import os
 import sqlite3
 import tomllib
+from importlib import import_module
 from pathlib import Path
 from urllib.parse import urlsplit
 from types import MappingProxyType
@@ -214,26 +215,17 @@ def live_problem(s):
             Multimodal(agent, None, settings=s)
     except (ModelError, ValueError):
         return "模型服务未配置"
-    from roadwatch_rag.embeddings import ApiEmbedder, OPENAI_URL
-    from contextlib import closing
-
-    embedder = ApiEmbedder.from_env(s)
-    if embedder.base_url == OPENAI_URL and not embedder.api_key:
-        return "知识检索服务未配置"
-    database = Path(s["rag.db_path"])
+    from roadwatch_rag.governance import inventory
     try:
-        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as conn:
-            eligible = conn.execute(
-                "SELECT 1 FROM embeddings e JOIN documents d USING(document_id, version) "
-                "WHERE e.profile=? AND d.status='approved' AND (d.fixture=0 OR ?) LIMIT 1",
-                (embedder.profile, s.profile != "production"),
-            ).fetchone()
-    except sqlite3.Error:
-        eligible = None
-    if not eligible:
+        info = inventory(s["rag.db_path"])
+        # Keep recovery and human review available after the last withdrawal.
+        # The retrieval and decision gates enforce current corpus eligibility.
+        if info["version"] != 2:
+            return "维护知识库尚未初始化"
+    except (sqlite3.Error, OSError, ValueError):
         return "维护知识库尚未初始化"
     try:
-        from agent_runtime.runtime import Runtime
+        import_module("agent_runtime.runtime")
     except ImportError:
         return "Live Swarm 运行依赖尚未安装"
     return ""

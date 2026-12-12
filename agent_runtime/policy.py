@@ -26,7 +26,7 @@ def sensor_review(decision, fusion):
 
 
 def review_reason(decision, history, state, fusion=None):
-    if state.get('sensor_pin') and decision.kind == 'no_action' and state['risk'] == 'high':
+    if (state.get('sensor_pin') or state.get('knowledge_policy')) and decision.kind == 'no_action' and state['risk'] == 'high':
         return '高风险事件需要人工复核'
     if decision.kind == 'knowledge_request':
         used = sum(m.sender == 'rag' and m.kind == 'knowledge_result' for m in history)

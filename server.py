@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 from evidence_store import (
     CATEGORIES, EVIDENCE_ID, RISKS, EvidenceConflict, EvidenceImageError, EvidenceStore, validate_annotation,
 )
-from roadwatch_rag import EmbeddingError, IndexNotReady, RagError, RagStore, ReviewConflict
+from roadwatch_rag import IndexNotReady, RagError, RagStore
 from robot_gateway import CaptureError, HEARTBEAT, HEADER, IMAGE_TYPES, STREAM_TYPE, RobotConfig, RobotGateway
 
 INDEX = Path(__file__).with_name('index.html')
@@ -76,8 +76,6 @@ LOCK = threading.Lock()
 IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
 EVIDENCE_ROUTE = re.compile(r'/api/evidence/(EV-[0-9A-F]{32})(/image)?\Z')
 LEGACY_EVENT_ID = re.compile(r'EVT-API-[0-9A-F]{12}\Z')
-LESSON_ID = re.compile(r'EXP-[0-9a-f]{32}\Z')
-LESSON_REVIEW_ROUTE = re.compile(r'/api/knowledge/lessons/(EXP-[0-9a-f]{32})/review\Z')
 
 def parse_image(value):
     if not isinstance(value, str) or len(value) > MAX_BODY:
@@ -144,6 +142,12 @@ def parse_charts(data):
 class Handler(BaseHTTPRequestHandler):
     server: 'RoadWatchServer'
 
+    def log_request(self, code='-', size='-'):
+        if getattr(self, 'path', '').startswith('/api/knowledge/'):
+            self.log_message('%s /api/knowledge %s', self.command, code)
+        else:
+            super().log_request(code, size)
+
     def send_bytes(self, status, content, mime):
         self.send_response(status)
         self.send_header('Content-Type', mime)
@@ -199,12 +203,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 snapshot = {'revision': CHART_REVISION, 'charts': dict(CHARTS)}
             self.send_json(200, snapshot)
-        elif path == '/api/knowledge/lessons':
-            after = parse_qs(url.query, keep_blank_values=True).get('after', [''])[0]
-            if after and not LESSON_ID.fullmatch(after):
-                self.send_json(400, {'error': '经验游标无效'})
-                return
-            self.serve_knowledge('lessons', after=after)
+        elif path.startswith('/api/knowledge/'):
+            from roadwatch_rag.api import serve
+            return serve(self)
         elif path == '/api/robots' or path.startswith('/api/robots/'):
             self.serve_robot(path)
         elif path == '/api/evidence' or path.startswith('/api/evidence/'):
@@ -405,16 +406,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {'error': '当前操作需要认证'})
         if path.startswith('/api/swarm/'):
             return self.serve_swarm()
-        review = LESSON_REVIEW_ROUTE.fullmatch(path)
-        if path == '/api/knowledge/search' or review:
-            if not self.same_origin():
-                self.send_json(403, {'error': '请从中台同源页面访问维护知识库'})
-                return
-            data = self.read_json(4096)
-            if data is not None:
-                self.serve_knowledge('review' if review else 'search', data=data,
-                                     lesson_id=review.group(1) if review else '')
-            return
+        if path.startswith('/api/knowledge/'):
+            from roadwatch_rag.api import serve
+            return serve(self)
         robot = self.server.robot
         if path == f'/api/robots/{robot.config.robot_id}/capture':
             self.capture_evidence()
@@ -449,53 +443,6 @@ class Handler(BaseHTTPRequestHandler):
             EVENTS.append(event)
             del EVENTS[:-MAX_EVENTS]
         self.send_json(201, {'id': event['id'], 'status': 'accepted', 'mode': 'demo'})
-
-    def serve_knowledge(self, operation, *, data=None, after='', lesson_id=''):
-        protected = self.server.protect_writes or self.server.swarm is not None
-        try:
-            if operation == 'search':
-                query = field(data, 'query', None, 600)
-            elif operation == 'review':
-                action = data.get('action')
-                if action not in ('approve', 'reject'):
-                    raise ValueError('请选择审核通过或拒绝')
-                if protected:
-                    if not self.operator_authorized():
-                        return self.send_json(403, {'error': '当前操作需要认证'})
-                    reviewer = '部署授权操作席'
-                else:
-                    reviewer = field(data, 'reviewer', None, 64)
-            store = self.server.knowledge_store()
-            if operation == 'lessons':
-                lessons, cursor = store.pending_lessons(after)
-                result = {'lessons': lessons, 'next_cursor': cursor}
-                if protected:
-                    result['review_authorization'] = 'operator'
-            elif operation == 'search':
-                results = []
-                for hit in store.search(query):
-                    document = store.get_document(hit['document_id'], int(hit['version']))
-                    if document is None:
-                        raise RagError('Cited version is missing')
-                    results.append({**hit, 'title': document['title'], 'text': document['body'],
-                                    'source': document['source'], 'category': document['category']})
-                result = {'results': results}
-            else:
-                status = store.review_lesson(lesson_id, approve=action == 'approve', reviewer=reviewer)
-                result = {'document_id': lesson_id, 'status': status}
-        except ValueError as exc:
-            self.send_json(400, {'error': str(exc)})
-        except ReviewConflict:
-            self.send_json(409, {'error': '该经验已完成审核，请刷新列表', 'code': 'review_conflict'})
-        except IndexNotReady:
-            self.send_json(503, {'error': '请先为当前模型构建知识索引', 'code': 'index_not_ready'})
-        except EmbeddingError:
-            self.send_json(502, {'error': '嵌入服务不可用，请检查模型配置后重试', 'code': 'embedding_error'})
-        except (RagError, OSError, sqlite3.Error) as exc:
-            logging.getLogger(__name__).warning('Knowledge service unavailable: %s', exc)
-            self.send_json(503, {'error': '维护知识服务不可用，请检查知识库配置', 'code': 'knowledge_unavailable'})
-        else:
-            self.send_json(200, result)
 
     def operator_authorized(self):
         return auth.authorized(self)
@@ -594,8 +541,6 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.sessions = auth.Sessions(s)
         self.protect_writes = s['security.mode'] != 'token' or s['swarm.enabled'] or s.profile == 'production'
         check_storage(s, evidence_root)
-        from roadwatch_rag.embeddings import ApiEmbedder
-        ApiEmbedder.from_env(s)
         self.evidence = EvidenceStore(evidence_root or s['evidence.data_dir'])
         self.rag_store = rag_store
         self.rag_lock = threading.Lock()
@@ -611,7 +556,8 @@ class RoadWatchServer(ThreadingHTTPServer):
     def knowledge_store(self):
         with self.rag_lock:
             if self.rag_store is None:
-                if not Path(self.settings['rag.db_path']).is_file():
+                from roadwatch_rag.governance import inventory
+                if inventory(self.settings['rag.db_path'])['version'] != 2:
                     raise IndexNotReady('Initialize the knowledge database with the RAG CLI')
                 try:
                     self.rag_store = RagStore.from_env(self.settings)

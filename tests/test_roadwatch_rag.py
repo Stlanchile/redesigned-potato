@@ -64,8 +64,9 @@ class RagStoreTests(unittest.TestCase):
     def test_demo_search_and_citation_message(self):
         self.assertEqual(self.store.seed(), 12)
         self.assertEqual(self.store.seed(), 0)
+        self.assertTrue(self.store.search('配电柜亮红灯', include_fixture=True))
         with self.assertRaises(IndexNotReady):
-            self.store.search('配电柜亮红灯')
+            self.store.search_vector('配电柜亮红灯')
         self.assertEqual(self.store.build_index(), 12)
         for query, expected in (
             ('配电柜红灯亮了，下一步应该核对什么？', 'KB-006'),
@@ -73,21 +74,22 @@ class RagStoreTests(unittest.TestCase):
             ('衬砌发现细裂纹，需要怎样补拍？', 'KB-001'),
         ):
             with self.subTest(query=query):
-                results = self.store.search(query)
+                results = self.store.search_vector(query)
                 self.assertLessEqual(len(results), 3)
                 self.assertIn(expected, [row['document_id'] for row in results])
                 self.assertTrue(all(row['fixture'] and row['version'] == '1' for row in results))
         request = Message('INC-2', 'query-1', 'analysis', 'rag', 'knowledge_request',
                           '检索设备档案', {'query': '配电柜亮红灯'})
-        response = answer_request(self.store, request)
+        self.assertEqual(answer_request(self.store, request).payload['outcome'], 'no_corpus')
+        response = answer_request(self.store, request, include_fixture=True)
         self.assertEqual(response.reply_to, request.id)
         self.assertEqual(response.sender, 'rag')
-        self.assertIn('KB-006@1#1', knowledge_records((request, response)))
-        self.assertEqual(self.store.search('海上风浪'), [])
+        self.assertIn('KB-006@1#s1', knowledge_records((request, response)))
+        self.assertEqual(self.store.search_vector('海上风浪'), [])
         self.assertEqual(answer_request(self.store, Message(
             'INC-2', 'query-2', 'analysis', 'rag', 'knowledge_request',
             '检索', {'query': '海上风浪'},
-        )).payload, {'excerpts': []})
+        ), include_fixture=True).payload['outcome'], 'no_match')
 
     def test_pending_approval_retry_reopen_and_self_exclusion(self):
         self.seed()
@@ -96,20 +98,17 @@ class RagStoreTests(unittest.TestCase):
         self.assertEqual(self.store.submit_lesson(self.lesson(evidence_refs=['EV-2', 'EV-1'])), lesson)
         with self.assertRaises(ReviewConflict):
             self.store.submit_lesson(self.lesson(title='另一个经验'))
-        self.assertEqual(self.store.search('复测照片角度'), [])
+        self.assertEqual(self.store.search('复测照片', include_fixture=True), [])
         self.model.failure = True
-        with self.assertRaises(EmbeddingError):
-            self.store.review_lesson(lesson, approve=True, reviewer='值班席')
         self.assertEqual(self.store.get_document(lesson, 1)['status'], 'pending_review')
-        self.model.failure = False
+        self.assertFalse(self.store.search('复测照片', include_fixture=True))
         self.assertEqual(self.store.review_lesson(lesson, approve=True, reviewer='值班席'), 'approved')
-        self.model.failure = True
         self.assertEqual(self.store.review_lesson(lesson, approve=True, reviewer='值班席'), 'approved')
         reopened = RagStore(self.path, FixtureEmbedder())
         self.assertEqual(reopened.get_document(lesson, 1)['evidence_refs'], ['EV-1', 'EV-2'])
         self.assertEqual(reopened.get_document(lesson, 1)['reviewed_by'], '值班席')
-        self.assertEqual(reopened.search('复测照片角度', exclude_incident_id='INC-1'), [])
-        self.assertEqual(reopened.search('复测照片角度', exclude_incident_id='INC-2')[0]['document_id'],
+        self.assertEqual(reopened.search('复测照片', include_fixture=True, exclude_incident_id='INC-1'), [])
+        self.assertEqual(reopened.search('复测照片', include_fixture=True, exclude_incident_id='INC-2')[0]['document_id'],
                          lesson)
 
     def test_rejected_lesson_requires_no_provider_and_cannot_publish(self):
@@ -120,24 +119,22 @@ class RagStoreTests(unittest.TestCase):
         with self.assertRaises(ReviewConflict):
             self.store.review_lesson(lesson, approve=True, reviewer='值班席')
         self.model.failure = False
-        self.assertEqual(self.store.search('复测照片角度'), [])
+        self.assertEqual(self.store.search('复测照片', include_fixture=True), [])
 
     def test_switching_model_keeps_indexes_separate(self):
         self.seed()
         other = RagStore(self.path, FixtureEmbedder('other model', dimensions=4))
         with self.assertRaises(IndexNotReady):
-            other.search('配电柜')
+            other.search_vector('配电柜')
         other.build_index()
-        self.assertTrue(self.store.search('配电柜'))
-        self.assertTrue(other.search('配电柜'))
+        self.assertTrue(self.store.search_vector('配电柜'))
+        self.assertTrue(other.search_vector('配电柜'))
 
         lesson = self.store.submit_lesson(self.lesson())
         self.store.review_lesson(lesson, approve=True, reviewer='值班席')
-        with self.assertRaises(IndexNotReady):
-            other.search('复测照片角度')
-        self.assertTrue(self.store.search('复测照片角度'))
-        other.build_index()
-        self.assertEqual(other.search('复测照片角度')[0]['document_id'], lesson)
+        for store in (self.store, other):
+            self.assertEqual(store.search('复测照片', include_fixture=True)[0]['role'], 'precedent')
+            self.assertFalse(store.search_vector('复测照片角度'))
 
     def test_provider_failure_and_dimensions_changed_are_distinct(self):
         self.seed()
@@ -145,14 +142,14 @@ class RagStoreTests(unittest.TestCase):
         with self.assertRaises(EmbeddingError):
             self.store.build_index()
         with self.assertRaises(EmbeddingError):
-            self.store.search('配电柜')
+            self.store.search_vector('配电柜')
         self.model.failure = False
-        self.assertTrue(self.store.search('配电柜'))
+        self.assertTrue(self.store.search_vector('配电柜'))
         self.model.dimensions = 4
         with self.assertRaises(IndexNotReady):
-            self.store.search('配电柜')
+            self.store.search_vector('配电柜')
         self.store.build_index()
-        self.assertTrue(self.store.search('配电柜'))
+        self.assertTrue(self.store.search_vector('配电柜'))
 
     def test_latest_version_in_search_previous_version_still_resolves(self):
         self.seed()
@@ -164,12 +161,12 @@ class RagStoreTests(unittest.TestCase):
             with patch('roadwatch_rag.store.BUNDLED_VERSION', 2):
                 self.store.seed()
         self.store.build_index()
-        results = self.store.search('衬砌裂纹')
+        results = self.store.search_vector('衬砌裂纹')
         self.assertIn('KB-001@2#1', [row['id'] for row in results])
         self.assertNotIn('KB-001@1#1', [row['id'] for row in results])
         self.assertEqual(self.store.get_document('KB-001', 1)['body'], entry[3])
 
-    def test_index_build_detects_concurrent_approval(self):
+    def test_demo_index_unaffected_by_approval_but_rejects_changed_bundle(self):
         self.seed()
         lesson = self.store.submit_lesson(self.lesson())
         embed = self.model.embed
@@ -180,9 +177,17 @@ class RagStoreTests(unittest.TestCase):
 
         builder = RagStore(self.path, FixtureEmbedder())
         with patch.object(builder.embedder, 'embed', side_effect=embed_while_reviewing):
+            self.assertEqual(builder.build_index(), 12)
+
+        def change_bundle(texts):
+            with patch('roadwatch_rag.store.BUNDLED_VERSION', 2):
+                self.store.seed()
+            return embed(texts)
+
+        with patch.object(builder.embedder, 'embed', side_effect=change_bundle):
             with self.assertRaises(IndexNotReady):
                 builder.build_index()
-        self.assertEqual(self.store.search('复测照片角度')[0]['document_id'], lesson)
+        self.assertEqual(self.store.search('复测照片', include_fixture=True)[0]['document_id'], lesson)
 
 
 class ApiEmbedderTests(unittest.TestCase):

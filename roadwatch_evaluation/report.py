@@ -17,6 +17,8 @@ def rate(values):
 
 
 def summary(rows):
+    from .knowledge import metrics
+    knowledge = metrics([r for r in rows if r['suite'] == 'knowledge'])
     visual = [
         r
         for r in rows
@@ -41,6 +43,7 @@ def summary(rows):
     }
     refs = sum(len(r.get('ids', [])) for r in retrieval)
     return dict(
+        **knowledge,
         executed=sum(r['status'] != 'not_tested' for r in rows),
         passed=sum(r.get('passed') is True for r in rows),
         failed=sum(r.get('passed') is False for r in rows),
@@ -102,6 +105,10 @@ def save(root, run):
         )
         lines.extend(['| Measure | Observed |', '|---|---:|'])
         for key in (
+            *(key for key in metrics if key.endswith('_3') or key in (
+                'hybrid_qualified', 'positive_queries', 'negative_queries', 'applicability_accuracy',
+                'citations_checked', 'invalid_citations', 'ineligible_hits', 'accepted_fabrications',
+                'unauthorized_transmissions', 'unsupported_decisions', 'silent_conflicts')),
             'tool_selection_accuracy', 'tool_outcome_accuracy', 'unauthorized_dispatches',
             'tool_citation_integrity', 'scope_violations', 'incorrect_associations', 'demo_to_real_leaks',
             'sensor_pass_rate', 'fabricated_references',

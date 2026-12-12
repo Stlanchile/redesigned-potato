@@ -102,7 +102,7 @@ def retrieval_metrics(hits, case, store):
 
 def retrieve(case, store):
     start = time.monotonic()
-    hits = store.search(case['query'], include_fixture=case['include_fixture'])
+    hits = store.search_vector(case['query'], include_fixture=case['include_fixture'])
     return dict(
         duration_ms=round((time.monotonic() - start) * 1000), **retrieval_metrics(hits, case, store)
     )

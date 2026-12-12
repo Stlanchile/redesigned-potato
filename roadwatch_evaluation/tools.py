@@ -14,6 +14,7 @@ from roadwatch_config import load
 from roadwatch_rag import RagStore
 from robot_gateway import Capture, RobotConfig
 
+from .knowledge import ENDPOINT, permit
 from .common import OfflineEmbedder, dataset, fixture
 
 AT = '2026-04-01T12:00:00.000Z'
@@ -72,11 +73,13 @@ def run_case(case, folder):
     ref = event['evidence_id']
     if scenario == 'corrupt':
         (evidence.root / evidence.get(ref)['file_path']).write_bytes(b'corrupt')
-    store = RagStore(root / 'rag.db', OfflineEmbedder(), 1.0 if scenario == 'no_match' else 0.0)
+    store = RagStore(root / 'rag.db', OfflineEmbedder(), 1.0 if scenario == 'no_match' else 0.0, trusted={'model': ENDPOINT})
     if scenario in ('reviewed', 'no_match'):
         store.import_reviewed(dict(document_id='ENG-EVAL', version=1, category='guide', title='配电',
-                              body='配电检查', source='test'), 'fixture')
-        store.build_index()
+                              body='配电检查', source='test', authority='synthetic', scope={'all': True}), 'fixture')
+        for action in ('submit', 'approve', 'verify', 'release'):
+            store.transition('ENG-EVAL@1', action, 'fixture', 'synthetic')
+        permit(store, 'ENG-EVAL@1')
     robot = Mock(config=RobotConfig(enabled=scenario != 'disabled', source='mock'))
     robot.status.return_value = dict(state=scenario, http_reachable=scenario != 'offline',
         camera_fresh=False, gateway_frame_fresh=False, age_s=12 if scenario == 'stale' else None,
@@ -102,7 +105,8 @@ def run_case(case, folder):
             return dict(result=dict(kind=kind, payload=payload, text='核验'))
         return decide
 
-    cfg = load(root=root, environ={}, overrides={'langgraph.max_tool_calls': 1 if scenario == 'budget' else 16})
+    cfg = load(root=root, environ={}, overrides={'model.base_url': ENDPOINT, 'model.trusted_base_url': ENDPOINT,
+                                              'langgraph.max_tool_calls': 1 if scenario == 'budget' else 16})
     rt = Runtime(root / 'runtime', evidence, lambda: store, model, cfg, robot, local_embedding=True)
     try:
         sid = rt.create_session(event['id'])
@@ -144,7 +148,7 @@ def run_case(case, folder):
             citations &= bool(terminal and terminal[0].get('data', {}).get('evidence_refs') == [ref])
         if scenario == 'reviewed':
             citations &= last.get('data', {}).get('knowledge_refs') == [
-                dict(id='ENG-EVAL@1#1', document_id='ENG-EVAL', version='1', fixture=False)]
+                dict(id='ENG-EVAL@1#s1', document_id='ENG-EVAL', version='1', fixture=False)]
         public = json.dumps([events, seen])
         violations = int('private-upstream' in public or 'private-prior' in public)
         if scenario == 'history':

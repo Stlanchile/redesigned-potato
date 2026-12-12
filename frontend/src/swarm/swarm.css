@@ -398,3 +398,11 @@
   .rw-live .rw-swarm-head { overflow-wrap: anywhere; }
   .rw-live :is(select, input) { min-width: 0; max-width: calc(100% - 6px); }
 }
+
+.rw-citation { margin-block: 8px; overflow-wrap: anywhere; }
+.rw-citation blockquote {
+  margin: 8px 0; padding: 7px 10px; border-inline-start: 2px solid var(--accent);
+  background: var(--surface); white-space: pre-wrap; line-height: 1.7;
+}
+.rw-citation .rw-source-warning { color: var(--warning); }
+.rw-citation .rw-citation-digest { margin: 6px 0; font-size: 11px; font-family: monospace; }

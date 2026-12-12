@@ -136,7 +136,10 @@ class VerifiedDocuments(unittest.TestCase):
             )
             store.import_reviewed(document, 'reviewer')
             store.import_reviewed(document, 'reviewer')
-            store.build_index()
+            self.assertEqual(store.search('配电', include_fixture=False), [])
+            for action in ('submit', 'approve', 'verify', 'release'):
+                store.transition('ENG-TEST@1', action, 'reviewer', 'synthetic',
+                                 attestation={'authority': 'synthetic', 'scope': {'all': True}})
             hits = store.search('配电', include_fixture=False)
-            self.assertEqual([h['id'] for h in hits], ['ENG-TEST@1#1'])
+            self.assertEqual([h['id'] for h in hits], ['ENG-TEST@1#s1'])
             self.assertEqual(store.get_document('ENG-TEST', 1)['source'], hits[0]['source'])

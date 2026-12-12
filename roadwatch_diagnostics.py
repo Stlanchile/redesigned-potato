@@ -152,7 +152,7 @@ def embedding_probe(settings, budget):
             store.build_index()
             checks['index'] = 'passed'
             stage = 'retrieval'
-            hits = store.search('配电柜指示灯告警复核')
+            hits = store.search_vector('配电柜指示灯告警复核')
             checks['retrieval'] = (
                 'passed' if any(h['document_id'] in ('KB-003', 'KB-006') for h in hits) else 'failed'
             )
@@ -199,12 +199,25 @@ def sensor_probe(settings):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('service', choices=['model', 'embedding', 'all', 'spatial', 'sensors', 'network', 'robot', 'field', 'stability'])
+    parser.add_argument('service', choices=['knowledge', 'model', 'embedding', 'all', 'spatial', 'sensors', 'network', 'robot', 'field', 'stability'])
     parser.add_argument('--duration', type=int, default=600, help='Stability observation in seconds')
     parser.add_argument('--interval', type=int, default=30, help='Seconds between stability samples')
     parser.add_argument('--gateway-pid', type=int, help='Local gateway PID for optional CPU and RSS measurements')
     args = parser.parse_args()
     s = load()
+    if args.service == 'knowledge':
+        from roadwatch_rag.retrieval import readiness
+        from roadwatch_rag.store import trusted_endpoints
+        try:
+            profile = ApiEmbedder.from_env(s), trusted_endpoints(s)
+        except ValueError:
+            profile = None
+        try:
+            info = readiness(s['rag.db_path'], profile)
+        except (sqlite3.Error, ValueError, OSError):
+            info = dict(ready=False, reason='unavailable')
+        print(json.dumps(info, indent=2))
+        return int(not info['ready'])
     if args.service == 'sensors':
         report = sensor_probe(s)
         print(json.dumps(report, indent=2))

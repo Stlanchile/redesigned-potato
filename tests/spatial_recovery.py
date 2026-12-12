@@ -26,6 +26,52 @@ finally:
 """
 
 
+def check_baseline(source, folder):
+    """Compare the portable benchmark with the actual archived vector-only reader."""
+    from roadwatch_evaluation.common import dataset
+    from roadwatch_evaluation.knowledge import Benchmark
+
+    data = dataset('knowledge')
+    bench = Benchmark(folder, data)
+    documents = {
+        key: {field: doc[field] for field in ('document_id', 'version', 'category', 'title', 'body', 'source')}
+        for key, doc in bench.sources.items() if key in bench.approved
+    }
+    cases = [case for case in data['cases'] if 'query' in case]
+    queries = [(case['query'], sorted(bench.applicable(case['context']))) for case in cases]
+    texts = [doc['title'] + '\n' + doc['body'] for doc in documents.values()] + [q for q, _ in queries]
+    vectors = dict(zip(texts, bench.store.embedder.embed(texts)))
+    script = """
+import json, sys
+from pathlib import Path
+from roadwatch_rag import RagStore
+
+documents, queries, vectors = json.load(sys.stdin)
+class FrozenInputs:
+    profile = 'term-hash-v1'
+    def embed(self, texts):
+        return [vectors[t] for t in texts]
+
+results, stores = [], {}
+for query, keys in queries:
+    if tuple(keys) not in stores:
+        store = RagStore(Path(sys.argv[1]) / f'baseline-{len(stores)}.db', FrozenInputs())
+        for key in keys:
+            store.import_reviewed(documents[key], 'synthetic')
+        store.build_index()
+        stores[tuple(keys)] = store
+    results.append([r['id'] for r in stores[tuple(keys)].search(query, include_fixture=False)])
+print(json.dumps(results))
+"""
+    actual = json.loads(subprocess.check_output(
+        [sys.executable, '-c', script, str(folder)], cwd=source, env={'PYTHONPATH': str(source)},
+        input=json.dumps([documents, queries, vectors]).encode(),
+    ))
+    expected = [bench.run(case, folder)['rankings']['baseline']['ids'] for case in cases]
+    assert actual == expected
+    print('3dd1524 archived vector rankings matched', len(cases), 'knowledge queries')
+
+
 def check(version, commit):
     with tempfile.TemporaryDirectory() as tmp:
         source, data = Path(tmp)/'source', Path(tmp)/'stores'
@@ -35,10 +81,13 @@ def check(version, commit):
             'git', 'archive', commit, 'agent_runtime', 'incident_agents', 'roadwatch_config',
             'roadwatch_rag', 'tests', 'assets/demo-evidence', 'config', 'robot_gateway.py',
             'evidence_store.py', 'evidence_schema.sql', 'server.py',
-            *(['roadwatch_spatial'] if version == 'V0.9.0' else []),
+            *(['roadwatch_spatial'] if version >= 'V0.9.0' else []),
+            *(['roadwatch_sensors'] if version >= 'V0.9.1' else []),
         ], cwd=ROOT)
         with tarfile.open(fileobj=BytesIO(snapshot)) as archive:
             archive.extractall(source, filter='data')
+        if commit == '3dd1524':
+            check_baseline(source, Path(tmp))
         sid, prior, events = json.loads(subprocess.check_output(
             [sys.executable, '-c', START, str(data)], cwd=source,
             env={'PYTHONPATH': str(source) + ':' + str(source / 'tests')},
@@ -51,6 +100,7 @@ def check(version, commit):
             assert rt.create_session(session['incident_id']) == sid
             with rt.db() as db:
                 initial = json.loads(rt.row(db, sid)['initial'])
+                assert 'knowledge_policy' not in initial
                 assert 'spatial_pin' not in initial and rt.spatial.snapshot(initial) is None
                 assert 'sensor_pin' not in initial and rt.sensors.resolve(initial) is None
             for action in ('approve', 'acknowledge', 'feedback', 'accept'):
@@ -77,3 +127,4 @@ if __name__ == '__main__':
     check('V0.8.3', 'ff11901')
     check('V0.8.4', '4038227')
     check('V0.9.0', '15e1223')
+    check('V0.9.1', '3dd1524')

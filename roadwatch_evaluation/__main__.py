@@ -27,7 +27,9 @@ from .sensors import run_case as sensor_case
 from .report import save
 from .runner import retrieve, workflow
 
-OFFLINE_SUITES = {'tools': run_case, 'spatial': spatial_case, 'sensors': sensor_case}
+from .knowledge import Benchmark
+
+OFFLINE_SUITES = {'knowledge': Benchmark, 'tools': run_case, 'spatial': spatial_case, 'sensors': sensor_case}
 
 
 def git(*args):
@@ -36,7 +38,7 @@ def git(*args):
 
 def selected_suites(args):
     if args.suite in OFFLINE_SUITES and args.real:
-        raise ValueError('Tool, spatial and sensor cases require offline mode')
+        raise ValueError('Knowledge, tool, spatial and sensor cases require offline mode')
     if args.suite == 'all':
         return ('visual', 'retrieval') if args.real else ('visual', 'retrieval', *OFFLINE_SUITES)
     return (args.suite,)
@@ -134,6 +136,9 @@ def run(args):
                 except (ModelError, RagError, ValueError) as exc:
                     problem = exc.category if isinstance(exc, ModelError) else str(exc)
                     profile['setup_error'] = problem
+                benchmark = Benchmark(root, datasets['knowledge']) if 'knowledge' in datasets else None
+                if benchmark:
+                    profile['knowledge'] = benchmark.config
                 for trial in range(1, args.trials + 1):
                     for suite, data in datasets.items():
                         for case in data['cases']:
@@ -153,7 +158,8 @@ def run(args):
                                 try:
                                     if suite in OFFLINE_SUITES:
                                         with tempfile.TemporaryDirectory(dir=root) as folder:
-                                            row.update(OFFLINE_SUITES[suite](case, folder))
+                                            run_case = benchmark.run if suite == 'knowledge' else OFFLINE_SUITES[suite]
+                                            row.update(run_case(case, folder))
                                     elif suite == 'visual':
                                         with tempfile.TemporaryDirectory(dir=root) as folder:
                                             row.update(
@@ -161,6 +167,10 @@ def run(args):
                                             )
                                     else:
                                         row.update(status='executed', **retrieve(case, store))
+                                except (ValueError, AssertionError, TimeoutError) as exc:
+                                    if suite != 'knowledge':
+                                        raise
+                                    row.update(status='failed', passed=False, reason=type(exc).__name__)
                                 except (ModelError, RagError) as exc:
                                     row.update(status='failed', passed=False, reason=str(exc))
                             profile['results'].append(row)
@@ -198,7 +208,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/evaluations')
     args = parser.parse_args()
     if args.real and args.suite in OFFLINE_SUITES:
-        parser.error('Tool, spatial and sensor cases require offline mode')
+        parser.error('Knowledge, tool, spatial and sensor cases require offline mode')
     if (args.model and not args.real) or not 1 <= args.trials <= 100:
         parser.error('Model selection requires --real; trials must be 1 to 100')
     if args.model:

@@ -4,6 +4,7 @@ import base64
 import json
 import random
 import time
+from contextlib import nullcontext
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -14,6 +15,8 @@ from roadwatch_config import load
 from roadwatch_config.provider import allowed, transport_error
 from roadwatch_rag.embeddings import NoRedirect
 
+from .knowledge import KnowledgeDenied
+
 
 class ModelError(RuntimeError):
     def __init__(self, category, message=None):
@@ -22,7 +25,8 @@ class ModelError(RuntimeError):
 
 
 class Multimodal:
-    def __init__(self, agent, audit, opener=None, settings=None):
+    def __init__(self, agent, audit, opener=None, settings=None, project=None):
+        self.project = project
         self.settings = config = settings or load()
         self.model = config['model.' + agent + '_model'].strip()
         self.url = config['model.base_url'].rstrip('/')
@@ -49,7 +53,7 @@ class Multimodal:
 
     def __call__(self, instructions, inputs, schema, images):
         config = self.settings
-        parts = [{'type': 'text', 'text': json.dumps(inputs, ensure_ascii=False)}]
+        parts = [{'type': 'text'}]
         if not allowed(config, 'model'):
             raise ModelError('data_policy_denied')
         if sum(len(i.data) for i in images.values()) > config['model.max_image_bytes']:
@@ -82,9 +86,10 @@ class Multimodal:
         headers = {'Content-Type': 'application/json'}
         if key := config['model.api_key']:
             headers['Authorization'] = 'Bearer ' + key
-        request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
         retry_reason = None
         for attempt in range(1, self.retries + 2):
+            if not self.project and (inputs.get('knowledge') or inputs.get('latest_message', {}).get('excerpts')):
+                raise ModelError('knowledge_transmission_denied')
             meta = {'provider': 'openai_compatible', 'model': self.model, 'attempt': attempt}
             remaining = self.audit('started', {**meta, 'retry_reason': retry_reason})
             timeout = min(self.timeout, remaining) if type(remaining) in (float, int) else self.timeout
@@ -92,8 +97,14 @@ class Multimodal:
             usage = {}
             retry_after = 0
             try:
-                with self.open(request, timeout=timeout) as response:
-                    raw = response.read(1_000_001)
+                # Hold the revision transaction through dispatch, never across
+                # journal writes, retry backoff or response processing.
+                with self.project(inputs) if self.project else nullcontext(inputs) as safe:
+                    parts[0]['text'] = json.dumps(safe, ensure_ascii=False)
+                    request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
+                    response = self.open(request, timeout=timeout)
+                with response as opened:
+                    raw = opened.read(1_000_001)
                 if len(raw) > 1_000_000:
                     raise ModelError('invalid_response')
                 result = json.loads(raw)
@@ -132,6 +143,10 @@ class Multimodal:
                     exc.close()
             except (URLError, TimeoutError, HTTPException, OSError) as exc:
                 error = transport_error(exc)
+            except KnowledgeDenied as exc:
+                self.audit('failed', {**meta, 'reason': exc.category,
+                                      'duration_ms': round((time.monotonic() - start) * 1000)})
+                raise
             except ContractError:
                 error = 'schema_validation_error'
             except ModelError as exc:

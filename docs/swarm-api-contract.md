@@ -1,5 +1,7 @@
 # Swarm API
 
+V0.9.2 沿用 SSE v1。`knowledge_result` 支持 `contract="2"` 的不可变摘录和独立匹配结果。审批、验收时引用失效返回 409，可转人工复核。[知识接口与引用约定](knowledge-v0.9.2.md)
+
 基础路径为 `/api/swarm/sessions`。所有 Swarm 接口使用配置的 local_trusted、session 或 token 认证，包括 SSE。token 客户端使用 Authorization Bearer 请求头。JSON 请求体上限为 16 KiB。默认关闭 Live，此时返回 503。
 
 | 方法 | 相对路径 | 响应 |

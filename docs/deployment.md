@@ -1,6 +1,6 @@
-# RoadWatch V0.8.2 部署
+# RoadWatch V0.9.2 部署
 
-模型与向量传输需分别绑定受信端点或取得外发授权。配置迁移、诊断与评测命令见 [模型接入与评测](swarm-v0.8.2.md)。
+受管知识的模型和向量传输均须绑定各自受信端点并按版本授权。配置迁移、诊断与评测命令见 [模型接入与评测](swarm-v0.8.2.md)。
 
 在 Linux 上使用 Python 3.11+ 和项目虚拟环境。在仓库根目录执行：
 
@@ -19,7 +19,7 @@ npm --prefix frontend run build
 
 在 .env 填入 ROADWATCH_PROFILE=presentation，直接从本机浏览器访问 http://127.0.0.1:8765/swarm.html 。启用 Live 前按模型服务填写 base URL、analysis_model、summarize_model，以及服务要求的 Key。向模型发送图像需要现场数据授权后显式开启。依据 .env.robot.example 填写只读桥地址和机器人编号并启用 robot.enabled。模拟桥必须使用 mock 来源。
 
-根据 .env.rag.example 配置嵌入服务，使用虚拟环境运行 python -m roadwatch_rag seed 和 python -m roadwatch_rag index 初始化演练库。正式资料使用 import-reviewed 导入后重建索引。Live 配置缺失时可访问 /swarm.html?mode=replay。development 默认 Replay，/swarm.html?mode=live 始终指向 Live 页面。
+本地检索无需配置嵌入服务。升级前先[备份并在副本上演练迁移](knowledge-v0.9.2.md)。开发演练可在独立库中使用 `python -m roadwatch_rag seed` 和 `python -m roadwatch_rag index`。现场资料须逐版审核、核验和发布。`python -m roadwatch_diagnostics knowledge` 可在本机检查可用资料与索引。Live 配置缺失时可访问 /swarm.html?mode=replay。development 默认 Replay，/swarm.html?mode=live 始终指向 Live 页面。
 
 local_trusted 专用于独占单机。服务检查回环绑定、对端、Host、转发头、读取请求的页面来源及写请求 Origin。不要向代理、端口转发、隧道或不可信本地进程开放该端口。去除所有代理标记并改写 Host 的透明转发与本地进程无法从 HTTP 层区分。
 

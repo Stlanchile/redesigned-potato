@@ -6,7 +6,8 @@ import sqlite3
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
+from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,16 +16,18 @@ from langgraph.types import Command
 from langsmith import tracing_context
 
 from evidence_store import EvidenceImageError
-from incident_agents.contracts import ContractError, instant
-from robot_gateway import utc_now
-from .evidence import observations
-from .tools import build_registry
-from .graph import build_graph, initial_state
-from .provider import Multimodal, ModelError
+from incident_agents.contracts import ContractError, Message, instant, reply
 from roadwatch_config import load
-from roadwatch_spatial import SpatialService
-from roadwatch_sensors import SensorService
 from roadwatch_config.provider import allowed
+from roadwatch_sensors import SensorService
+from roadwatch_spatial import SpatialService
+from robot_gateway import utc_now
+
+from .evidence import observations
+from .graph import build_graph, initial_state
+from .knowledge import STALE, decision_valid, governed, projection
+from .provider import ModelError, Multimodal
+from .tools import build_registry
 
 
 class Conflict(ValueError):
@@ -125,6 +128,7 @@ class Runtime:
                 Multimodal(name, None, settings=self.settings)
         sid = 'SWARM-' + uuid4().hex
         state = initial_state(sid, record, limits(self.settings))
+        state['knowledge_policy'] = 2
         with self.db(True) as db:
             existing = db.execute('SELECT id FROM sessions WHERE incident=?', (incident,)).fetchone()
             if existing:
@@ -330,10 +334,16 @@ class Runtime:
                 if event == 'started':
                     return remaining
 
+        def project(inputs):
+            return projection(self, state, inputs)
+
         if self.models:
-            audit('started', {'model': 'mock_model'})
-            return self.models(name, state)
-        return Multimodal(name, audit, settings=self.settings)
+            def local(instructions, inputs, schema, images):
+                audit('started', {'model': 'mock_model'})
+                with project(inputs) as safe:
+                    return self.models(name, state)(instructions, safe, schema, images)
+            return local
+        return Multimodal(name, audit, settings=self.settings, project=project)
 
     def run(self, name, state, fn):
         # A cancellation and the external lesson insert must have a definite order.
@@ -362,7 +372,16 @@ class Runtime:
             self.emit(db, sid, 'agent.started', {'agent': name})
         try:
             result = fn()
-            with self.db(True) as db:
+            with ExitStack() as locks, self.db(True) as db:
+                if governed(state) and name in ('analysis', 'handle'):
+                    latest = result['messages'][-1]
+                    payload = latest['payload']
+                    if (latest['kind'] in ('plan', 'no_action') or
+                            latest['kind'] == 'work_order' and payload['status'] in ('draft','approved','resolved')):
+                        if not decision_valid(self, locks, state, payload.get('plan', payload)):
+                            review = reply(Message(**state['messages'][-1]), 'operator', 'needs_review', STALE,
+                                           dict(severity='unassessed', evidence_refs=[], gaps=['stale_guidance']))
+                            result.update(messages=[*state['messages'], asdict(review)], review_reason=STALE)
                 row = self.row(db, sid)
                 if row['status'] != 'running':
                     raise Conflict('会话已取消')
@@ -479,7 +498,7 @@ class Runtime:
         aid = body.get('action_id')
         if not isinstance(aid, str) or not 1 <= len(aid) <= 100:
             raise ValueError('需要 action_id')
-        with self.lock, self.db(True) as db:
+        with self.lock, ExitStack() as locks, self.db(True) as db:
             row = self.row(db, sid)
             previous = db.execute('SELECT body FROM actions WHERE sid=? AND id=?', (sid, aid)).fetchone()
             if previous:
@@ -512,6 +531,12 @@ class Runtime:
             state = json.loads(row['initial'])
             if self.settings.profile == 'production' and state['fixture']:
                 raise Conflict('生产环境禁止授权演练工单')
+            if action in ('approve', 'accept') and governed(state):
+                state['messages'] = [json.loads(m[0]) for m in db.execute(
+                    'SELECT body FROM messages WHERE sid=? ORDER BY rowid', (sid,))]
+                plan = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])['plan']
+                if not decision_valid(self, locks, state, plan):
+                    raise Conflict(STALE)
             if (action in ('approve', 'accept') and state.get('sensor_pin')
                     and (not self.sensors or not self.sensors.resolve(state))):
                 raise Conflict('绑定的传感记录不可用，请恢复原批次或转人工复核')

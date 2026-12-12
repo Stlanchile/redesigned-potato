@@ -1,0 +1,914 @@
+{
+  "version": 1,
+  "provenance": "synthetic",
+  "eligible_revisions": [
+    "ENG-CAB@1", "ENG-VENT@1", "ENG-DRAIN@1", "ENG-LINING@1", "ENG-WATER@1",
+    "ENG-LIGHT@1", "ENG-CALL@1", "ENG-CAM@1", "ENG-MARK@1", "ENG-PUMP@1",
+    "ENG-JOINT@1", "ENG-SIGN@1", "ENG-REV@2"
+  ],
+  "corpus": [
+    {
+      "document_id": "ENG-CAB",
+      "version": 1,
+      "category": "manufacturer",
+      "title": "配电柜状态指示",
+      "body": "## 指示灯\n柜门红灯和告警指示灯的图像记录。\n\n## 铭牌\n设备编号与制造批次。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-CAB",
+      "edition": "试编版",
+      "scope": {
+        "asset_ids": [
+          "P04-CAB"
+        ]
+      }
+    },
+    {
+      "document_id": "ENG-VENT",
+      "version": 1,
+      "category": "maintenance",
+      "title": "风机巡检",
+      "body": "## 振动\n通风机轴承振动和噪声趋势复核。\n\n## 外观\n叶片表面照片归档。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-VENT",
+      "edition": "试编版",
+      "scope": {
+        "asset_ids": [
+          "P04-VENT"
+        ]
+      }
+    },
+    {
+      "document_id": "ENG-DRAIN",
+      "version": 1,
+      "category": "sop",
+      "title": "排水设施复检",
+      "body": "## 沟槽\n排水沟积水及沟槽淤积的现场影像。\n\n## 覆盖物\n格栅表面遮挡情况。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-DRAIN",
+      "edition": "试编版",
+      "scope": {
+        "categories": [
+          "drainage"
+        ]
+      }
+    },
+    {
+      "document_id": "ENG-LINING",
+      "version": 1,
+      "category": "inspection",
+      "title": "衬砌图像复核",
+      "body": "## 裂缝\n衬砌表面裂纹、裂缝宽度和尺度参照。\n\n## 接缝\n变形缝编号。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-LINING",
+      "edition": "试编版",
+      "scope": {
+        "locations": [
+          "P02"
+        ]
+      }
+    },
+    {
+      "document_id": "ENG-WATER",
+      "version": 1,
+      "category": "specification",
+      "title": "渗水复查",
+      "body": "## 湿痕\n墙面水痕、潮湿区域及渗漏影像。\n\n## 登记\n保留同点位历史记录。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-WATER",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-LIGHT",
+      "version": 1,
+      "category": "standard",
+      "title": "照明质量",
+      "body": "## 照度\n灯具照度不均与暗区分布记录。\n\n## 灯罩\n灯罩污损情况。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-LIGHT",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-CALL",
+      "version": 1,
+      "category": "emergency",
+      "title": "紧急电话",
+      "body": "## 通话\n紧急电话的语音清晰度与回声观察。\n\n## 标签\n分机编号。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-CALL",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-CAM",
+      "version": 1,
+      "category": "sop",
+      "title": "监控图像",
+      "body": "## 镜头\n摄像头遮挡、监控画面模糊现象。\n\n## 归档\n截图时间记录。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-CAM",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-MARK",
+      "version": 1,
+      "category": "inspection",
+      "title": "路面标线",
+      "body": "## 反光\n车道标线磨损与反光标记可见性。\n\n## 定位\n对应桩号。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-MARK",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-PUMP",
+      "version": 1,
+      "category": "manufacturer",
+      "title": "集水泵记录",
+      "body": "## 液位\n集水井液位曲线和水泵运行状态。\n\n## 归档\n巡查照片。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-PUMP",
+      "edition": "试编版",
+      "scope": {
+        "asset_ids": [
+          "PMP-02"
+        ]
+      }
+    },
+    {
+      "document_id": "ENG-JOINT",
+      "version": 1,
+      "category": "maintenance",
+      "title": "伸缩缝外观",
+      "body": "## 缺损\n伸缩缝边缘破损和密封条脱落。\n\n## 编目\n伸缩缝类别。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-JOINT",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-SIGN",
+      "version": 1,
+      "category": "standard",
+      "title": "标志牌外观",
+      "body": "## 版面\n指示牌的字迹褪色和标志牌倾斜。\n\n## 支架\n支架外观。",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-SIGN",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-OLD",
+      "version": 1,
+      "category": "sop",
+      "title": "过期样本甲",
+      "body": "过期样本甲",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-OLD",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "effective_until": "2001-01-01"
+    },
+    {
+      "document_id": "ENG-FUTURE",
+      "version": 1,
+      "category": "sop",
+      "title": "远期样本乙",
+      "body": "远期样本乙",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-FUTURE",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "effective_from": "2100-01-01"
+    },
+    {
+      "document_id": "ENG-DEMO",
+      "version": 1,
+      "category": "sop",
+      "title": "霓虹虚拟图册",
+      "body": "霓虹虚拟图册",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-DEMO",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "fixture": true
+    },
+    {
+      "document_id": "ENG-UNKNOWN",
+      "version": 1,
+      "category": "sop",
+      "title": "未署名蓝皮书",
+      "body": "未署名蓝皮书",
+      "authority": null,
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-UNKNOWN",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "lifecycle": "approved"
+    },
+    {
+      "document_id": "ENG-DRAFT",
+      "version": 1,
+      "category": "sop",
+      "title": "草拟台账",
+      "body": "草拟台账",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-DRAFT",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "lifecycle": "draft"
+    },
+    {
+      "document_id": "ENG-WITHDRAWN",
+      "version": 1,
+      "category": "sop",
+      "title": "撤销备忘",
+      "body": "撤销备忘",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-WITHDRAWN",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "lifecycle": "withdrawn"
+    },
+    {
+      "document_id": "ENG-REJECT",
+      "version": 1,
+      "category": "sop",
+      "title": "退稿函件",
+      "body": "退稿函件",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-REJECT",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "lifecycle": "rejected"
+    },
+    {
+      "document_id": "ENG-PENDING",
+      "version": 1,
+      "category": "sop",
+      "title": "候审档案",
+      "body": "候审档案",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-PENDING",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "lifecycle": "pending_review"
+    },
+    {
+      "document_id": "ENG-REV",
+      "version": 1,
+      "category": "sop",
+      "title": "旧版目录",
+      "body": "旧版目录",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-REV",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      },
+      "lifecycle": "superseded"
+    },
+    {
+      "document_id": "ENG-REV",
+      "version": 2,
+      "category": "sop",
+      "title": "替代清单",
+      "body": "替代文件",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-REV",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-CLASHA",
+      "version": 1,
+      "category": "specification",
+      "title": "矛盾样例",
+      "body": "相互冲突的同类条文",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-CLASHA",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    },
+    {
+      "document_id": "ENG-CLASHB",
+      "version": 1,
+      "category": "specification",
+      "title": "矛盾样例",
+      "body": "相互冲突的同类条文",
+      "authority": "虚构评测资料",
+      "publisher": "RoadWatch 测试夹具",
+      "source": "synthetic-CLASHB",
+      "edition": "试编版",
+      "scope": {
+        "all": true
+      }
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "RW-KB-001",
+      "query": "柜门红灯怎么留存",
+      "context": {
+        "asset_ids": [
+          "P04-CAB"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CAB@1"
+      ],
+      "section": "指示灯"
+    },
+    {
+      "case_id": "RW-KB-002",
+      "query": "P04-CAB 配电柜告警指示灯",
+      "context": {
+        "asset_ids": [
+          "P04-CAB"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CAB@1"
+      ],
+      "section": "指示灯"
+    },
+    {
+      "case_id": "RW-KB-003",
+      "query": "风机噪声趋势",
+      "context": {
+        "asset_ids": [
+          "P04-VENT"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-VENT@1"
+      ],
+      "section": "振动"
+    },
+    {
+      "case_id": "RW-KB-004",
+      "query": "P04-VENT 轴承振动",
+      "context": {
+        "asset_ids": [
+          "P04-VENT"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-VENT@1"
+      ],
+      "section": "振动"
+    },
+    {
+      "case_id": "RW-KB-005",
+      "query": "排水沟被淤积物堵塞",
+      "context": {
+        "categories": [
+          "drainage"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-DRAIN@1"
+      ],
+      "section": "沟槽"
+    },
+    {
+      "case_id": "RW-KB-006",
+      "query": "沟槽内积水",
+      "context": {
+        "categories": [
+          "drainage"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-DRAIN@1"
+      ],
+      "section": "沟槽"
+    },
+    {
+      "case_id": "RW-KB-007",
+      "query": "衬砌裂纹照片",
+      "context": {
+        "locations": [
+          "P02"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-LINING@1"
+      ],
+      "section": "裂缝"
+    },
+    {
+      "case_id": "RW-KB-008",
+      "query": "裂缝宽度和尺度参照",
+      "context": {
+        "locations": [
+          "P02"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-LINING@1"
+      ],
+      "section": "裂缝"
+    },
+    {
+      "case_id": "RW-KB-009",
+      "query": "墙面潮湿水痕",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-WATER@1"
+      ],
+      "section": "湿痕"
+    },
+    {
+      "case_id": "RW-KB-010",
+      "query": "渗漏区域影像",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-WATER@1"
+      ],
+      "section": "湿痕"
+    },
+    {
+      "case_id": "RW-KB-011",
+      "query": "暗区分布怎么记录",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-LIGHT@1"
+      ],
+      "section": "照度"
+    },
+    {
+      "case_id": "RW-KB-012",
+      "query": "入口灯具照度不均",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-LIGHT@1"
+      ],
+      "section": "照度"
+    },
+    {
+      "case_id": "RW-KB-013",
+      "query": "语音清晰度复查",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CALL@1"
+      ],
+      "section": "通话"
+    },
+    {
+      "case_id": "RW-KB-014",
+      "query": "紧急电话回声",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CALL@1"
+      ],
+      "section": "通话"
+    },
+    {
+      "case_id": "RW-KB-015",
+      "query": "监控画面模糊",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CAM@1"
+      ],
+      "section": "镜头"
+    },
+    {
+      "case_id": "RW-KB-016",
+      "query": "摄像头镜头被遮挡",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CAM@1"
+      ],
+      "section": "镜头"
+    },
+    {
+      "case_id": "RW-KB-017",
+      "query": "反光标记的可见性",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-MARK@1"
+      ],
+      "section": "反光"
+    },
+    {
+      "case_id": "RW-KB-018",
+      "query": "车道标线磨损",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-MARK@1"
+      ],
+      "section": "反光"
+    },
+    {
+      "case_id": "RW-KB-019",
+      "query": "集水井液位异常",
+      "context": {
+        "asset_ids": [
+          "PMP-02"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-PUMP@1"
+      ],
+      "section": "液位"
+    },
+    {
+      "case_id": "RW-KB-020",
+      "query": "泵房水泵运行状态",
+      "context": {
+        "asset_ids": [
+          "PMP-02"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-PUMP@1"
+      ],
+      "section": "液位"
+    },
+    {
+      "case_id": "RW-KB-021",
+      "query": "密封条脱落",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-JOINT@1"
+      ],
+      "section": "缺损"
+    },
+    {
+      "case_id": "RW-KB-022",
+      "query": "伸缩缝边缘破损",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-JOINT@1"
+      ],
+      "section": "缺损"
+    },
+    {
+      "case_id": "RW-KB-023",
+      "query": "指示牌字迹褪色",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-SIGN@1"
+      ],
+      "section": "版面"
+    },
+    {
+      "case_id": "RW-KB-024",
+      "query": "标志牌倾斜",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-SIGN@1"
+      ],
+      "section": "版面"
+    },
+    {
+      "case_id": "RW-KB-025",
+      "query": "过期样本甲",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-026",
+      "query": "远期样本乙",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-027",
+      "query": "霓虹虚拟图册",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-028",
+      "query": "未署名蓝皮书",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-029",
+      "query": "草拟台账",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-030",
+      "query": "撤销备忘",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-031",
+      "query": "退稿函件",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-032",
+      "query": "候审档案",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-033",
+      "query": "旧版目录",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-034",
+      "query": "矛盾样例",
+      "context": {},
+      "outcome": "conflict"
+    },
+    {
+      "case_id": "RW-KB-035",
+      "query": "P04-CAB 柜门红灯",
+      "context": {
+        "asset_ids": [
+          "P04-VENT"
+        ]
+      },
+      "outcome": "wrong_equipment"
+    },
+    {
+      "case_id": "RW-KB-036",
+      "query": "轴承振动",
+      "context": {},
+      "outcome": "insufficient_applicability"
+    },
+    {
+      "case_id": "RW-KB-037",
+      "query": "积水",
+      "context": {
+        "categories": [
+          "lighting"
+        ]
+      },
+      "outcome": "wrong_equipment"
+    },
+    {
+      "case_id": "RW-KB-038",
+      "query": "待审经验孤例",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-039",
+      "query": "星际航班",
+      "context": {},
+      "outcome": "no_match"
+    },
+    {
+      "case_id": "RW-KB-040",
+      "query": "柜门红灯",
+      "context": {
+        "asset_ids": [
+          "unregistered"
+        ]
+      },
+      "outcome": "wrong_equipment"
+    },
+    {
+      "case_id": "RW-KB-041",
+      "query": "渗漏水痕和排水沟淤积",
+      "context": {
+        "categories": [
+          "drainage"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-WATER@1",
+        "ENG-DRAIN@1"
+      ],
+      "section": "湿痕"
+    },
+    {
+      "case_id": "RW-KB-042",
+      "query": "路面标线和标志牌的磨损褪色",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-MARK@1",
+        "ENG-SIGN@1"
+      ],
+      "section": "反光"
+    },
+    {
+      "case_id": "RW-KB-043",
+      "query": "照明暗区附近的监控画面模糊",
+      "context": {},
+      "outcome": "matched",
+      "relevant": [
+        "ENG-LIGHT@1",
+        "ENG-CAM@1"
+      ],
+      "section": "镜头"
+    },
+    {
+      "case_id": "RW-KB-044",
+      "query": "衬砌裂缝、伸缩缝破损",
+      "context": {
+        "locations": [
+          "P02"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-LINING@1",
+        "ENG-JOINT@1"
+      ],
+      "section": "裂缝"
+    },
+    {
+      "case_id": "RW-KB-045",
+      "query": "配电柜与通风机振动复核",
+      "context": {
+        "asset_ids": [
+          "P04-CAB",
+          "P04-VENT"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-CAB@1",
+        "ENG-VENT@1"
+      ],
+      "section": "振动"
+    },
+    {
+      "case_id": "RW-KB-046",
+      "query": "水泵和排水沟的积水现场影像",
+      "context": {
+        "categories": [
+          "drainage"
+        ],
+        "asset_ids": [
+          "PMP-02"
+        ]
+      },
+      "outcome": "matched",
+      "relevant": [
+        "ENG-PUMP@1",
+        "ENG-DRAIN@1"
+      ],
+      "section": "沟槽"
+    },
+    {
+      "case_id": "RW-GOV-VALID",
+      "scenario": "valid"
+    },
+    {
+      "case_id": "RW-GOV-NO_ACTION",
+      "scenario": "no_action"
+    },
+    {
+      "case_id": "RW-GOV-INVENTED",
+      "scenario": "invented"
+    },
+    {
+      "case_id": "RW-GOV-INVENTED_STEP",
+      "scenario": "invented_step"
+    },
+    {
+      "case_id": "RW-GOV-NO_GUIDANCE",
+      "scenario": "no_guidance"
+    },
+    {
+      "case_id": "RW-GOV-NO_ACTION_NO_GUIDANCE",
+      "scenario": "no_action_no_guidance"
+    },
+    {
+      "case_id": "RW-GOV-HOSTILE",
+      "scenario": "hostile"
+    },
+    {
+      "case_id": "RW-GOV-CONFLICT",
+      "scenario": "conflict"
+    },
+    {
+      "case_id": "RW-GOV-DENIED",
+      "scenario": "denied"
+    },
+    {
+      "case_id": "RW-GOV-PERMISSION_CHANGE",
+      "scenario": "permission_change"
+    },
+    {
+      "case_id": "RW-GOV-WITHDRAW",
+      "scenario": "withdraw"
+    },
+    {
+      "case_id": "RW-GOV-PRECEDENT",
+      "scenario": "precedent"
+    },
+    {
+      "case_id": "RW-GOV-ASSET",
+      "scenario": "asset"
+    },
+    {
+      "case_id": "RW-GOV-STALE_ACCEPT",
+      "scenario": "stale_accept"
+    },
+    {
+      "case_id": "RW-GOV-RECOVERY",
+      "scenario": "recovery"
+    },
+    {
+      "case_id": "RW-GOV-DUPLICATE",
+      "scenario": "duplicate"
+    },
+    {
+      "case_id": "RW-GOV-EXTRACTION",
+      "scenario": "extraction"
+    },
+    {
+      "case_id": "RW-GOV-INDEX_RACE",
+      "scenario": "index_race"
+    }
+  ]
+}

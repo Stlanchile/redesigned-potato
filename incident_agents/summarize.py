@@ -83,10 +83,15 @@ def summarize_turn(context: IncidentContext, incoming: Message, model: Model) ->
             sections.append('- ' + line(item['kind'] + ' · ' + ' / '.join(item['evidence_refs'])))
         sections.extend('- ' + line(item) for item in context.sensor_fusion.get('verification', []))
     sections.extend(['', '## 研判与建议方案', '', f"风险等级 {line(plan['severity'])}", ''])
-    sections.extend(f'- {line(finding)}' for finding in plan['findings'])
+    for i, finding in enumerate(plan['findings']):
+        support = plan.get('finding_support')
+        label = ('观测' if support[i]['kind'] == 'observation' else '推断') if support else '研判'
+        refs = ' · '.join(support[i]['evidence_refs'] + support[i]['knowledge_refs']) if support else ''
+        sections.append(f'- {label} · {line(finding)} ' + line(refs))
     sections.extend(['', '建议步骤', ''])
     sections.extend(
         f"- {line(step['action'])} · {line(step['owner_role'])} · 验收 {line(step['completion_check'])}"
+        + ' ' + line(' · '.join(step.get('evidence_refs', []) + step.get('knowledge_refs', [])))
         for step in plan['steps']
     )
     sections.extend(['', '## 处置回执与验收', ''])
@@ -100,6 +105,12 @@ def summarize_turn(context: IncidentContext, incoming: Message, model: Model) ->
         f"- {line(source['document_id'])} · {line(source['version'])} · {line(source['id'])}"
         for source in sources
     )
+    for source in sources:
+        if 'revision_digest' in source:
+            sections.extend(['', line(' · '.join(str(x) for x in (
+                source['title'], source['category'], source['authority'], source['edition'] or '版次未知',
+                source['source'], source['section'], source['page'], source['sha256']) if x)),
+                line(source['text'])])
     if plan['gaps']:
         sections.extend(['', '## 待核实事项', ''])
         sections.extend(f'- {line(gap)}' for gap in plan['gaps'])
@@ -107,7 +118,9 @@ def summarize_turn(context: IncidentContext, incoming: Message, model: Model) ->
     return reply(incoming, 'operator', 'incident_report', '事件报告及待审经验已生成。', {
         'report_markdown': '\n'.join(sections) + '\n',
         **({'sensor_refs': [o['id'] for o in sensors], 'sensor_fusion': context.sensor_fusion} if sensors else {}),
+        'citations': sources,
         'lesson_candidate': {
+            **({'knowledge_refs': plan['knowledge_refs']} if any('revision_digest' in k for k in sources) else {}),
             **lesson, 'incident_id': context.incident_id, 'fixture': fixture,
             'work_order_id': order['order_id'], 'status': 'pending_review',
         },

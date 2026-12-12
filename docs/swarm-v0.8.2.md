@@ -1,5 +1,7 @@
 # RoadWatch V0.8.2 模型接入与评测
 
+下文为 V0.8.2 的模型及向量服务说明。V0.9.2 的本地知识检索无需向量服务。受管资料须[单独授权并显式构建向量索引](knowledge-v0.9.2.md)。
+
 ## 部署与数据授权
 
 在仓库根目录使用项目的 Python 3.11 虚拟环境。服务继续通过 urllib 调用 OpenAI-compatible Chat Completions 和 Embeddings REST 接口。LangGraph 运行现有四个智能体，SQLite 保存业务事件和检查点。模型适配器接收 Agent Core 的 Model 协议。部署依赖和认证模式见 [部署说明](deployment.md)。
@@ -45,7 +47,7 @@ ROADWATCH_EVALUATION_ALLOW_SYNTHETIC_REQUESTS=true python -m roadwatch_evaluatio
 
 模型诊断用短文本和不带颜色提示的合成 JPEG 检查结构及颜色辨识，记录每次请求的延迟与可用 usage。模型可用性来自推理请求。提供凭据时，成功表示此次请求携带的凭据被服务接受。公开端点的认证检查保持 not_tested。完整决策 schema 由图冒烟实际使用。状态值有 passed、failed、unsupported、not_configured、not_tested。
 
-向量诊断校验数量、index 的唯一性、维数、有限非零向量，比较 batch 与逐条生成的向量，并对响应中的模型身份进行校验。未返回模型名称时，身份项保持 not_tested。诊断在临时 RagStore 建索引并检索配电柜资料。若供应商通过别名返回不同的模型标识，请配置其规范名称。运行库按端点及模型隔离索引，维数变化或索引缺失要求显式重建。部署人员可在确认知识库和授权后执行 `python -m roadwatch_rag index`。诊断不会重建运行中的知识库。
+向量诊断校验数量、index 的唯一性、维数、有限非零向量，比较 batch 与逐条生成的向量，并对响应中的模型身份进行校验。未返回模型名称时，身份项保持 not_tested。诊断在临时 RagStore 建索引并检索配电柜资料。若供应商通过别名返回不同的模型标识，请配置其规范名称。运行库按端点及模型隔离索引，维数变化或索引缺失要求显式重建。部署人员可在确认知识库和授权后执行 `python -m roadwatch_rag index --vectors`。诊断不会重建运行中的知识库。
 
 ## 数据集、对比与评分
 

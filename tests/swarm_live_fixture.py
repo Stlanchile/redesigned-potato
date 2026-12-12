@@ -53,8 +53,13 @@ def run():
                                                  'langgraph.max_evidence_rounds': 4})
         rt.rag().seed()
         rt.rag().build_index()
+        for version in (1, 2):
+            rt.rag().import_reviewed(dict(document_id='ENG-UI', version=version, fixture=True,
+                category='sop', title='演练提取核对', source='演练资料', edition='试编版',
+                authority='模拟审核', scope={'all': True}, body='## 核对图像\n原文 <b>不可执行</b>'), 'test')
+            rt.rag().transition(f'ENG-UI@{version}', 'submit', 'test', '演练送审')
         config = RobotConfig(enabled=True, source='mock', base_url=f'http://127.0.0.1:{robot.server_port}')
-        with running(RoadWatchServer(('127.0.0.1', 0), config, Path(temp) / 'evidence',
+        with running(RoadWatchServer(('127.0.0.1', 0), config, Path(temp) / 'evidence', rt.rag(),
                                      settings=load(overrides={'security.mode':'local_trusted'}))) as server:
             server.swarm = rt
             url = f'http://127.0.0.1:{server.server_port}'

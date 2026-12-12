@@ -1,6 +1,8 @@
 # 路域智巡 · 隧道巡检与联动 V0.6.0
 
-### Live Swarm V0.9.1
+### Live Swarm V0.9.2
+
+维护知识库支持本地分段检索、提取预览和版本审核。现场研判须逐项引用可用证据和已发布、适用的工程依据。方案、工单和报告可展开查看引用时的原文。管理员升级前请先阅读[资料治理、备份和恢复](docs/knowledge-v0.9.2.md)。
 
 Live 可为模拟事件绑定本地传感批次。智能体可核对原图、电气告警、环境与设备记录，冲突或缺少独立印证时转人工复核。默认关闭，运行 `.venv/bin/python -m roadwatch_diagnostics sensors` 可先做离线检查。[传感导入、研判演练与恢复](docs/sensors-v0.9.1.md)
 
@@ -40,7 +42,7 @@ Replay 的团山隧道 P04 局部巡检可切换示意图和栅格地图，按�
 python server.py
 ```
 
-浏览器打开 `http://127.0.0.1:8765/`。若操作端处于同一可信隔离局域网，按需指定 `--host 0.0.0.0`，从操作端打开工控机实际局域网地址。此服务仅用于演示，未实现鉴权、TLS 或生产级持久化，不应暴露公网。
+浏览器打开 `http://127.0.0.1:8765/`。若操作端处于同一可信隔离局域网，按需指定 `--host 0.0.0.0`，从操作端打开工控机实际局域网地址。知识管理和 Live 接口需要认证。演练服务的其他接口和传输层仍需隔离，不应暴露公网。
 
 TRON1 接入默认关闭。实时视频配置和验收见 [机器人接入 V0.2](docs/robot-gateway-v0.2.md)。抓拍、原图持久化、证据登记和事件上报见 [巡检证据 V0.3](docs/inspection-evidence-v0.3.md)。
 
@@ -58,23 +60,23 @@ python3 server.py
 
 未构建时，Python 仍会提供原有的 Swarm 回放；直接打开仓库根目录的 `swarm.html` 或 `index.html` 也可继续离线演示。
 
-### 维护知识语义检索
+### 维护知识库
 
-将 `.env.rag.example` 中的设置加入本地 `.env`，并通过 `ROADWATCH_RAG_TRUSTED_BASE_URL` 绑定已批准的向量端点，或在部署授权后设置 `ROADWATCH_PRIVACY_ALLOW_EXTERNAL_EMBEDDING_UPLOAD=true`。默认使用 OpenAI 的 `text-embedding-3-small`，通过 `OPENAI_API_KEY` 或 `RAG_EMBEDDING_API_KEY` 提供密钥。本地部署时，将 `RAG_EMBEDDING_BASE_URL` 改为兼容 OpenAI 的 `/v1` 地址，并设置已安装的 `RAG_EMBEDDING_MODEL`。
+在项目 Python 3.11 虚拟环境中使用临时目录试用 12 份演练资料。以下示例适用于 development 配置，管理页面仅信任本机回环连接。退出子 shell 后恢复原配置。
 
 ```bash
-set -a
-. ./.env
-set +a
-python3 -m roadwatch_rag seed
-python3 -m roadwatch_rag index
-python3 -m roadwatch_rag search '配电柜红灯亮了，需要核对什么？'
-python3 server.py
+(
+  export ROADWATCH_RAG_DB_PATH="$(mktemp -d)/knowledge.sqlite3"
+  export ROADWATCH_SECURITY_MODE=local_trusted
+  .venv/bin/python -m roadwatch_rag seed
+  .venv/bin/python -m roadwatch_rag index
+  .venv/bin/python -m roadwatch_rag search '配电柜红灯亮了，需要核对什么？' --demo
+  .venv/bin/python -m roadwatch_diagnostics knowledge
+  .venv/bin/python server.py --host 127.0.0.1
+)
 ```
 
-初始语料包含当前系统内置的六条维护知识与六条演练案例。SQLite 默认写入 `data/rag/knowledge.sqlite3`。切换嵌入地址或模型后，运行 `index` 构建对应索引。检索返回最多三条带版本的摘录，可通过 `RAG_MIN_SIMILARITY` 调整最低相似度。
-
-启动后打开「维护知识库」中的「语义检索」查询正文、来源和版本。「服务端经验审核」显示通过 `RagStore.submit_lesson` 提交的经验，审核通过且嵌入成功后可检索。下方本地知识条目继续供浏览器演练使用。智能体调用方可使用 `answer_request` 获取相同索引中的摘录。
+打开「维护知识库」查看服务端资料、冲突和待审经验。下方本机演练区的计数和编辑仅保存在浏览器。SQLite FTS5 默认返回最多三条摘录，无需向量服务或密钥。演练资料不能用于现场研判。正式接入需完成[导入、审核、核验、发布与分项授权](docs/knowledge-v0.9.2.md)。
 
 ## 2. 工作页面
 

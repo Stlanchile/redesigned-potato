@@ -140,6 +140,8 @@ class IncidentContext:
     sensor_fusion: Json = field(default_factory=dict)
     sensor_pin: Json = field(default_factory=dict, repr=False)
 
+    governed: bool = False
+
     def __post_init__(self):
         if not self.incident_id.strip() or not self.evidence_id.strip():
             raise ContractError('Incident and reported evidence IDs are required')
@@ -198,6 +200,10 @@ def validate(schema: Json, value: Any, field_name: str = 'output') -> None:
             return
         raise ContractError(f'{field_name} does not match an allowed shape')
     kind = schema['type']
+    if (kind == 'null' and value is None) or (kind == 'integer' and type(value) is int):
+        return
+    if kind == 'object' and isinstance(value, dict) and schema.get('additionalProperties') is True:
+        return
     if kind == 'object' and isinstance(value, dict) and value.keys() == schema['properties'].keys():
         for name, part in schema['properties'].items():
             validate(part, value[name], f'{field_name}.{name}')
@@ -206,7 +212,7 @@ def validate(schema: Json, value: Any, field_name: str = 'output') -> None:
         for index, item in enumerate(value):
             validate(schema['items'], item, f'{field_name}[{index}]')
         return
-    if kind == 'string' and isinstance(value, str) and value.strip():
+    if kind == 'string' and isinstance(value, str) and (value.strip() or schema.get('allowEmpty')):
         if 'enum' not in schema or value in schema['enum']:
             return
     if kind == 'boolean' and type(value) is bool:

@@ -2,41 +2,38 @@
 
 import json
 import math
-from roadwatch_config import load
-import re
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from incident_agents.contracts import BOOLEAN, STRING, array, choices, object_schema, validate
+from incident_agents.contracts import (
+    BOOLEAN,
+    STRING,
+    array,
+    choices,
+    object_schema,
+    validate,
+)
+from roadwatch_config import load
 from robot_gateway import utc_now
 
 from .bundled import BUNDLED_ENTRIES, BUNDLED_VERSION
-from .embeddings import ApiEmbedder, Embedder, RagError, unit_vectors
-
+from .embeddings import Embedder, RagError, unit_vectors
+from .governance import ReviewConflict
+from .governance import status as revision_status
+from .retrieval import IndexNotReady, NoEligibleKnowledge, Retrieval
 
 DEFAULT_DB = Path(__file__).resolve().parent.parent / 'data' / 'rag' / 'knowledge.sqlite3'
 DEFAULT_MIN_SIMILARITY = 0.40
 SCHEMA = Path(__file__).with_name('schema.sql')
 LATEST_APPROVED = """
     SELECT document_id, MAX(version) AS version
-    FROM documents WHERE status = 'approved' GROUP BY document_id
+    FROM documents WHERE status = 'approved' AND fixture=1 AND work_order_id IS NULL
+    AND document_id NOT LIKE 'ENG-%' GROUP BY document_id
 """
 LESSON = object_schema(title=STRING, body=STRING, evidence_refs=array(STRING), fixture=BOOLEAN,
                        incident_id=STRING, work_order_id=STRING, status=choices('pending_review'))
-
-
-class IndexNotReady(RagError):
-    """Build the index for the current provider and model before searching."""
-
-
-class NoEligibleKnowledge(RagError):
-    """No approved material is eligible for this incident and execution mode."""
-
-
-class ReviewConflict(RagError):
-    """The lesson has already received a conflicting review or submission."""
 
 
 def excerpt(row: sqlite3.Row) -> dict:
@@ -53,24 +50,37 @@ def embedding_text(row: sqlite3.Row) -> str:
     return row['title'] + '\n' + row['body']
 
 
-class RagStore:
-    def __init__(self, path: str | Path, embedder: Embedder,
-                 min_similarity: float = DEFAULT_MIN_SIMILARITY):
+def trusted_endpoints(settings):
+    endpoints = {}
+    for purpose, prefix, url in [('model','model','model.base_url'), ('embedding','rag','rag.embedding_base_url')]:
+        endpoint = settings[url].rstrip('/')
+        if endpoint and endpoint == settings[prefix + '.trusted_base_url'].rstrip('/'):
+            endpoints[purpose] = endpoint
+    return endpoints
+
+
+class RagStore(Retrieval):
+    def __init__(self, path: str | Path, embedder: Embedder | None = None,
+                 min_similarity: float = DEFAULT_MIN_SIMILARITY, *, trusted=None):
         if not 0 <= min_similarity <= 1:
             raise ValueError('RAG minimum similarity must be between 0 and 1')
         self.path = Path(path)
         self.embedder = embedder
-        self.profile = embedder.profile
+        self.profile = embedder.profile if embedder else None
+        self.trusted = dict(trusted or {})
         self.min_similarity = min_similarity
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db:
-            db.executescript(SCHEMA.read_text(encoding='utf-8'))
+            db.row_factory = sqlite3.Row
+            db.executescript('PRAGMA foreign_keys=ON; BEGIN IMMEDIATE;\n' + SCHEMA.read_text(encoding='utf-8'))
+            with db:
+                self._migrate(db)
 
     @classmethod
     def from_env(cls, settings=None):
         settings = settings or load()
-        store = cls(settings['rag.db_path'], ApiEmbedder.from_env(settings),
-                   settings['rag.min_similarity'])
+        store = cls(settings['rag.db_path'], None, settings['rag.min_similarity'],
+                    trusted=trusted_endpoints(settings))
         store.limit = settings['rag.limit']
         store.allow_fixtures = settings.profile != 'production'
         return store
@@ -102,32 +112,12 @@ class RagStore:
                     '(document_id, version, category, title, body, source, fixture, status) '
                     'VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (document_id, BUNDLED_VERSION, *values),
                 )
+                db.execute("UPDATE revisions SET state='superseded' WHERE document_id=? AND state='released'",
+                           (document_id,))
+                self._register_existing(db, db.execute('SELECT * FROM documents WHERE document_id=? AND version=?',
+                                                       (document_id, BUNDLED_VERSION)).fetchone(), 'seed')
                 inserted += 1
         return inserted
-
-    def import_reviewed(self, document, reviewer):
-        """Register an already approved engineering source through the deployment CLI."""
-        fields = ('category', 'title', 'body', 'source')
-        if (not isinstance(document, dict) or set(document) != {'document_id', 'version', *fields}
-                or not isinstance(document['document_id'], str)
-                or not re.fullmatch(r'ENG-[A-Za-z0-9_-]{1,80}', document['document_id'])
-                or type(document['version']) is not int or not 0 < document['version'] <= 2147483647
-                or not reviewer.strip() or any(not isinstance(document[k], str) or
-                not document[k].strip() for k in fields)):
-            raise ValueError('Expected versioned ENG document, category, title, body, source and reviewer')
-        key = document['document_id'], document['version']
-        values = tuple(document[k] for k in fields) + (reviewer.strip(),)
-        with self._db(write=True) as db:
-            prior = db.execute('SELECT category,title,body,source,reviewed_by FROM documents '
-                               'WHERE document_id=? AND version=?', key).fetchone()
-            if prior:
-                if tuple(prior) != values:
-                    raise ReviewConflict('Changed documents require a new version')
-                return key
-            db.execute("INSERT INTO documents(document_id,version,category,title,body,source,reviewed_by,"
-                       "reviewed_at,fixture,status) VALUES(?,?,?,?,?,?,?,?,0,'approved')",
-                       (*key,*values,utc_now()))
-        return key
 
     def _latest(self, db):
         return db.execute(
@@ -138,7 +128,9 @@ class RagStore:
         ).fetchall()
 
     def build_index(self) -> int:
-        """Embed a stable corpus snapshot and replace this model's index atomically."""
+        """Legacy vector baseline for bundled demonstration records only."""
+        if not self.embedder:
+            raise IndexNotReady('No vector provider configured')
         with self._db() as db:
             documents = self._latest(db)
         vectors = unit_vectors(self.embedder, [embedding_text(row) for row in documents]) if documents else []
@@ -147,7 +139,8 @@ class RagStore:
             latest_keys = [(row['document_id'], row['version']) for row in self._latest(db)]
             if latest_keys != keys:
                 raise IndexNotReady('Approved knowledge changed during indexing. Retry the index build.')
-            db.execute('DELETE FROM embeddings WHERE profile = ?', (self.profile,))
+            db.executemany('DELETE FROM embeddings WHERE profile=? AND document_id=? AND version=?',
+                           [(self.profile, *key) for key in keys])
             db.executemany(
                 'INSERT INTO embeddings VALUES (?, ?, ?, ?)',
                 [(self.profile, *key, json.dumps(vector)) for key, vector in zip(keys, vectors)],
@@ -157,7 +150,7 @@ class RagStore:
     limit = 3
     allow_fixtures = True
 
-    def search(self, query: str, *, exclude_incident_id: str | None = None, include_fixture: bool = True,
+    def search_vector(self, query: str, *, exclude_incident_id: str | None = None, include_fixture: bool = True,
                require_corpus: bool = False) -> list[dict]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError('Search needs a nonempty query')
@@ -190,14 +183,19 @@ class RagStore:
         """Resolve an exact cited version, even after it leaves the search index."""
         with self._db() as db:
             row = db.execute(
-                'SELECT * FROM documents WHERE document_id = ? AND version = ?',
+                'SELECT d.*,o.knowledge_refs,r.state,r.metadata FROM documents d '
+                'LEFT JOIN lesson_origins o USING(document_id) LEFT JOIN revisions r USING(document_id,version) '
+                'WHERE document_id = ? AND version = ?',
                 (document_id, version),
             ).fetchone()
         if row is None:
             return None
         document = dict(row)
+        document['lifecycle'] = revision_status(row) if row['state'] else row['status']
+        del document['state'], document['metadata']
         document['fixture'] = bool(row['fixture'])
         document['evidence_refs'] = json.loads(row['evidence_refs'])
+        document['knowledge_refs'] = json.loads(row['knowledge_refs'] or '[]')
         return document
 
     def pending_lessons(self, after: str = '', limit: int = 50) -> tuple[list[dict], str | None]:
@@ -205,17 +203,23 @@ class RagStore:
             raise ValueError('Lesson page size must be between 1 and 100')
         with self._db() as db:
             rows = db.execute(
-                'SELECT document_id, title, body, fixture, incident_id, work_order_id, evidence_refs '
-                "FROM documents WHERE status = 'pending_review' AND work_order_id IS NOT NULL "
+                'SELECT document_id, title, body, fixture, incident_id, work_order_id, evidence_refs, knowledge_refs '
+                "FROM documents LEFT JOIN lesson_origins USING(document_id) WHERE status = 'pending_review' AND work_order_id IS NOT NULL "
                 'AND document_id > ? ORDER BY document_id LIMIT ?', (after, limit + 1),
             ).fetchall()
-        lessons = [dict(row, fixture=bool(row['fixture']), evidence_refs=json.loads(row['evidence_refs']))
+        lessons = [dict(row, fixture=bool(row['fixture']), knowledge_refs=json.loads(row['knowledge_refs'] or '[]'), evidence_refs=json.loads(row['evidence_refs']))
                    for row in rows[:limit]]
         return lessons, rows[limit - 1]['document_id'] if len(rows) > limit else None
 
     def submit_lesson(self, candidate: dict) -> str:
-        validate(LESSON, candidate)
+        origins = candidate.get('knowledge_refs', [])
+        validate(array(STRING), origins)
+        validate(LESSON, {k: v for k, v in candidate.items() if k != 'knowledge_refs'})
         refs = candidate['evidence_refs']
+        if (len(candidate['body']) > 4000 or len(candidate['title']) > 200 or max(len(origins),len(refs)) > 100
+                or any(len(ref) > 200 for ref in [*origins, *refs, candidate['incident_id'], candidate['work_order_id']])):
+            raise ValueError('Lesson is too long')
+        origins = json.dumps(sorted(set(origins)))
         if not refs or len(set(refs)) != len(refs):
             raise ValueError('Lesson evidence references must be nonempty and distinct')
         key = (candidate['incident_id'], candidate['work_order_id'])
@@ -227,7 +231,9 @@ class RagStore:
                 'WHERE incident_id = ? AND work_order_id = ?', key,
             ).fetchone()
             if current is not None:
-                if tuple(current)[1:] != content:
+                prior = db.execute('SELECT knowledge_refs FROM lesson_origins WHERE document_id=?',
+                                   (current['document_id'],)).fetchone()
+                if tuple(current)[1:] != content or (prior[0] if prior else '[]') != origins:
                     raise ReviewConflict('This incident work order already has a different lesson')
                 return current['document_id']
             document_id = 'EXP-' + uuid4().hex
@@ -237,6 +243,7 @@ class RagStore:
                 "VALUES (?, 1, 'experience', '复盘智能体', 'pending_review', ?, ?, ?, ?, ?, ?)",
                 (document_id, *key, *content),
             )
+            db.execute('INSERT INTO lesson_origins VALUES(?,?)', (document_id, origins))
         return document_id
 
     def _lesson(self, db, document_id):
@@ -252,31 +259,17 @@ class RagStore:
         if type(approve) is not bool or not reviewer.strip():
             raise ValueError('Review needs an approval decision and reviewer')
         status = 'approved' if approve else 'rejected'
-        with self._db() as db:
-            row = self._lesson(db, document_id)
-        if row['status'] == status:
-            return status
-        if row['status'] != 'pending_review':
-            raise ReviewConflict('Lesson already has a different review decision')
-
-        vector = unit_vectors(self.embedder, [embedding_text(row)])[0] if approve else None
         with self._db(write=True) as db:
             current = self._lesson(db, document_id)
             if current['status'] == status:
                 return status
             if current['status'] != 'pending_review':
                 raise ReviewConflict('Lesson already has a different review decision')
-            if vector is not None:
-                reference = db.execute(
-                    'SELECT vector FROM embeddings WHERE profile = ? LIMIT 1', (self.profile,),
-                ).fetchone()
-                if reference is not None and len(json.loads(reference['vector'])) != len(vector):
-                    raise IndexNotReady('Embedding dimensions changed. Rebuild the current index.')
-                db.execute('INSERT INTO embeddings VALUES (?, ?, ?, ?)',
-                           (self.profile, document_id, current['version'], json.dumps(vector)))
             db.execute(
                 'UPDATE documents SET status = ?, reviewed_by = ?, reviewed_at = ? '
                 'WHERE document_id = ? AND version = ?',
                 (status, reviewer.strip(), utc_now(), document_id, current['version']),
             )
+            if approve:
+                self._register_existing(db, self._lesson(db, document_id), 'approve_lesson')
         return status

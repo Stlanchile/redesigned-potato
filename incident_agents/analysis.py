@@ -4,6 +4,7 @@ from .contracts import (
     BOOLEAN, SEVERITIES, STRING, ContractError, EvidenceQuery, IncidentContext, Message,
     Model, array, check_refs, choices, object_schema, reply, validate,
 )
+from . import grounding
 from .sense import OPERATION, QUERY, evidence_records
 
 
@@ -32,7 +33,10 @@ PLAN = object_schema(severity=choices(*SEVERITIES), findings=array(STRING),
                      evidence_refs=array(STRING), knowledge_refs=array(STRING),
                      gaps=array(STRING), steps=array(STEP))
 EXCERPT = object_schema(id=STRING, document_id=STRING, version=STRING, text=STRING, fixture=BOOLEAN)
-RAG_RESULT = object_schema(excerpts=array({'anyOf': [EXCERPT, object_schema(**EXCERPT['properties'], source=STRING)]}))
+LEGACY_RESULT = object_schema(excerpts=array({'anyOf': [EXCERPT, object_schema(**EXCERPT['properties'], source=STRING)]}))
+RAG_RESULT = {'anyOf': [LEGACY_RESULT, grounding.RETRIEVAL]}
+FIELD_PLAN = object_schema(**(PLAN['properties'] | dict(finding_support=array(grounding.FINDING),
+                                                       steps=array(grounding.STEP))))
 REVIEWS = object_schema(severity=choices(*SEVERITIES), evidence_refs=array(STRING), gaps=array(STRING))
 DECISIONS = {
     'evidence_request': {'anyOf': [QUERY, OPERATION]},
@@ -47,6 +51,24 @@ OUTPUT = object_schema(result={'anyOf': [
 ]})
 
 
+REFERENCED_DECISION = object_schema(**REVIEWS['properties'], knowledge_refs=array(STRING))
+FIELD_DECISIONS = DECISIONS | dict(plan=FIELD_PLAN, no_action=REFERENCED_DECISION,
+                                   knowledge_conflict=REFERENCED_DECISION)
+FIELD_OUTPUT = object_schema(result={'anyOf': [
+    object_schema(kind=choices(kind), text=STRING, payload=schema)
+    for kind, schema in FIELD_DECISIONS.items()
+]})
+
+
+def assessment(messages):
+    # A human reassessment starts fresh without rewriting earlier records or budgets.
+    for i in range(len(messages) - 1, -1, -1):
+        m = messages[i]
+        if m.sender == 'operator' and m.kind == 'start':
+            return messages[i:]
+    return messages
+
+
 def knowledge_records(messages: tuple[Message, ...]) -> dict[str, dict]:
     requests = {}
     results = {}
@@ -58,6 +80,7 @@ def knowledge_records(messages: tuple[Message, ...]) -> dict[str, dict]:
         if message.reply_to not in requests:
             raise ContractError('Knowledge result must reply to a preceding Analysis query')
         validate(RAG_RESULT, message.payload)
+        grounding.check_snapshot(message.payload)
         for excerpt in message.payload['excerpts']:
             key = excerpt['id']
             if key in results and results[key] != excerpt:
@@ -67,8 +90,9 @@ def knowledge_records(messages: tuple[Message, ...]) -> dict[str, dict]:
 
 
 def validate_plan(plan: dict, evidence: dict, knowledge: dict) -> None:
-    validate(PLAN, {key: value for key, value in plan.items() if key not in ('version', 'fixture')})
-    if plan.get('version') != 1 or type(plan.get('version')) is not int:
+    version = plan.get('version')
+    validate(FIELD_PLAN if version == 2 else PLAN, {key: value for key, value in plan.items() if key not in ('version', 'fixture')})
+    if version not in (1, 2) or type(plan.get('version')) is not int:
         raise ContractError('Invalid response plan version')
     if plan.get('fixture') is not uses_fixture(evidence, knowledge):
         raise ContractError('Plan provenance must match the supplied observations and knowledge')
@@ -77,6 +101,8 @@ def validate_plan(plan: dict, evidence: dict, knowledge: dict) -> None:
     if (any(o.get('source') == 'photo' and not o['fixture'] for o in evidence.values())
             and any(knowledge[ref]['fixture'] for ref in plan['knowledge_refs'])):
         raise ContractError('Field plan requires operational knowledge')
+    if version == 2:
+        grounding.check_support(plan, evidence, knowledge)
     steps = [step['id'] for step in plan['steps']]
     if not plan['findings'] or not steps or len(steps) != len(set(steps)):
         raise ContractError('Plan requires findings and distinct steps')
@@ -90,23 +116,28 @@ def analysis_turn(context: IncidentContext, incoming: Message, model: Model) -> 
     context.check(incoming, 'analysis', ('sense', 'evidence_bundle'), ('rag', 'knowledge_result'))
     messages = context.messages(incoming)
     evidence = evidence_records(messages)
-    knowledge = knowledge_records(messages)
+    current = assessment(messages) if context.governed else messages
+    knowledge = knowledge_records(current)
     requests = [
         m.payload for m in messages if (m.sender, m.kind) == ('analysis', 'evidence_request')
     ]
     gaps = [gap for m in messages if (m.sender, m.kind) == ('sense', 'evidence_bundle')
             for gap in m.payload['gaps']]
     remaining = max(0, context.max_followups - len(requests))
-    result = model(INSTRUCTIONS, {
-        'capabilities': list(context.capabilities), 'operational_results': list(context.operational_results),
+    schema = FIELD_OUTPUT if context.governed else OUTPUT
+    result = model(INSTRUCTIONS + (grounding.INSTRUCTIONS if context.governed else ''), {
+        'capabilities': list(context.capabilities), 'operational_results': [
+            r for r in context.operational_results if r.get('tool') != 'knowledge.search'],
         'remaining_budgets': context.remaining_budgets,
         **({'sensor_fusion': context.sensor_fusion} if context.sensor_fusion else {}),
         'incident_id': context.incident_id, 'location': context.location,
         'latest_message': incoming.payload, 'latest_summary': incoming.text, 'observations': list(evidence.values()),
         'source_gaps': gaps, 'knowledge': list(knowledge.values()),
-        'previous_evidence_requests': requests, 'remaining_evidence_requests': remaining,
-    }, OUTPUT, {o.id: o.image for o in context.initial_evidence if o.id in evidence and o.image})
-    validate(OUTPUT, result)
+        'previous_evidence_requests': [m.payload for m in current
+                                       if (m.sender, m.kind) == ('analysis', 'evidence_request')],
+        'remaining_evidence_requests': remaining,
+    }, schema, {o.id: o.image for o in context.initial_evidence if o.id in evidence and o.image})
+    validate(schema, result)
     decision = result['result']
     kind, text, payload = decision['kind'], decision['text'], decision['payload']
     if (context.sensor_pin and kind in ('knowledge_request', 'evidence_request')
@@ -143,17 +174,24 @@ def analysis_turn(context: IncidentContext, incoming: Message, model: Model) -> 
             })
         return reply(incoming, 'sense', kind, text, payload)
     if kind == 'knowledge_request':
-        if any(m.sender == 'analysis' and m.kind == kind and m.payload == payload for m in messages):
+        if any(m.sender == 'analysis' and m.kind == kind and m.payload == payload for m in current):
             reason = '同一知识检索已提交，需要人工复核依据'
             return reply(incoming, 'operator', 'needs_review', reason, {
                 'severity': 'unassessed', 'evidence_refs': list(evidence), 'gaps': [reason],
             })
         return reply(incoming, 'rag', kind, text, payload)
     if kind == 'plan':
-        plan = {'version': 1, 'fixture': uses_fixture(evidence, knowledge), **payload}
+        plan = {'version': 2 if context.governed else 1, 'fixture': uses_fixture(evidence, knowledge), **payload}
         validate_plan(plan, evidence, knowledge)
         return reply(incoming, 'handle', kind, text, plan)
     check_refs(payload['evidence_refs'], set(evidence), required=kind == 'no_action')
+    if kind == 'knowledge_conflict':
+        check_refs(payload['knowledge_refs'], set(knowledge), required=True)
+        if len(set(payload['knowledge_refs'])) < 2 or not payload['gaps']:
+            raise ContractError('Identify both passages and the unresolved contradiction')
+        return reply(incoming, 'operator', 'needs_review', '资料疑似冲突，需人工复核。' + text, payload)
+    if kind == 'no_action' and context.governed:
+        grounding.check_support(payload, evidence, knowledge)
     if kind == 'no_action' and (payload['severity'] != 'low' or not any(
         evidence[ref]['status'] == 'available' for ref in payload['evidence_refs']
     )):

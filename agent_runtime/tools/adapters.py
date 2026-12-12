@@ -1,11 +1,19 @@
 """Bounded projections of existing, injected services."""
 
 from incident_agents.analysis import RAG_RESULT
-from incident_agents.contracts import SOURCES, STRING, EvidenceQuery, object_schema, validate
+from incident_agents.contracts import (
+    SOURCES,
+    STRING,
+    EvidenceQuery,
+    object_schema,
+    validate,
+)
 from incident_agents.sense import QUERY
-from roadwatch_sensors import FAMILIES, readiness
 from roadwatch_rag import EmbeddingError, IndexNotReady, answer_request
 from roadwatch_rag.store import NoEligibleKnowledge
+from roadwatch_sensors import FAMILIES, readiness
+
+from ..knowledge import scope
 from .contracts import Capability, Result
 from .registry import Registry
 
@@ -85,12 +93,14 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
                                              version=session['work_order_version']))
 
     def knowledge_ready(state):
-        return '' if embedding_allowed else 'data_policy_denied'
+        return '' if state.get('knowledge_policy') == 2 or embedding_allowed else 'data_policy_denied'
 
     def knowledge(ctx):
         try:
+            legacy = ctx.state.get('knowledge_policy') != 2
             answer = answer_request(service.rag(), ctx.message, include_fixture=ctx.state['fixture'],
-                                    require_corpus=True)
+                                    legacy=legacy, require_corpus=legacy,
+                                    context=None if legacy else scope(service, ctx.state))
         except IndexNotReady:
             return Result('unavailable', '知识索引尚未初始化', reason='index_not_ready')
         except NoEligibleKnowledge:
@@ -104,7 +114,10 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
             return Result('denied', '检索来源不匹配', reason='scope')
         refs = [{k: hit[k] for k in ('id', 'document_id', 'version', 'fixture')}
                 for hit in answer.payload['excerpts']]
-        return Result('success' if refs else 'empty', answer.text, {'knowledge_refs': refs}, answer=answer)
+        code = answer.payload.get('outcome')
+        outcome = 'success' if refs else 'empty' if code in ('no_match', None) else (
+            'conflict' if code == 'conflict' else 'unavailable')
+        return Result(outcome, answer.text, {'knowledge_refs': refs}, reason='' if refs else code or '', answer=answer)
 
     def lesson(ctx):
         key = service.rag().submit_lesson(ctx.message.payload['lesson_candidate'])

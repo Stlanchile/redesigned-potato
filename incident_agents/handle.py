@@ -32,6 +32,8 @@ def handle_turn(context: IncidentContext, incoming: Message) -> Message:
     if incoming.kind == 'plan':
         if previous is not None:
             raise ContractError('Incident already has a work order')
+        if context.governed and incoming.payload.get('version') != 2:
+            raise ContractError('A grounded field plan is required')
         validate_plan(incoming.payload, evidence_records(messages), knowledge_records(messages))
         order = {
             'order_id': f'WO-{context.incident_id}', 'plan_message_id': incoming.id,

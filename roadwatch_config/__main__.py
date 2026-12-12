@@ -1,7 +1,10 @@
 import argparse
-from . import load, check_storage, live_problem
+import sqlite3
+
+from roadwatch_rag.retrieval import readiness
 from robot_gateway import RobotConfig
-from roadwatch_rag.embeddings import ApiEmbedder
+
+from . import check_storage, live_problem, load
 
 
 def main():
@@ -13,11 +16,13 @@ def main():
     try:
         settings = load()
         RobotConfig.from_env(settings)
-        ApiEmbedder.from_env(settings)
+        knowledge = readiness(settings['rag.db_path'])
         check_storage(settings)
         reason = live_problem(settings)
-    except (ValueError, OSError, ImportError) as exc:
+    except (sqlite3.Error, ValueError, OSError, ImportError) as exc:
         parser.exit(1, f"Configuration check failed: {exc}\n")
+    print(f"knowledge={knowledge['version']} ready={knowledge['ready']} guidance={knowledge['guidance']} "
+          f"integrity_failures={knowledge['integrity_failures']} lexical={knowledge['lexical_synchronized']}")
     print(
         f"profile={settings.profile} authentication={settings['security.mode']} live={reason or 'enabled'}"
     )
