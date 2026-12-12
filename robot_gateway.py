@@ -94,6 +94,7 @@ class Capture:
     requested_at: str
     received_at: str
     topic: str | None
+    source_capture_time: str | None = None  # Authoritative UTC only, never bridge receipt time.
 
 
 def utc_now():

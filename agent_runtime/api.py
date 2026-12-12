@@ -10,7 +10,7 @@ from evidence_store import EvidenceImageError
 from .runtime import Conflict, ModelError
 
 ROUTE = re.compile(
-    r'/api/swarm/sessions(?:/(SWARM-[0-9a-f]{32})(?:/(messages|stream|report|actions|cancel|retry))?)?\Z'
+    r'/api/swarm/sessions(?:/(SWARM-[0-9a-f]{32})(?:/(messages|stream|report|actions|cancel|retry|spatial(?:/grid)?))?)?\Z'
 )
 
 
@@ -34,6 +34,13 @@ def serve(handler):
                 return handler.send_json(200, rt.get_session(sid))
             if resource in ('messages', 'report'):
                 return handler.send_json(200, rt.records(sid, resource))
+            if resource in ('spatial', 'spatial/grid'):
+                from roadwatch_spatial import serve_spatial
+                if url.query:
+                    raise ValueError('不支持查询参数')
+                with rt.db() as db:
+                    state = json.loads(rt.row(db, sid)['initial'])
+                return serve_spatial(handler, state=state, grid=resource == 'spatial/grid')
             if resource == 'stream':
                 cursor = int(
                     handler.headers.get('Last-Event-ID') or parse_qs(url.query).get('after', ['0'])[0]

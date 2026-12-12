@@ -9,6 +9,10 @@ read_timeout = 10
 max_frame_age = 5
 reconnect_max_delay = 15
 
+[spatial]
+dataset_path = ""
+freshness_seconds = 2.0
+
 [evidence]
 max_image_bytes = 33554432
 data_dir = "data/evidence"

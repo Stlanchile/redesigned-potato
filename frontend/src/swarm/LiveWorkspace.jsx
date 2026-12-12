@@ -3,6 +3,7 @@ import {GlassButton} from '@/components/liquid-glass/glass-button';
 import {AgentAvatar, agentName} from './components/AgentRoster';
 import {WorkspaceHeader} from './components/WorkspaceHeader';
 import {CameraViewport} from './components/CameraViewport';
+import {sources, useSpatialMap} from './components/map/MetricMap';
 import {TunnelMap} from './components/TunnelMap';
 import {request, useLiveSession} from './hooks/useLiveSession';
 import {ExistingTunnelProvider} from './adapters/demoMap';
@@ -19,7 +20,7 @@ const toolStates = {'tool.started':'执行中','tool.completed':'已完成','too
 const outcomes = {success:'成功',empty:'无匹配记录',unsupported:'尚未接入',unavailable:'来源不可用',
   stale:'已过期',failed:'失败',invalid_arguments:'参数无效',denied:'已拒绝'};
 const tools = {sense:'读取现场证据',rag:'检索维护知识库',submit_lesson:'登记候选经验',
-  'evidence.load':'读取现场证据','inspection.context':'巡检记录','incident.history':'同点位历史',
+  'evidence.load':'读取现场证据','spatial.snapshot':'空间快照','inspection.context':'巡检记录','incident.history':'同点位历史',
   'robot.status':'机器人状态','knowledge.search':'检索维护知识库','work_order.status':'工单状态',
   'photo.request':'申请补拍','lesson.submit':'登记候选经验'};
 const fields = {start:'开始时间',end:'结束时间',camera_age_s:'相机帧龄（秒）',query_length:'检索字符数',days:'天数',source:'来源',mission_id:'任务',robot_id:'机器人',
@@ -54,11 +55,12 @@ function threadEntries(events) {
   return entries;
 }
 
-function ToolCard({event, images, onSelect, point}) {
+function ToolCard({event, images, onSelect, point, spatial, onAsset}) {
   const m = event.payload;
   const data = m.data || {};
   const status = data.waiting_evidence ? event.resolution || '等待人工补证' : outcomes[m.outcome] || toolStates[event.type];
   const rows = Object.entries({...m.arguments,...data,...data.daily_counts})
+    .filter(([key]) => key !== 'source' || !data.localization)
     .filter(([key]) => fields[key] || /^\d{4}-\d{2}-\d{2}$/.test(key));
   return <li className="rw-live-tool rw-call" data-call={m.call_id} data-tool={m.tool} data-outcome={m.outcome}>
     <details><summary>{tools[m.tool] || m.tool} · <strong>{status}</strong>
@@ -69,6 +71,17 @@ function ToolCard({event, images, onSelect, point}) {
       {m.agent && (agentName(m.agent) || m.agent) + ' · '}{m.tool} · {sourceLabels[m.source] || '历史记录'}</p>
     {m.reason && <p>原因 · {m.reason}</p>}
     {rows.map(([key,value]) => <p key={key}>{fields[key] || key} · {typeof value === 'boolean' ? (value?'是':'否') : value ?? '—'}</p>)}
+    {data.semantic && <p>人工登记 · {data.semantic.point_id} · {data.semantic.section_id} · {
+      {available:'有历史定位',stale:'历史定位已过期',unavailable:'无有效定位'}[data.localization_status]}</p>}
+    {data.localization && <>
+      <p>{sources[data.source]} · 历史 · {data.map_version} · {data.frame}</p>
+      <p>{data.localization.stamp} {data.localization.valid && '定位估计 ±' + data.localization.uncertainty_m + ' m'}</p>
+      <p>轨迹 {data.trajectory.valid_samples} 个有效样本 · 关联证据 {data.associated_evidence.length} 项</p>
+      {data.nearby_assets.map(asset => <p key={asset.id}>{asset.name} · {asset.distance_m} m
+        {spatial?.sha256 === data.sha256 && m.outcome === 'success' &&
+          <button className="rw-reference" data-focus-asset={asset.id} onClick={() => onAsset(asset.id)}>在栅格地图查看</button>}
+      </p>)}
+    </>}
     {data.knowledge_refs?.map(k => <p key={k.id}>{k.fixture?'演练':'已审核'} · {k.id} · 版本 {k.version}</p>)}
     {m.location && m.location === point && <button className="rw-reference" onClick={() => onSelect()}>定位 {point}</button>}
     {data.evidence_refs?.map(id => {
@@ -184,6 +197,7 @@ export function LiveWorkspace() {
     } finally {setBusy(false);}
   }
   const meta = events.find(e => e.type === 'session.created')?.payload || {};
+  const spatial = useSpatialMap(meta.source_type === 'mock_robot' ? id : null);
   const point = meta.inspection_point_id;
   const matches = events.filter(e => e.type === 'tool.completed' && e.payload.location === point);
   const legacy = events.some(e => e.type === 'tool.completed' && !e.payload.call_id && e.payload.tool === 'sense')
@@ -199,8 +213,9 @@ export function LiveWorkspace() {
   for (const e of events) if (e.payload.agent && e.type.startsWith('agent.')) presence[e.payload.agent] = e.type.slice(6);
   const located = [...new Map(events.filter(e => e.type === 'evidence.loaded' && e.payload.source === 'photo'
     && e.payload.location === point).map(e => [e.payload.id,e])).values()];
-  const images = located.map(e => ({id:e.event_id, evidence:{id:e.payload.id,imageUrl:'/api/evidence/'+e.payload.id+'/image',
-    alt:e.payload.text,type:e.payload.fixture?'Mock 抓拍':'机器人抓拍',robotId:meta.robot_id,location:e.payload.location}}));
+  const images = located.map(e => ({id:events.find(message => message.type === 'agent.message' &&
+      message.payload.payload?.observations?.some(o => o.id === e.payload.id))?.payload.id ?? e.event_id, evidence:{id:e.payload.id,imageUrl:'/api/evidence/'+e.payload.id+'/image',
+    time:e.payload.observed_at,alt:e.payload.text,type:e.payload.fixture?'Mock 抓拍':'机器人抓拍',robotId:meta.robot_id,location:e.payload.location}}));
   const messages = events.filter(e => e.type === 'agent.message');
   const order = messages.findLast(e => e.payload.kind === 'work_order');
   const report = messages.findLast(e => e.payload.kind === 'incident_report');
@@ -216,7 +231,7 @@ export function LiveWorkspace() {
     knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
   return <div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}/>
     <main className="rw-grid"><CameraViewport evidence={evidence} onEvidence={setEvidence}/>
-      <TunnelMap locationFocus={selection?.session === id && selection.id === loadedPoint ? selection : mapFocus} task={task} selectedEvidenceId={evidence?.id} onEvidence={setEvidence} onMessage={focus}/>
+      <TunnelMap key={id} spatial={spatial} locationFocus={selection?.session === id && selection.id === loadedPoint ? selection : mapFocus} task={task} selectedEvidenceId={evidence?.id} onEvidence={setEvidence} onMessage={focus}/>
       <section className="rw-panel rw-agents rw-live"><header className="rw-swarm-head"><h2>Agent Swarm · Live</h2>
         {available && <details className="rw-live-settings" open={!session}><summary>巡检会话</summary>
         <div><select aria-label="已上报事件" value={incident} onChange={e => setIncident(e.target.value)}>
@@ -232,7 +247,8 @@ export function LiveWorkspace() {
       </header><div className="rw-thread" aria-label="实时消息" ref={scroller} onScroll={e => {
         const list = e.currentTarget;
         following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
-      }}><ol>{visible.map(e => <Entry key={e.sequence} event={e} images={images} point={loadedPoint} onSelect={selectResult}/>)}</ol></div>
+      }}><ol>{visible.map(e => <Entry key={e.sequence} event={e} images={images} point={loadedPoint} onSelect={selectResult} spatial={spatial}
+        onAsset={asset => setSelection({id:loadedPoint,session:id,asset,reveal:true})}/>)}</ol></div>
       <div className="rw-action-bar"><div>{error || streamError || session?.error ? <p role="alert">{error || streamError || session.error}</p>:null}
         {pending && <><p>{pending.reason || workLabels[session.work_order?.status]}</p>
           <input aria-label="操作说明" placeholder="操作说明" value={note} onChange={e => setNote(e.target.value)}/>

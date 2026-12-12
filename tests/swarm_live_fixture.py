@@ -5,7 +5,9 @@ import signal
 import tempfile
 from pathlib import Path
 from roadwatch_config import load
-from robot_gateway import RobotConfig
+from robot_gateway import Capture, RobotConfig, utc_now
+from roadwatch_spatial.dataset import binding_for
+from roadwatch_spatial.fixture import PHOTO_TIME, fixture
 from server import RoadWatchServer
 from http_support import running
 from test_swarm_runtime import META, runtime, model
@@ -20,7 +22,9 @@ def live_model(agent, state):
             return model_output('evidence_request', dict(request('photo', '补拍'), location=inputs['location']))
         if agent == 'analysis' and len(inputs['previous_evidence_requests']) == 1:
             return model_output('evidence_request', {'operation': 'incident.history'})
-        return model(agent, state)(instructions, inputs, schema, images)
+        if agent == 'analysis' and len(inputs['previous_evidence_requests']) == 2:
+            return model_output('evidence_request', {'operation': 'spatial.snapshot'})
+        return model(agent, state, expected_time=PHOTO_TIME)(instructions, inputs, schema, images)
     return answer
 
 
@@ -30,7 +34,8 @@ def offline_history(event_id):
 
 def run():
     with tempfile.TemporaryDirectory() as temp, running(MockRobot()) as robot:
-        rt = runtime(temp, live_model)
+        path = Path(temp) / 'poses.json'
+        rt = runtime(temp, live_model, overrides={'spatial.dataset_path': str(path)})
         rt.evidence.history_counts = offline_history
         rt.rag().seed()
         rt.rag().build_index()
@@ -45,13 +50,20 @@ def run():
                 )
             ) as response:
                 ref = json.load(response)['evidence_id']
-            event, _ = rt.evidence.report(ref, dict(META, inspection_point_id='P04-CAB'))
+            assert rt.evidence.get(ref)['source_capture_time'] is None
+            # A separate synthetic acquisition, independent of the untimed bridge capture.
+            from mock_robot import JPEG
+            now = utc_now()
+            photo = rt.evidence.capture(config, Capture('image/jpeg', JPEG, now, now, '/synthetic', PHOTO_TIME))
+            ref = photo['evidence_id']
+            event, _ = rt.evidence.report(ref, dict(META, inspection_point_id='P04-CAB', mission_id='M-04'))
+            path.write_text(json.dumps(fixture(binding_for(rt.evidence.get(ref)))))
             print(
                 json.dumps(
                     dict(
                         url=url,
                         incident=event['id'],
-                        point='P04-CAB',
+                        point='P04-CAB', evidence=ref,
                     )
                 ),
                 flush=True,

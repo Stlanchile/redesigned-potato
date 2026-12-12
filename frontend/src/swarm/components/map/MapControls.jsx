@@ -41,13 +41,13 @@ export function MapToolbar({ zoom, overview, locateRobot, locateEvent, fullscree
   );
 }
 
-export function MapLayerMenu({ layers, onLayers, following, onFollow }) {
+export function MapLayerMenu({ metric, layers, onLayers, following, onFollow }) {
   return (
     <div className="rw-map-pop rw-map-layers" id="map-layers" role="group" aria-label="地图图层">
-      {Object.entries(layerLabels).map(([id, label]) => (
+      {Object.entries(metric ? { facilities: '配准设施', paths: '计划路线', route: '观测轨迹', evidence: '关联证据', labels: '设施标签' } : layerLabels).map(([id, label]) => (
         <label key={id}><input type="checkbox" checked={layers[id]} onChange={() => onLayers(id)} />{label}</label>
       ))}
-      <label className="rw-map-follow"><input type="checkbox" checked={following} onChange={event => onFollow(event.target.checked)} />跟随当前任务</label>
+      {!metric && <label className="rw-map-follow"><input type="checkbox" checked={following} onChange={event => onFollow(event.target.checked)} />跟随当前任务</label>}
     </div>
   );
 }
@@ -93,14 +93,14 @@ export function MapSearch({ select }) {
   );
 }
 
-export function MapInspector({ selection, task, inspectionAvailable, onInspection, onClose, selectEvidence, onMessage }) {
+export function MapInspector({ metric, selection, task, inspectionAvailable, onInspection, onClose, selectEvidence, onMessage }) {
   const { item, event } = selection;
   const alert = task.live ? null : MapDataProvider.alert(item.incidentId);
   const relatedIncident = task.live ? (item.id === task.nodeId && task.incidentId) : item.incidentId;
   const isTask = item.id === task.nodeId;
   const tunnel = MapDataProvider.route(item.tunnelId);
-  const image = isTask && task.images.at(-1);
-  const reading = isTask && (task.reading?.evidence ?? image?.evidence);
+  const image = !metric && isTask && task.images.at(-1);
+  const reading = !metric && isTask && (task.reading?.evidence ?? image?.evidence);
   const derived = item.provenance === 'existing';
   return (
     <section className="rw-map-pop rw-map-inspector" aria-label="地图点位详情" key={item.id}>
@@ -127,9 +127,9 @@ export function MapInspector({ selection, task, inspectionAvailable, onInspectio
       </div>
       <details>
         <summary>档案与数据来源</summary>
-        <p>{derived ? 'RoadWatch 演练台账，图面坐标为示意。' : 'DemoMap 演练拓扑，无现场台账。'}</p>
+        <p>{metric ? '历史空间记录，位置为估计值。' : derived ? 'RoadWatch 演练台账，图面坐标为示意。' : 'DemoMap 演练拓扑，无现场台账。'}</p>
         {(reading || item.reading) && <p>{(isTask && task.reading?.text) || reading?.summary || item.reading}</p>}
-        {isTask && task.images.length > 1 && task.images.map(entry => (
+        {!metric && isTask && task.images.length > 1 && task.images.map(entry => (
           <button type="button" className="rw-map-inspector-link" key={entry.id} onClick={() => selectEvidence(entry)}>{entry.evidence.id} · {entry.evidence.type}</button>
         ))}
       </details>

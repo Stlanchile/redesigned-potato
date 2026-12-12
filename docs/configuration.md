@@ -11,6 +11,8 @@
 | robot.read_timeout | ROADWATCH_ROBOT_READ_TIMEOUT | ROBOT_READ_TIMEOUT | `10` | 否 |
 | robot.max_frame_age | ROADWATCH_ROBOT_MAX_FRAME_AGE | ROBOT_MAX_FRAME_AGE | `5` | 否 |
 | robot.reconnect_max_delay | ROADWATCH_ROBOT_RECONNECT_MAX_DELAY | ROBOT_RECONNECT_MAX_DELAY | `15` | 否 |
+| spatial.dataset_path | ROADWATCH_SPATIAL_DATASET_PATH | — | `""` | 否 |
+| spatial.freshness_seconds | ROADWATCH_SPATIAL_FRESHNESS_SECONDS | — | `2.0` | 否 |
 | evidence.data_dir | ROADWATCH_EVIDENCE_DATA_DIR | EVIDENCE_DATA_DIR | `"data/evidence"` | 否 |
 | rag.embedding_base_url | ROADWATCH_RAG_EMBEDDING_BASE_URL | RAG_EMBEDDING_BASE_URL | `"https://api.openai.com/v1"` | 否 |
 | rag.embedding_model | ROADWATCH_RAG_EMBEDDING_MODEL | RAG_EMBEDDING_MODEL | `""` | 否 |

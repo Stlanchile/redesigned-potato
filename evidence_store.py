@@ -151,6 +151,9 @@ class EvidenceStore:
         return db.execute(SELECT + ' WHERE evidence.evidence_id = ?', (evidence_id,)).fetchone()
 
     def capture(self, config: RobotConfig, capture: Capture):
+        if capture.source_capture_time is not None:
+            from roadwatch_spatial.geometry import timestamp
+            timestamp(capture.source_capture_time)
         evidence_id = 'EV-' + uuid.uuid4().hex.upper()
         origin = 'mock_robot' if config.source == 'mock' else 'real_robot'
         digest = hashlib.sha256(capture.data).hexdigest()
@@ -161,10 +164,10 @@ class EvidenceStore:
                 db.execute("""
                     INSERT INTO evidence (
                         evidence_id, robot_id, source_type, source_topic, capture_requested_at,
-                        received_at, mime_type, file_size, sha256, file_path
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        received_at, mime_type, file_size, sha256, file_path, source_capture_time
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (evidence_id, config.robot_id, origin, capture.topic, capture.requested_at,
-                      capture.received_at, capture.mime, len(capture.data), digest, relative))
+                      capture.received_at, capture.mime, len(capture.data), digest, relative, capture.source_capture_time))
                 record = self._record(self._find(db, evidence_id))
         except (OSError, sqlite3.Error):
             if relative is not None:
@@ -172,6 +175,31 @@ class EvidenceStore:
                     self._path(relative).unlink()
             raise
         return record
+
+    def save_spatial(self, record, association):
+        with self._db(write=True) as db:
+            self._read_original(record)
+            db.execute("""
+                INSERT INTO evidence_spatial_v1 (
+                    evidence_id, robot_id, dataset_id, sha256, catalog_version, map_version,
+                    registration_revision, registration_provenance, source, frame, clock,
+                    acquisition_time, pose_time, uncertainty_m, method, x, y, yaw
+                ) VALUES (
+                    :evidence_id, :robot_id, :dataset_id, :sha256, :catalog_version, :map_version,
+                    :registration_revision, :registration_provenance, :source, :frame, :clock,
+                    :acquisition_time, :pose_time, :uncertainty_m, :method, :x, :y, :yaw
+                ) ON CONFLICT DO NOTHING
+            """, dict(association, evidence_id=record['evidence_id'], robot_id=record['robot_id']))
+
+    def spatial_association(self, evidence_id, pin):
+        with self._db() as db:
+            if db is None:
+                return None
+            row = db.execute("""
+                SELECT * FROM evidence_spatial_v1 WHERE evidence_id=:id AND sha256=:sha256
+                AND catalog_version=:catalog_version AND registration_revision=:registration_revision
+            """, dict(pin, id=evidence_id)).fetchone()
+            return dict(row) if row else None
 
     def incident_record(self, event_id):
         with self._db() as db:

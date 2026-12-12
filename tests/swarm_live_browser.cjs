@@ -43,7 +43,7 @@ async function run() {
           const res=await fetch('/api/robots/TRON1-01/capture',{method:'POST',headers:{'X-RoadWatch-Capture':'1'}});
           const data=await res.json();
           const patch=await fetch('/api/evidence/'+data.evidence_id,{method:'PATCH',
-            headers:{'Content-Type':'application/json'},body:JSON.stringify({inspection_point_id:${JSON.stringify(config.point)}})});
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({mission_id:'M-04',inspection_point_id:${JSON.stringify(config.point)}})});
           if(!patch.ok) throw Error('annotation failed');
           return data.evidence_id;
         })()`);
@@ -63,12 +63,27 @@ async function run() {
     await wait("document.querySelector('.rw-map-inspector')?.textContent.includes("+JSON.stringify(config.incident)+")");
     const calls = () => js('[...document.querySelectorAll("[data-call]")].map(el=>el.dataset.call)');
     const seen = await calls();
-    assert.equal(seen.length, 5);
+    assert.equal(seen.length, 6);
     assert.equal(new Set(seen).size, seen.length);
     assert.match(await js(`document.querySelector('[data-tool="incident.history"][data-outcome=failed]').textContent`), /service_error/);
     assert.doesNotMatch(await js('document.body.textContent'), /private diagnostic/);
     assert.match(await js(`document.querySelector('[data-tool="knowledge.search"]').textContent`), /版本/);
+    await js(`document.querySelector('[data-tool="spatial.snapshot"] summary').click()`);
+    await wait(`!!document.querySelector('[data-focus-asset="P04-CAB"]')`);
+    await js(`document.querySelector('[data-focus-asset="P04-CAB"]').click()`);
+    await wait(`!!document.querySelector('[data-asset="P04-CAB"][data-active=true]')`);
+    assert.match(await js("document.querySelector('.rw-metric-track').textContent"),/模拟记录.*历史/);
     await js('document.querySelector(".rw-map-close").click()');
+    await js(`document.querySelector('[data-metric-evidence="${config.evidence}"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+    await wait(`document.querySelector('.rw-camera[data-mode=evidence] .rw-stack-image')?.naturalWidth > 0`);
+    assert.equal(await js("document.querySelector('.rw-metric-track output').textContent"), '12.0 s');
+    assert.equal(await js("document.querySelector('[data-robot-cell]').dataset.robotCell"), '72,36');
+    await js(`document.querySelector('[aria-label="播放轨迹"]').click()`);
+    await pause(350);
+    await js(`document.querySelector('[aria-label="暂停轨迹"]').click()`);
+    assert(await js(btn('审批')+' !== undefined'));
+    await click('示意图');
+
     await wait('!document.querySelector(".rw-map-inspector")');
     await js(`document.querySelector('[data-tool="evidence.load"] summary').click();
       document.querySelector('[data-photo]').click()`);
@@ -89,6 +104,15 @@ async function run() {
     await wait("document.querySelector('.rw-live').textContent.includes('会话结束') && document.querySelector('.rw-thread pre')");
     assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/演练操作/);
     if(process.env.SWARM_LIVE_SCREENSHOT) writeFileSync(process.env.SWARM_LIVE_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
+    await js(`document.querySelector('[data-tool="spatial.snapshot"] summary').click();
+      document.querySelector('[data-focus-asset="P04-CAB"]').click()`);
+    await wait('!!document.querySelector(".rw-grid-raster")');
+    await js(`(() => {
+      const history = document.querySelector('[aria-label="历史会话"]');
+      history.value = '';
+      history.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+    await wait('!document.querySelector(".rw-grid-raster, .rw-map-mode, [data-focus-asset], .rw-metric-track")');
     console.log('Live SSE, refresh, approval, fresh Mock Robot feedback, acceptance and report passed.');
   } finally {
     win?.close();

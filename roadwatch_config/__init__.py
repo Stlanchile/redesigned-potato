@@ -119,7 +119,7 @@ def load(root=ROOT, environ=None, overrides=None):
                 values[key] = int(str(value))
             elif not isinstance(value, str):
                 raise ValueError()
-            elif key in PATHS:
+            elif key in PATHS or (key == "spatial.dataset_path" and value):
                 values[key] = str((root / (value or default)).resolve())
         except (ValueError, TypeError, KeyError):
             raise ValueError("Invalid " + (FIELDS[key][0] or key)) from None
@@ -130,6 +130,7 @@ def load(root=ROOT, environ=None, overrides=None):
 
 def validate(s):
     ranges = {
+        "spatial.freshness_seconds": (0, 3600),
         "evidence.max_image_bytes": (1, 33554432),
         "server.port": (0, 65535),
         "security.session_seconds": (1, 86400),

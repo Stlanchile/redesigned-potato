@@ -22,6 +22,7 @@ from .common import (
     synthetic_settings,
 )
 from .tools import run_case
+from .spatial import run_case as spatial_case
 from .report import save
 from .runner import retrieve, workflow
 
@@ -31,10 +32,10 @@ def git(*args):
 
 
 def selected_suites(args):
-    if args.suite == 'tools' and args.real:
-        raise ValueError('Tool cases require offline mode')
+    if args.suite in ('tools', 'spatial') and args.real:
+        raise ValueError('Tool and spatial cases require offline mode')
     if args.suite == 'all':
-        return ('visual', 'retrieval') if args.real else ('visual', 'retrieval', 'tools')
+        return ('visual', 'retrieval') if args.real else ('visual', 'retrieval', 'tools', 'spatial')
     return (args.suite,)
 
 
@@ -147,9 +148,10 @@ def run(args):
                                 )
                             else:
                                 try:
-                                    if suite == 'tools':
+                                    if suite in ('tools', 'spatial'):
                                         with tempfile.TemporaryDirectory(dir=root) as folder:
-                                            row.update(run_case(case, folder))
+                                            execute = spatial_case if suite == 'spatial' else run_case
+                                            row.update(execute(case, folder))
                                     elif suite == 'visual':
                                         with tempfile.TemporaryDirectory(dir=root) as folder:
                                             row.update(
@@ -184,7 +186,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description='Evaluate fixed RoadWatch inspection fixtures')
     parser.add_argument('command', choices=['run'])
-    parser.add_argument('--suite', choices=['all', 'visual', 'retrieval', 'tools'], default='all')
+    parser.add_argument('--suite', choices=['all', 'visual', 'retrieval', 'tools', 'spatial'], default='all')
     parser.add_argument('--real', action='store_true')
     parser.add_argument(
         '--model', action='append', help='Explicit analysis model on the configured endpoint'
@@ -193,8 +195,8 @@ def main():
     parser.add_argument('--trials', type=int, default=1)
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/evaluations')
     args = parser.parse_args()
-    if args.real and args.suite == 'tools':
-        parser.error('Tool cases require offline mode')
+    if args.real and args.suite in ('tools', 'spatial'):
+        parser.error('Tool and spatial cases require offline mode')
     if (args.model and not args.real) or not 1 <= args.trials <= 100:
         parser.error('Model selection requires --real; trials must be 1 to 100')
     if args.model:

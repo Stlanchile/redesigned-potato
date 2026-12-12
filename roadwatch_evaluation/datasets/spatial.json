@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "provenance": "synthetic",
+  "cases": [
+    {"case_id":"RW-SP-001","scenario":"rotated_origin","outcome":"success","associated":true},
+    {"case_id":"RW-SP-002","scenario":"unknown_time","outcome":"success"},
+    {"case_id":"RW-SP-003","scenario":"nanosecond_offset","outcome":"success"},
+    {"case_id":"RW-SP-004","scenario":"invalid_pose","outcome":"success"},
+    {"case_id":"RW-SP-005","scenario":"missing_tf","outcome":"unavailable","dispatch":true},
+    {"case_id":"RW-SP-006","scenario":"expired_tf","outcome":"unavailable","dispatch":true},
+    {"case_id":"RW-SP-007","scenario":"map_version","outcome":"unavailable"},
+    {"case_id":"RW-SP-008","scenario":"quaternion","outcome":"unavailable"},
+    {"case_id":"RW-SP-009","scenario":"clock","outcome":"unavailable"},
+    {"case_id":"RW-SP-010","scenario":"future","outcome":"success"},
+    {"case_id":"RW-SP-011","scenario":"stale","outcome":"stale","associated":true},
+    {"case_id":"RW-SP-012","scenario":"wrong_asset","outcome":"unavailable"},
+    {"case_id":"RW-SP-013","scenario":"wrong_mission","outcome":"unavailable"},
+    {"case_id":"RW-SP-014","scenario":"wrong_robot","outcome":"unavailable"},
+    {"case_id":"RW-SP-015","scenario":"wrong_evidence","outcome":"unavailable"},
+    {"case_id":"RW-SP-016","scenario":"field","outcome":"unavailable"},
+    {"case_id":"RW-SP-017","scenario":"selectors","outcome":"invalid_arguments"},
+    {"case_id":"RW-SP-018","scenario":"foreign","outcome":"denied"},
+    {"case_id":"RW-SP-019","scenario":"changed","outcome":"unavailable","dispatch":true},
+    {"case_id":"RW-SP-020","scenario":"unsupported_claim","outcome":"unavailable","dispatch":true},
+    {"case_id":"RW-SP-021","scenario":"not_a_citation","outcome":"success","associated":true},
+    {"case_id":"RW-SP-022","scenario":"wrong_section","outcome":"unavailable"},
+    {"case_id":"RW-SP-023","scenario":"non_utc","outcome":"success"},
+    {"case_id":"RW-SP-024","scenario":"budget","outcome":"denied"}
+  ]
+}

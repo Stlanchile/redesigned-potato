@@ -73,6 +73,7 @@ class Registry:
 
         def reject(outcome, reason):
             detail = {'data_policy_denied': '部署策略未授权发送检索资料', 'robot_disabled': '机器人接入未启用',
+                      'spatial_unavailable': '没有与本次事件绑定的空间记录',
                       'no_adapter': '该来源尚未接入'}.get(reason, '请求未执行')
             result = Result(outcome, detail, reason=reason)
             ctx.events.append(('tool.rejected', dict(payload, **result.public(), duration_ms=0)))
@@ -126,7 +127,7 @@ class Registry:
                 'denied': 'failed'}.get(result.outcome, 'unavailable')
         terminal = dict(payload, **result.public(), duration_ms=round((time.monotonic()-started)*1000))
         if result.outcome in ('success', 'empty') and req.tool in (
-            'evidence.load', 'inspection.context', 'incident.history', 'photo.request'
+            'evidence.load', 'inspection.context', 'spatial.snapshot', 'incident.history', 'photo.request'
         ):
             terminal['location'] = state['location']
         ctx.events.append(('tool.' + kind, terminal))

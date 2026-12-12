@@ -184,3 +184,35 @@
   .rw-map-pulse { display: none; }
   .rw-map * { transition-duration: 0s !important; }
 }
+
+.rw-map-mode { display: flex; gap: 2px; padding: 3px; background: #edf1ee; border-radius: 10px; }
+.rw-map-mode button {
+  border: 0; background: transparent;
+  padding: 4px 9px; border-radius: 7px; white-space: nowrap; cursor: pointer;
+  font-size: 12px; line-height: 1.5; color: var(--map-muted);
+}
+.rw-map-mode [aria-pressed=true] { background: white; color: #245944; font-weight: 650; box-shadow: 0 1px 4px #203e3020; }
+.rw-map:has(.rw-map-mode) .rw-panel-head { padding-block: 9px; }
+.rw-map[data-metric=true] .rw-map-canvas { background: #e8edeb; }
+.rw-grid-raster { image-rendering: pixelated; pointer-events: none; }
+.rw-metric-plan, .rw-metric-trail { fill: none; stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
+.rw-metric-plan { stroke: #b68949; stroke-dasharray: 4 4; }
+.rw-metric-trail { stroke: #267cb0; stroke-linecap: round; }
+.rw-metric-key { position: absolute; top: 10px; right: 50px; pointer-events: none;
+  display: flex; gap: 10px; color: var(--map-ink); font-size: 11px; padding: 3px 8px; border-radius: 8px; background: #fcfdfce6; }
+.rw-metric-key span::before { content: ''; display: inline-block; width: 15px; margin: 0 4px 3px 0; border-bottom: 2px solid #267cb0; }
+.rw-metric-key span:first-child::before { border-bottom: 2px dashed #b68949; }
+.rw-metric-evidence { cursor: pointer; }
+.rw-metric-controls { display: flex; gap: 10px; align-items: center; padding: 0 14px 9px; }
+.rw-metric-track { flex: 1; color: var(--map-muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+.rw-metric-track > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.rw-metric-track strong { color: #275d4c; }
+.rw-metric-track input { display: block; width: 100%; height: 18px; accent-color: #31745b; cursor: pointer; }
+@media (max-width: 540px) {
+  .rw-map:has(.rw-map-mode) .rw-map-tunnel-title { display: none; }
+  .rw-map:has(.rw-map-mode) .rw-panel-head { padding-inline: 11px; }
+  .rw-map-mode button { padding-inline: 6px; }
+  .rw-metric-controls { gap: 6px; padding-inline: 9px; }
+  .rw-metric-track { font-size: 10px; }
+  .rw-map[data-metric=true] .rw-map-node-label, .rw-map[data-metric=true] .rw-map-node:not(:hover, :focus-visible, [data-active=true]) text { display: none; }
+}

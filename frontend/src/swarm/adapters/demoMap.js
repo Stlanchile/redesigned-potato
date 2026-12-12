@@ -1,9 +1,10 @@
+import catalog from '../../../../roadwatch_spatial/catalog.json';
 import { incident } from './replay';
 
 const overviewBounds = [990, 430];
 const detailBounds = [940, 370];
 
-export const primaryTunnelId = 'TUANSHAN';
+export const primaryTunnelId = catalog.tunnel_id;
 export const chainage = chain => 'K' + Math.floor(chain / 1000) + '+' + String(chain % 1000).padStart(3, '0');
 
 const palette = {
@@ -36,7 +37,7 @@ const routeDefinitions = [
   ['XILING', '西岭隧道', 'pink', 'N02 W04 F01 S03', [278, 199], true],
   ['BEIYUAN', '北苑隧道', 'orange', 'N07 H01 H02 H03 E02', [773, 137], true],
   ['SERVICE', '机电服务支线', 'green', 'S04 W07 F02 F03 S07 C04 H01'],
-  [primaryTunnelId, '团山隧道', 'blue', 'P01 W07 P02-LIN C01 C02 P03-DRAIN P04-CAB C03 C04 C05 P06 E04', [672, 213], true],
+  [primaryTunnelId, catalog.name, 'blue', 'P01 W07 P02-LIN C01 C02 P03-DRAIN P04-CAB C03 C04 C05 P06 E04', [672, 213], true],
 ];
 
 export const networkRoutes = routeDefinitions.map(([id, name, color, keys, label, tunnel]) => ({
@@ -45,32 +46,29 @@ export const networkRoutes = routeDefinitions.map(([id, name, color, keys, label
 }));
 
 // Existing stationing and assets come from index.html (TUNNEL_REGIONS and spot inventory).
-const stations = [
-  ['P01', '入口段', 0, 95, 184, 'portal'], ['P02', '衬砌巡检点', 100, 234, 173, 'station'],
-  ['P03', '排水设施', 200, 355, 185, 'station'], ['P04', '附属机电设备', 300, 480, 196, 'station'],
-  ['P05', '疏散通道', 400, 661, 173, 'station'], ['P06', '出口段', 500, 800, 171, 'portal'],
-];
-
-const existingAssets = [
-  ['P01-PORT', '入口照明组', 42, 123, '照明', '常规巡查'],
-  ['P02-LIN', 'L-07 衬砌边墙', 148, 252, '衬砌', '两次模拟复测 2.1 → 3.4 mm', 'EVT-26001'],
-  ['P02-ARCH', 'L-07 拱肩水痕', 157, 293, '衬砌', '模拟水痕范围 0.6 m²'],
-  ['P03-DRAIN', 'D-03 右侧排水沟', 298, 276, '排水', '演练复检发现墙脚水痕', 'EVT-26003'],
-  ['P03-JOINT', 'J-03 衬砌—排水接缝', 300, 325, '排水', '关联墙脚接缝和侧沟'],
-  ['P03-OUT', 'D-03 集水检查口', 287, 302, '排水', '距交界约 13 m'],
-  [incident.locationId, 'CAB-01 配电柜组', 336, 90, '配电', '演练指示灯待复核', incident.id],
-  ['P04-CABLE', 'CB-04 线缆桥架接头', 335, 132, '电缆', '模拟温度 48°C，邻近均值 33°C'],
-  ['P05-EXIT', 'E-05 疏散通道门', 445, 104, '疏散', '演练记录标为正常'],
-  ['P06-PORT', '出口标志组', 568, 127, '照明', '演练记录标为正常'],
-];
-
-const demoAssets = [
-  ['P04-ROOM', '附属机电仓', 326, 144, '机房'],
-  ['P04-VENT', 'VF-04 通风设备', 344, 60, '通风'],
-  ['P04-FIRE', 'FH-04 消防设施', 353, 272, '消防'],
-  ['P04-SENSOR', 'AQ-04 环境监测', 371, 257, '传感器'],
-  ['P05-SIGN', 'ES-05 疏散指示', 431, 121, '疏散指示'],
-];
+const stationLayout = {
+  P01: [95, 184], P02: [234, 173], P03: [355, 185],
+  P04: [480, 196], P05: [661, 173], P06: [800, 171],
+};
+const stations = catalog.sections.map(({ point_id, name, start, kind }) =>
+  [point_id, name, start, ...stationLayout[point_id], kind]);
+const assetLayout = {
+  'P01-PORT': [123, '常规巡查'],
+  'P02-LIN': [252, '两次模拟复测 2.1 → 3.4 mm', 'EVT-26001'],
+  'P02-ARCH': [293, '模拟水痕范围 0.6 m²'],
+  'P03-DRAIN': [276, '演练复检发现墙脚水痕', 'EVT-26003'],
+  'P03-JOINT': [325, '关联墙脚接缝和侧沟'],
+  'P03-OUT': [302, '距交界约 13 m'],
+  'P04-CAB': [90, '演练指示灯待复核', 'EVT-26002'],
+  'P04-CABLE': [132, '模拟温度 48°C，邻近均值 33°C'],
+  'P05-EXIT': [104, '演练记录标为正常'],
+  'P06-PORT': [127, '演练记录标为正常'],
+  'P04-ROOM': [144],
+  'P04-VENT': [60],
+  'P04-FIRE': [272],
+  'P04-SENSOR': [257],
+  'P05-SIGN': [121],
+};
 
 // Longitudinal positions follow the station intervals. Lateral offsets keep nearby assets selectable.
 const alignment = stations.map(([, , chain, x, y]) => ({ chain, x, y }));
@@ -85,10 +83,11 @@ function borePoint(chain, offset = 0) {
 const links = [114, 227, 405].map(chain => [borePoint(chain), borePoint(chain, 54)]);
 const leftBore = alignment.map(({ x, y }) => [x, y]);
 const rightBore = leftBore.map(([x, y]) => [x, y + 54]);
-const facilities = [...existingAssets, ...demoAssets].map(([id, name, chain, y, type, reading, incidentId]) => ({
-  id, name, chain, x: borePoint(chain)[0], y, type, reading, incidentId, kind: 'facility', tunnelId: primaryTunnelId,
-  provenance: reading ? 'existing' : 'demo',
-}));
+const facilities = catalog.assets.map(({ id, name, chain, type, provenance, section_id }) => {
+  const [y, reading, incidentId] = assetLayout[id];
+  return { id, name, chain, x: borePoint(chain)[0], y, type, reading, incidentId, kind: 'facility',
+    tunnelId: primaryTunnelId, provenance, sectionId: section_id };
+});
 const assetPoint = id => {
   const { x, y } = facilities.find(node => node.id === id);
   return [x, y];
@@ -194,11 +193,6 @@ const inspection = {
 
 export const DemoTopologyProvider = { network, secondaryInfrastructure, alerts };
 export const ExistingTunnelProvider = { infrastructure, inspection, nodes: mainNodes };
-export const LiveSlamProvider = {
-  // A future provider must supply a registered, time-stamped grid and pose in the same frame.
-  getSnapshot: () => null,
-};
-
 export const MapDataProvider = {
   scene(level, tunnelId) {
     if (level === 'network') return DemoTopologyProvider.network;
@@ -208,6 +202,5 @@ export const MapDataProvider = {
   },
   route: id => networkRoutes.find(route => route.id === id),
   alert: id => DemoTopologyProvider.alerts[id],
-  live: LiveSlamProvider,
   search: [...networkRoutes, ...mainNodes, ...networkNodes.filter(node => !mainNodes.some(known => known.id === node.id))],
 };

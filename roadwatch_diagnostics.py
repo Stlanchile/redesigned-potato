@@ -169,12 +169,39 @@ def embedding_probe(settings, budget):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('service', choices=['model', 'embedding', 'all', 'network', 'robot', 'field', 'stability'])
+    parser.add_argument('service', choices=['model', 'embedding', 'all', 'spatial', 'network', 'robot', 'field', 'stability'])
     parser.add_argument('--duration', type=int, default=600, help='Stability observation in seconds')
     parser.add_argument('--interval', type=int, default=30, help='Seconds between stability samples')
     parser.add_argument('--gateway-pid', type=int, help='Local gateway PID for optional CPU and RSS measurements')
     args = parser.parse_args()
     s = load()
+    if args.service == 'spatial':
+        from roadwatch_spatial import OPTIONAL_ERRORS
+        from roadwatch_spatial.dataset import recording, replay_dataset
+        from roadwatch_spatial.fixture import PHOTO_TIME
+        from roadwatch_spatial.geometry import Pose
+
+        demo = replay_dataset()
+        grid = demo.grid
+        sample = demo.association(PHOTO_TIME)
+        point = Pose(sample['x'], sample['y'])
+        local = grid.origin.inverse().apply(point)
+        back = grid.origin.apply(local)
+        error = math.hypot(point.x-back.x, point.y-back.y)
+        cell = grid.cell(point)
+        report = dict(mode='offline', fixture_cell=cell, round_trip_m=error,
+                      fixture_samples=len(demo.samples), recording='not_configured', hardware='not_tested')
+        failed = cell != (72, 36) or error > 1e-6
+        if s['spatial.dataset_path']:
+            try:
+                data = recording(s['spatial.dataset_path'])
+                report.update(recording='validated', source=data.source, samples=len(data.samples),
+                              localization=data.locate(data.end, s['spatial.freshness_seconds'])['status'])
+            except OPTIONAL_ERRORS:
+                report['recording'] = 'unavailable'
+                failed = True
+        print(json.dumps(report, indent=2))
+        return int(failed)
     if args.service in ('network', 'robot', 'field', 'stability'):
         import roadwatch_field as field
         if args.service == 'stability':

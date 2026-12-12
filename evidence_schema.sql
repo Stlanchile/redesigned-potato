@@ -34,4 +34,23 @@ CREATE TABLE IF NOT EXISTS evidence_followups (
     event_id TEXT NOT NULL REFERENCES evidence_events(id)
 );
 CREATE INDEX IF NOT EXISTS followups_event ON evidence_followups(event_id);
+CREATE TABLE IF NOT EXISTS evidence_spatial_v1 (
+    evidence_id TEXT NOT NULL REFERENCES evidence(evidence_id),
+    robot_id TEXT NOT NULL,
+    dataset_id TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    catalog_version TEXT NOT NULL,
+    map_version TEXT NOT NULL,
+    registration_revision TEXT NOT NULL,
+    registration_provenance TEXT NOT NULL,
+    source TEXT NOT NULL,
+    frame TEXT NOT NULL,
+    clock TEXT NOT NULL,
+    acquisition_time TEXT NOT NULL,
+    pose_time TEXT NOT NULL,
+    uncertainty_m REAL NOT NULL,
+    method TEXT NOT NULL,
+    x REAL NOT NULL, y REAL NOT NULL, yaw REAL NOT NULL,
+    PRIMARY KEY (evidence_id, sha256, catalog_version, registration_revision)
+);
 COMMIT;

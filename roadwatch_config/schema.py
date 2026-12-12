@@ -1,5 +1,7 @@
 # domain.key, legacy environment name, fallback
 FIELDS = {
+    "spatial.dataset_path": ("", ""),
+    "spatial.freshness_seconds": ("", 2.0),
     "robot.enabled": ("ROBOT_ENABLED", False),
     "robot.id": ("ROBOT_ID", "TRON1-01"),
     "robot.source": ("ROBOT_SOURCE", "robot"),

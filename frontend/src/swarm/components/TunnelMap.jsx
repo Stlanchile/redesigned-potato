@@ -3,6 +3,7 @@ import { MapDataProvider, networkRoutes, primaryTunnelId } from '../adapters/dem
 import { useFullscreen } from './controls';
 import { Icon } from './Icon';
 import { MapInspector, MapLayerMenu, MapSearch, MapToolbar } from './map/MapControls';
+import { MetricControls, MetricLayers, useRecordedClock } from './map/MetricMap';
 import { MapLayers } from './map/MapLayers';
 import { useMapViewport } from './map/useMapViewport';
 import './map/tunnel-map.css';
@@ -30,7 +31,7 @@ function nearestTunnel(position) {
   return closest(candidates, position).point;
 }
 
-export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence, onMessage }) {
+export function TunnelMap({ spatial, locationFocus, task, selectedEvidenceId, onEvidence, onMessage }) {
   const panel = useRef(null);
   const handledFocus = useRef(null);
   const handledPulse = useRef(task.pulse);
@@ -41,8 +42,9 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
   const [following, setFollowing] = useState(false);
   const { active, toggle } = useFullscreen(panel);
   const { level, tunnelId, request } = map;
-  const scene = MapDataProvider.scene(level, tunnelId);
-  const live = MapDataProvider.live.getSnapshot();
+  const metric = Boolean(map.metric && spatial);
+  const clock = useRecordedClock(spatial, metric);
+  const scene = metric ? spatial : MapDataProvider.scene(level, tunnelId);
   const taskNode = scene.nodes.find(node => node.id === task.nodeId);
   const tunnel = MapDataProvider.route(tunnelId);
   const onManual = useCallback(() => setFollowing(false), []);
@@ -63,6 +65,16 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
     const node = nextScene.nodes.find(point => point.id === nodeId);
     navigate(nextLevel, id, { point: node ? [node.x, node.y] : nextScene.anchor, anchor, scale });
     return node;
+  }
+
+  function showMetric(nodeId) {
+    const item = spatial.nodes.find(p => p.id === nodeId);
+    onManual();
+    setPopup(null);
+    setLayers(current => ({ ...current, facilities: true }));
+    setSelection(item ? { id: item.id, item } : null);
+    setMap({ level: 'inspection', tunnelId: primaryTunnelId, metric: true,
+      request: item ? { point: [item.x, item.y], scale: 1.3 } : {} });
   }
 
   function semanticZoom(scale, position, origin) {
@@ -133,6 +145,11 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
   useLayoutEffect(() => {
     if (!locationFocus || handledFocus.current === locationFocus) return;
     handledFocus.current = locationFocus;
+    if (locationFocus.asset && spatial) {
+      showMetric(locationFocus.asset);
+      if (locationFocus.reveal) panel.current.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     onManual();
     focusLocation(locationFocus.id, locationFocus.reveal);
   }, [locationFocus]);
@@ -183,7 +200,9 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
   function searchSelect(item) {
     setPopup(null);
     onManual();
-    if (item.keys) {
+    if (metric && spatial.nodes.some(p => p.id === item.id)) {
+      showMetric(item.id);
+    } else if (item.keys) {
       selectRoute(item);
     } else if (item.tunnelId === primaryTunnelId) {
       setLayers(current => ({ ...current, [item.kind === 'facility' ? 'facilities' : 'stations']: true }));
@@ -214,13 +233,18 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
 
   return (
     <section ref={panel} className="rw-panel rw-map" aria-labelledby="map-title" data-level={level}
-      data-provenance={task.provenance} data-tunnel={level === 'network' ? undefined : tunnelId}
+      data-metric={metric} data-provenance={metric ? spatial.source : task.provenance} data-tunnel={level === 'network' ? undefined : tunnelId}
       data-task-active={selection?.event === task.incidentId} onKeyDown={escape}>
       <header className="rw-panel-head">
         <div className="rw-panel-title"><Icon name="layers" /><h2 id="map-title">Tunnel Map</h2>
           {level !== 'network' && <span className="rw-map-tunnel-title">{tunnel.name}</span>}
         </div>
-        <span className="rw-map-level">{labels[level]}</span>
+        {spatial && (level === 'inspection' || (level === 'tunnel' && tunnelId === primaryTunnelId && !localIds.has(task.nodeId)))
+          ? <div className="rw-map-mode" role="group" aria-label="地图表示">
+            <button aria-pressed={!metric} onClick={() => metric && navigate(
+              localIds.has(task.nodeId) ? 'inspection' : 'tunnel', primaryTunnelId)}>示意图</button>
+            <button aria-pressed={metric} onClick={() => !metric && showMetric()}>栅格地图</button>
+          </div> : <span className="rw-map-level">{labels[level]}</span>}
       </header>
       <div className="rw-map-canvas">
         <svg ref={viewport.svg} className="rw-map-svg" tabIndex={0}
@@ -230,11 +254,24 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
           }}>
           <g key={scene.id} ref={viewport.group} className="rw-map-scene">
             <g className="rw-map-content">
-              <MapLayers scene={scene} level={level} layers={task.live ? {...layers,incidents:false} : layers} task={task} selection={selection}
+              {metric ? <MetricLayers data={spatial} clock={clock} layers={layers} selected={selection?.id}
+                onSelect={selectNode} onEvidence={p => {
+                  const photo = task.images.find(m => m.evidence.id === p.evidence_id);
+                  const sample = spatial.samples.find(s => s.stamp === (p.pose_time ?? p.acquisition_time));
+                  if (sample) clock.seek(sample.t);
+                  if (photo) selectEvidence(photo, false);
+                  else if (!task.live && p.image_url) {
+                    selectNode({ id: p.evidence_id, name: '合成观测', reading: p.acquisition_time });
+                    leaveMapFullscreen().then(() => onEvidence({
+                      id: p.evidence_id, imageUrl: p.image_url, time: p.acquisition_time,
+                      type: '合成观测', alt: '合成栅格板图像', location: 'P04 · 历史定位估计',
+                    }));
+                  }
+                }}/> : <MapLayers scene={scene} level={level} layers={task.live ? {...layers,incidents:false} : layers} task={task} selection={selection}
                 taskRouteId={task.live && !taskNode ? null : primaryTunnelId} selectedEvidenceId={selectedEvidenceId}
                 selectNode={selectNode} focusNode={focusNode} selectRoute={selectRoute}
-                selectIncident={selectIncident} selectEvidence={selectEvidence} />
-              {task.live && taskNode && layers.incidents && <g transform={`translate(${taskNode.x} ${taskNode.y})`}
+                selectIncident={selectIncident} selectEvidence={selectEvidence} />}
+              {!metric && task.live && taskNode && layers.incidents && <g transform={`translate(${taskNode.x} ${taskNode.y})`}
                 role="button" tabIndex={0} aria-label={'关联现场事件 ' + task.incidentId}
                 onClick={() => selectNode(taskNode)} onKeyDown={e => {
                   if (['Enter',' '].includes(e.key)) {e.preventDefault(); selectNode(taskNode);}
@@ -244,9 +281,13 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
         </svg>
         <MapToolbar zoom={factor => viewport.zoomBy(factor, undefined, 270)} overview={overview} locateRobot={() => {
           onManual();
-          focusLocation(task.nodeId);
+          if (metric && clock.sample?.valid) {
+            const { x, y } = clock.sample;
+            setMap(current => ({ ...current, request: { point: [x, y], scale: 1.4 } }));
+          } else focusLocation(task.nodeId);
         }} locateEvent={() => {
           onManual();
+          if (metric && taskNode) return showMetric(task.nodeId);
           if (!task.nodeId || !MapDataProvider.scene('tunnel', primaryTunnelId).nodes.some(n => n.id === task.nodeId)) return;
           const node = positionIn(level === 'inspection' ? 'inspection' : 'tunnel', primaryTunnelId, task.nodeId, 1.12);
           setSelection({ id: node.id, item: node, event: task.live ? task.incidentId : node.incidentId });
@@ -255,31 +296,33 @@ export function TunnelMap({ locationFocus, task, selectedEvidenceId, onEvidence,
             if (name === 'search') onManual();
             setPopup(current => current === name ? null : name);
           }} />
-        {taskNode && (
+        {!metric && taskNode && (
           <button type="button" className="rw-map-task" aria-pressed={following} title="跟随当前任务"
             aria-label="跟随当前任务" onClick={() => follow(!following)}>
             <i data-query={Boolean(task.query)} /><span>{taskArea}</span><strong>{taskCaption}</strong>
           </button>
         )}
-        <div className="rw-map-provenance" aria-live="polite">
+        {metric ? <div className="rw-metric-key"><span>计划</span><span>观测</span></div>
+          : <div className="rw-map-provenance" aria-live="polite">
           <strong>{level === 'inspection' ? '局部演练示意' : '演练拓扑'}</strong>
-          <span>{level === 'inspection' && !live ? 'SLAM · 位姿未接入' : taskNode ? task.robotId + (task.live ? ' · 人工登记点位' : ' · 演练上报区域') : '示意坐标'}</span>
-        </div>
+          <span>{level === 'inspection' ? 'SLAM · 位姿未接入' : taskNode ? task.robotId + (task.live ? ' · 人工登记点位' : ' · 演练上报区域') : '示意坐标'}</span>
+        </div>}
         {level === 'tunnel' && tunnelId === primaryTunnelId && taskNode && localIds.has(taskNode.id) && !selection && !popup && (
           <button type="button" className="rw-map-local" onClick={() => openInspection(taskNode)}>
             <Icon name="locate" size={15} />{task.live ? task.nodeId : 'P04'} 局部巡检<Icon name="right" size={13} />
           </button>
         )}
         {popup === 'search' && <MapSearch select={searchSelect} />}
-        {popup === 'layers' && <MapLayerMenu layers={layers} following={following} onFollow={follow}
+        {popup === 'layers' && <MapLayerMenu metric={metric} layers={layers} following={following} onFollow={follow}
           onLayers={id => setLayers(current => ({ ...current, [id]: !current[id] }))} />}
-        {!popup && selection && <MapInspector selection={selection} task={task}
+        {!popup && selection && <MapInspector metric={metric} selection={selection} task={task}
           inspectionAvailable={level !== 'inspection' && localIds.has(selection.id)}
           onInspection={() => openInspection(selection.item)} onClose={() => {
             setSelection(null);
             viewport.svg.current.focus({ preventScroll: true });
           }} selectEvidence={selectEvidence} onMessage={openMessage} />}
       </div>
+      {metric && <MetricControls data={spatial} clock={clock} />}
     </section>
   );
 }

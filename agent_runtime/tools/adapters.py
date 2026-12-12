@@ -14,7 +14,11 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True)
     def load(ctx):
         items = service.observations(ctx.state)
         refs = [item.id for item in items if item.source == 'photo']
-        return Result('success', f'已核验 {len(refs)} 张原图', {'evidence_refs': refs}, observations=items)
+        data = {'evidence_refs': refs}
+        if ctx.state.get('spatial_pin'):
+            _, associated = service.spatial.resolve(ctx.state)
+            data['spatial_refs'] = [a['evidence_id'] for a in associated if a['evidence_id'] in refs]
+        return Result('success', f'已核验 {len(refs)} 张原图', data, observations=items)
 
     def inspection(ctx):
         row = service.evidence.incident_record(ctx.state['incident_id'])
@@ -22,7 +26,22 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True)
             return Result('unavailable', '缺少巡检记录', reason='missing_record')
         fields = ('mission_id', 'robot_id', 'inspection_point_id', 'location_source', 'reported_at',
                   'category', 'risk_level')
-        return Result('success', '人工登记的巡检点位', {k: row[k] for k in fields})
+        data = {k: row[k] for k in fields}
+        data.update(service.spatial.context(ctx.state))
+        return Result('success', '人工登记的巡检点位', data)
+
+    def spatial_ready(state):
+        return '' if state['fixture'] and state.get('spatial_pin') else 'spatial_unavailable'
+
+    def spatial(ctx):
+        data = service.spatial.snapshot(ctx.state)
+        if not data:
+            return Result('unavailable', '绑定的空间记录不可用', reason='dataset_unavailable')
+        status = data['localization']['status']
+        if status != 'available':
+            return Result(status, '历史定位已过期' if status == 'stale' else '无有效历史定位',
+                          data, 'pose_' + status)
+        return Result('success', '历史定位估计，仅供演练参考', data)
 
     def history(ctx):
         counts = service.evidence.history_counts(ctx.state['incident_id'])
@@ -94,7 +113,9 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True)
 
     empty = object_schema()
     registry.register(Capability('evidence.load', 'sense', empty, '事件原图及关联照片', load))
-    registry.register(Capability('inspection.context', 'sense', empty, '人工登记，无机器人位姿', inspection))
+    registry.register(Capability('inspection.context', 'sense', empty, '人工登记、区段和定位可用性', inspection))
+    registry.register(Capability('spatial.snapshot', 'sense', empty, '仅绑定的历史空间记录，非实时定位',
+                                 spatial, spatial_ready))
     registry.register(Capability('incident.history', 'sense', empty, '同来源同点位前30天每日次数', history))
     registry.register(Capability('robot.status', 'sense', empty, '仅网关缓存', status, robot_ready))
     registry.register(Capability('work_order.status', 'sense', empty, '本会话', order))

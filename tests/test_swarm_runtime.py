@@ -17,14 +17,14 @@ from test_incident_agents import model_output, request, POINT
 META = dict(inspection_point_id=POINT, category='other', description='测试照片', risk_level='low')
 
 
-def model(name, state):
+def model(name, state, *, expected_time=None):
     def call(instructions, inputs, schema, images):
         ref = state['evidence_id']
         if name == 'summarize':
             return dict(
                 overview='演练已验收', lesson=dict(title='记录', body='复核照片角度', evidence_refs=[ref])
             )
-        assert images[ref].data == JPEG and inputs['observations'][0]['observed_at'] is None
+        assert images[ref].data == JPEG and inputs['observations'][0]['observed_at'] == expected_time
         if not inputs['previous_evidence_requests']:
             return model_output(
                 'evidence_request', dict(request('iot', '是否存在同期告警'), location=inputs['location'])

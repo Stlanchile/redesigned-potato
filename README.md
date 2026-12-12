@@ -1,6 +1,8 @@
 # 路域智巡 · 隧道巡检与联动 V0.6.0
 
-### Live Swarm V0.8.4
+### Live Swarm V0.9.0
+
+Replay 的团山隧道 P04 局部巡检可切换示意图和栅格地图，按记录时间查看合成轨迹与证据。Live 仅为明确绑定本地导出的模拟事件提供空间快照，实机保留人工点位。运行 `.venv/bin/python -m roadwatch_diagnostics spatial` 可离线检查。[空间数据、试用与验收](docs/spatial-v0.9.0.md)
 
 智能体可按需查询巡检记录、同点位上报次数、网关缓存和工单状态。展开消息中的工具卡片可查看来源、原图、知识版本和失败原因。[工具注册与离线验收](docs/swarm-v0.8.4.md) · [TRON1 现场交接](docs/tron1-v0.8.3.md)
 

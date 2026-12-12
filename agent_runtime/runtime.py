@@ -22,6 +22,7 @@ from .tools import build_registry
 from .graph import build_graph, initial_state
 from .provider import Multimodal, ModelError
 from roadwatch_config import load
+from roadwatch_spatial import SpatialService
 from roadwatch_config.provider import allowed
 
 
@@ -52,6 +53,7 @@ class Runtime:
         fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.path = root / 'operations.sqlite3'
         self.evidence, self.rag, self.models = evidence, rag, models
+        self.spatial = SpatialService(self.settings, evidence)
         self.lock = threading.RLock()
         self.pool = ThreadPoolExecutor(self.settings["swarm.workers"], thread_name_prefix='roadwatch')
         self.active = set()
@@ -125,6 +127,9 @@ class Runtime:
             existing = db.execute('SELECT id FROM sessions WHERE incident=?', (incident,)).fetchone()
             if existing:
                 return existing['id']
+            pin = self.spatial.pin(record)
+            if pin:
+                state['spatial_pin'] = pin
             db.execute(
                 "INSERT INTO sessions(id,incident,initial,status) VALUES(?,?,?,'queued')",
                 (sid, incident, json.dumps(state)),

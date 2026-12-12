@@ -54,6 +54,9 @@ EVIDENCE_ROUTES = {
         ('cabinet-after.jpg', 'image/jpeg'),
     )
 }
+EVIDENCE_ROUTES['/assets/demo-evidence/spatial-grate.jpg'] = (
+    INDEX.parent / 'roadwatch_evaluation' / 'fixtures' / 'grate.jpg', 'image/jpeg'
+)
 MAX_BODY = 4_500_000
 ASSET_DIR = INDEX.parent / 'assets'
 for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
@@ -156,6 +159,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path in ('/api/spatial/replay', '/api/spatial/replay/grid'):
+            from roadwatch_spatial import serve_spatial
+            if url.query:
+                return self.send_json(400, {'error': '不支持查询参数'})
+            return serve_spatial(self, grid=path.endswith('/grid'))
         if path == '/api/runtime/capabilities':
             return self.send_json(200, self.server.settings.capabilities())
         if path == '/auth/login' and self.server.settings['security.mode'] == 'session':

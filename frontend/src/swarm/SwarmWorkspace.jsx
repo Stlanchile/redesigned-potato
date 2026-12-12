@@ -4,12 +4,14 @@ import { spatialTaskFromReplay } from './adapters/spatialReplay';
 import { useSwarmSession } from './hooks/useSwarmSession';
 import { WorkspaceHeader } from './components/WorkspaceHeader';
 import { CameraViewport } from './components/CameraViewport';
+import { useSpatialMap } from './components/map/MetricMap';
 import { TunnelMap } from './components/TunnelMap';
 import { AgentSwarm } from './components/AgentSwarm';
 
 export function SwarmWorkspace() {
   const workspace = useRef(null);
   const session = useSwarmSession();
+  const spatial = useSpatialMap('replay');
   const [evidence, setEvidence] = useState(null);
   const [messageFocus, setMessageFocus] = useState(null);
   const [locationFocus, setLocationFocus] = useState(null);
@@ -40,7 +42,7 @@ export function SwarmWorkspace() {
       <WorkspaceHeader workspace={workspace} completed={!session.upcoming} />
       <main className="rw-grid" aria-label="联合处置工作台">
         <CameraViewport evidence={evidence} onEvidence={setEvidence} />
-        <TunnelMap key={session.run} locationFocus={locationFocus} task={task} selectedEvidenceId={evidence?.id}
+        <TunnelMap spatial={spatial} key={session.run} locationFocus={locationFocus} task={task} selectedEvidenceId={evidence?.id}
           onEvidence={setEvidence} onMessage={focusMessage} />
         <AgentSwarm session={session} messageFocus={messageFocus} focusMessage={focusMessage}
           onEvidence={openEvidence} onLocation={focusLocation} onReset={reset} incident={incident} />

@@ -26,6 +26,7 @@ class IncidentState(TypedDict, total=False):
     limits: dict
     robot_id: str
     tool_results: list[dict]
+    spatial_pin: dict
 
 
 def initial_state(session, record, limits):

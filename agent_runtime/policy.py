@@ -6,6 +6,13 @@ def review_reason(decision, history, state):
         used = sum(m.sender == 'rag' and m.kind == 'knowledge_result' for m in history)
         if used >= state['limits']['knowledge']:
             return '知识检索轮次已用完'
+    if decision.kind in ('plan', 'no_action'):
+        for message in reversed(history):
+            if message.kind == 'start':
+                break
+            result = message.payload.get('operational_result', {})
+            if result.get('tool') == 'spatial.snapshot' and result.get('outcome') != 'success':
+                return '空间核查未完成，需要人工复核'
     if decision.kind == 'plan':
         if state['risk'] == 'high' or decision.payload['severity'] in ('high', 'unassessed'):
             return '事件或方案风险需要人工复核'

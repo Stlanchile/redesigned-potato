@@ -358,6 +358,33 @@ async function checkSpatialMap(site) {
   assert.match(await page.js("document.querySelector('.rw-map-provenance').textContent"), /局部演练示意.*位姿未接入/);
   await page.click('[aria-label="关闭地图详情"]');
   await photo('map-inspection-detail');
+  const gridButton = '.rw-map-mode button:last-child';
+  await settle(() => page.js("!!document.querySelector('.rw-map-mode')"), Boolean, 'spatial replay data');
+  await page.click(gridButton);
+  await delay(350);
+  assert.equal(await page.js("document.querySelectorAll('.rw-grid-raster').length"), 1);
+  assert.equal(await page.js("document.querySelectorAll('[data-asset]').length"), 6);
+  assert.equal(await page.js("document.querySelectorAll('[data-metric-evidence]').length"), 1);
+  await photo('map-metric');
+  await page.click('[data-metric-evidence="SIM-OBS-01"]');
+  await settle(() => state(page), s => s.width > 0 && s.image?.endsWith('spatial-grate.jpg'), 'synthetic observation');
+  assert.equal(await page.js("document.querySelector('[data-robot-cell]').dataset.robotCell"), '72,36');
+  await page.click('[aria-label="关闭地图详情"]');
+  const messages = (await state(page)).count;
+  await page.focus('.rw-map-svg');
+  await page.key('ArrowLeft');
+  const panned = await matrix();
+  await page.click('[aria-label="播放轨迹"]');
+  await delay(420);
+  await page.click('[aria-label="暂停轨迹"]');
+  assert.deepEqual(await matrix(), panned);
+  assert.equal((await state(page)).count, messages);
+  const elapsed = await page.js("Number(document.querySelector('.rw-metric-track input').value)");
+  assert.ok(elapsed > 12 && elapsed < 14, 'resumes from timestamped observation');
+  await page.click('.rw-map-mode button:first-child');
+  await page.click(gridButton);
+  assert.equal(await page.js("performance.getEntriesByType('resource').filter(r => r.name.endsWith('/spatial/replay/grid')).length"), 1);
+
 
   await page.click(overview);
   await page.click('[aria-label="搜索地图"]');
@@ -420,6 +447,12 @@ async function checkMobileAndOffline(site) {
   assert.equal(await mobile.js("document.querySelector('.rw-map').dataset.level"), 'tunnel');
   await mobile.click('[aria-label="聚焦事件"]');
   assert.equal(await mobile.js("document.querySelector('.rw-map-inspector').getBoundingClientRect().right <= innerWidth"), true);
+  await mobile.click('.rw-map-inspector-actions button:last-child');
+  await mobile.click('.rw-map-mode button:last-child');
+  assert.equal((await state(mobile)).overflow, false);
+  assert(await mobile.js("document.querySelector('.rw-metric-track input').getBoundingClientRect().right <= innerWidth"));
+  await mobile.photo('metric-mobile', true, mapScreenshots);
+  await mobile.click('[aria-label="返回路网总览"]');
   for (let count = 2; count < 14; count++) {
     const view = await state(mobile);
     await mobile.click(view.action ? '#operate' : '#next');

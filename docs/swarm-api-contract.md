@@ -13,6 +13,10 @@
 | POST | /{sid}/cancel | 202，停止继续调度。传空 JSON 对象 |
 | POST | /{sid}/retry | 202，恢复失败节点。传空 JSON 对象 |
 | GET | /{sid}/report | 已持久化的 report_markdown 及 lesson_candidate，尚未生成返回 404 |
+| GET | /{sid}/spatial | 绑定记录的历史快照与回放数据，缺失时返回 `{"available":false}` |
+| GET | /{sid}/spatial/grid | 对应的栅格字节，缺失时返回 404 |
+
+独立的公开接口 `GET /api/spatial/replay` 和 `GET /api/spatial/replay/grid` 只返回固定合成演练数据。四个空间接口均不接受查询参数。JSON 中的 grid 包含 width、height、resolution、origin，samples 和 path 分别描述观测与计划。栅格响应类型为 `application/octet-stream`，长度为宽乘高。按 Int8Array 读取，-1 表示未知，0 至 100 表示占用概率百分比。详见[空间数据约定](spatial-v0.9.0.md)。
 
 创建请求示例：
 

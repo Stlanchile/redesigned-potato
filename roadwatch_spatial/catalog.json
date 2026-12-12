@@ -1,0 +1,204 @@
+{
+  "version": "tuanshan-v1",
+  "tunnel_id": "TUANSHAN",
+  "name": "团山隧道",
+  "sections": [
+    {
+      "id": "SEC-P01",
+      "point_id": "P01",
+      "name": "入口段",
+      "start": 0,
+      "end": 100,
+      "kind": "portal"
+    },
+    {
+      "id": "SEC-P02",
+      "point_id": "P02",
+      "name": "衬砌巡检点",
+      "start": 100,
+      "end": 200,
+      "kind": "station"
+    },
+    {
+      "id": "SEC-P03",
+      "point_id": "P03",
+      "name": "排水设施",
+      "start": 200,
+      "end": 300,
+      "kind": "station"
+    },
+    {
+      "id": "SEC-P04",
+      "point_id": "P04",
+      "name": "附属机电设备",
+      "start": 300,
+      "end": 400,
+      "kind": "station"
+    },
+    {
+      "id": "SEC-P05",
+      "point_id": "P05",
+      "name": "疏散通道",
+      "start": 400,
+      "end": 500,
+      "kind": "station"
+    },
+    {
+      "id": "SEC-P06",
+      "point_id": "P06",
+      "name": "出口段",
+      "start": 500,
+      "end": 600,
+      "kind": "portal"
+    }
+  ],
+  "assets": [
+    {
+      "id": "P01-PORT",
+      "name": "入口照明组",
+      "chain": 42,
+      "type": "照明",
+      "section_id": "SEC-P01",
+      "provenance": "existing"
+    },
+    {
+      "id": "P02-LIN",
+      "name": "L-07 衬砌边墙",
+      "chain": 148,
+      "type": "衬砌",
+      "section_id": "SEC-P02",
+      "provenance": "existing"
+    },
+    {
+      "id": "P02-ARCH",
+      "name": "L-07 拱肩水痕",
+      "chain": 157,
+      "type": "衬砌",
+      "section_id": "SEC-P02",
+      "provenance": "existing"
+    },
+    {
+      "id": "P03-DRAIN",
+      "name": "D-03 右侧排水沟",
+      "chain": 298,
+      "type": "排水",
+      "section_id": "SEC-P03",
+      "provenance": "existing"
+    },
+    {
+      "id": "P03-JOINT",
+      "name": "J-03 衬砌—排水接缝",
+      "chain": 300,
+      "type": "排水",
+      "section_id": "SEC-P03",
+      "provenance": "existing"
+    },
+    {
+      "id": "P03-OUT",
+      "name": "D-03 集水检查口",
+      "chain": 287,
+      "type": "排水",
+      "section_id": "SEC-P03",
+      "provenance": "existing"
+    },
+    {
+      "id": "P04-CAB",
+      "name": "CAB-01 配电柜组",
+      "chain": 336,
+      "type": "配电",
+      "section_id": "SEC-P04",
+      "provenance": "existing"
+    },
+    {
+      "id": "P04-CABLE",
+      "name": "CB-04 线缆桥架接头",
+      "chain": 335,
+      "type": "电缆",
+      "section_id": "SEC-P04",
+      "provenance": "existing"
+    },
+    {
+      "id": "P05-EXIT",
+      "name": "E-05 疏散通道门",
+      "chain": 445,
+      "type": "疏散",
+      "section_id": "SEC-P05",
+      "provenance": "existing"
+    },
+    {
+      "id": "P06-PORT",
+      "name": "出口标志组",
+      "chain": 568,
+      "type": "照明",
+      "section_id": "SEC-P06",
+      "provenance": "existing"
+    },
+    {
+      "id": "P04-ROOM",
+      "name": "附属机电仓",
+      "chain": 326,
+      "type": "机房",
+      "section_id": "SEC-P04",
+      "provenance": "demo"
+    },
+    {
+      "id": "P04-VENT",
+      "name": "VF-04 通风设备",
+      "chain": 344,
+      "type": "通风",
+      "section_id": "SEC-P04",
+      "provenance": "demo"
+    },
+    {
+      "id": "P04-FIRE",
+      "name": "FH-04 消防设施",
+      "chain": 353,
+      "type": "消防",
+      "section_id": "SEC-P04",
+      "provenance": "demo"
+    },
+    {
+      "id": "P04-SENSOR",
+      "name": "AQ-04 环境监测",
+      "chain": 371,
+      "type": "传感器",
+      "section_id": "SEC-P04",
+      "provenance": "demo"
+    },
+    {
+      "id": "P05-SIGN",
+      "name": "ES-05 疏散指示",
+      "chain": 431,
+      "type": "疏散指示",
+      "section_id": "SEC-P05",
+      "provenance": "demo"
+    }
+  ],
+  "relationships": [
+    {
+      "source": "SEC-P01",
+      "target": "SEC-P02",
+      "kind": "next_section"
+    },
+    {
+      "source": "SEC-P02",
+      "target": "SEC-P03",
+      "kind": "next_section"
+    },
+    {
+      "source": "SEC-P03",
+      "target": "SEC-P04",
+      "kind": "next_section"
+    },
+    {
+      "source": "SEC-P04",
+      "target": "SEC-P05",
+      "kind": "next_section"
+    },
+    {
+      "source": "SEC-P05",
+      "target": "SEC-P06",
+      "kind": "next_section"
+    }
+  ]
+}

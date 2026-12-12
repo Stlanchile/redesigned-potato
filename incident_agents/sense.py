@@ -6,7 +6,7 @@ from .contracts import (
 )
 
 
-OPERATIONS = ('inspection.context', 'incident.history', 'robot.status', 'work_order.status')
+OPERATIONS = ('inspection.context', 'spatial.snapshot', 'incident.history', 'robot.status', 'work_order.status')
 OPERATION = object_schema(operation=choices(*OPERATIONS))
 QUERY = object_schema(source=choices(*SOURCES),
                       location=STRING, start=STRING, end=STRING,

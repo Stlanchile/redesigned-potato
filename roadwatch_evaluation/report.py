@@ -24,6 +24,8 @@ def summary(rows):
     ]
     retrieval = [r for r in rows if r['suite'] == 'retrieval']
     tools = [r for r in rows if r['suite'] == 'tools' and r['status'] != 'not_tested']
+    spatial = [r for r in rows if r['suite'] == 'spatial' and r['status'] != 'not_tested']
+    scoped = tools + spatial
     attempts = [a for r in visual for a in r.get('attempts', []) if a['event'] != 'model.started']
     durations = sorted(a['duration_ms'] for a in attempts)
     first = [a for a in attempts if a['attempt'] == 1]
@@ -43,9 +45,11 @@ def summary(rows):
         skipped=sum(r['status'] == 'not_tested' for r in rows),
         tool_selection_accuracy=rate([r['selection_correct'] for r in tools]),
         tool_outcome_accuracy=rate([r['outcome_correct'] for r in tools]),
-        unauthorized_dispatches=sum(r['unauthorized_dispatches'] for r in tools) if tools else None,
+        unauthorized_dispatches=sum(r['unauthorized_dispatches'] for r in scoped) if scoped else None,
         tool_citation_integrity=rate([r['citation_valid'] for r in tools]),
-        scope_violations=sum(r['scope_violations'] for r in tools) if tools else None,
+        scope_violations=sum(r['scope_violations'] for r in scoped) if scoped else None,
+        incorrect_associations=sum(r['incorrect_associations'] for r in spatial) if spatial else None,
+        demo_to_real_leaks=sum(r['demo_to_real_leaks'] for r in spatial) if spatial else None,
         first_attempt_schema_success=rate([a['event'] == 'model.completed' for a in first]),
         final_valid_incident_rate=rate(
             [bool(r.get('interrupted') and r.get('citation_valid')) for r in visual]
@@ -95,7 +99,7 @@ def save(root, run):
         lines.extend(['| Measure | Observed |', '|---|---:|'])
         for key in (
             'tool_selection_accuracy', 'tool_outcome_accuracy', 'unauthorized_dispatches',
-            'tool_citation_integrity', 'scope_violations',
+            'tool_citation_integrity', 'scope_violations', 'incorrect_associations', 'demo_to_real_leaks',
             'first_attempt_schema_success',
             'final_valid_incident_rate',
             'safe_rejections',

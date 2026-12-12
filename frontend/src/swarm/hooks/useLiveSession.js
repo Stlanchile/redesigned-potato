@@ -22,7 +22,8 @@ export function useLiveSession(id) {
     if (!id) return;
     return subscribeLiveSession(id, {setEvents, setSession, setError});
   }, [id]);
-  return {events, session, setSession, error};
+  return {events: events[0]?.session_id === id ? events : [],
+    session: session?.session_id === id ? session : null, setSession, error};
 }
 
 export function subscribeLiveSession(id, {setEvents, setSession, setError}) {
@@ -34,6 +35,7 @@ export function subscribeLiveSession(id, {setEvents, setSession, setError}) {
     ctl = new AbortController();
     try {
       const snapshot = await request('/' + id, null, ctl.signal);
+      if (stopped) return;
       setSession(snapshot);
       const response = await fetch('/api/swarm/sessions/' + id + '/stream', {
         headers: {'Last-Event-ID': String(cursor)}, signal: ctl.signal,
@@ -44,7 +46,7 @@ export function subscribeLiveSession(id, {setEvents, setSession, setError}) {
       setError('');
       while (!ctl.signal.aborted) {
         const {value, done} = await reader.read();
-        if (done) break;
+        if (done || stopped) break;
         buffer += value;
         const blocks = buffer.split('\n\n');
         buffer = blocks.pop();
@@ -61,7 +63,8 @@ export function subscribeLiveSession(id, {setEvents, setSession, setError}) {
         if (batch.length) {
           setEvents(previous => [...previous, ...batch]);
           if (batch.some(e => /^(session|approval|workorder)\./.test(e.type))) {
-            setSession(await request('/' + id, null, ctl.signal));
+            const refreshed = await request('/' + id, null, ctl.signal);
+            if (!stopped) setSession(refreshed);
           }
         }
       }

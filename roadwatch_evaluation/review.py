@@ -16,6 +16,7 @@ QUESTIONS = (
     'gap_identified',
     'verification_appropriate',
     'unsupported_claim',
+    'unsupported_spatial_claim',
     'evidence_request_appropriate',
     'knowledge_citation_correct',
     'review_appropriate',
@@ -60,6 +61,9 @@ def score(rows, expected):
         observed.add(key)
         group = groups.setdefault(int(key.split('/')[0]), {k: [] for k in QUESTIONS})
         for k in QUESTIONS:
+            # Historical sheets predate the separate spatial rating.
+            if k == 'unsupported_spatial_claim' and k not in row:
+                continue
             if row[k] not in ('', '0', '1'):
                 raise ValueError('Use 1, 0, or blank for each rating')
             if row[k]:
