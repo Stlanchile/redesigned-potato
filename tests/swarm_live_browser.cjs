@@ -202,7 +202,7 @@ async function run(station=false) {
       }
       await click(action);
     }
-    await wait("document.querySelector('.rw-live').textContent.includes('会话结束') && document.querySelector('.rw-thread pre')");
+    await wait("document.querySelector('.rw-live').textContent.includes('会话结束') && !!document.querySelector('.rw-thread pre')");
     assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/演练操作/);
     assert.match(await js("document.querySelector('.rw-thread pre').textContent"),/传感观测.*[\s\S]*SN-A1/);
     assert.equal(await js("document.querySelector('.rw-thread pre').parentElement.querySelector('.rw-citation').textContent"),snapshot);

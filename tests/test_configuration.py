@@ -123,6 +123,15 @@ class Authorization(unittest.TestCase):
                 self.assertNotEqual(authorized, 403)
                 self.assertEqual(request(demo, method, path)[0], authorized)
 
+    def test_unauthorized_body_receives_complete_json_denial(self):
+        server = self.server(**{'security.operator_token': 'x' * 24})
+        for method in ('POST', 'PATCH'):
+            status, headers, data = request(server, method, '/api/charts',
+                                            {'Content-Type': 'application/json'}, b'{' * 32768)
+            self.assertEqual(status, 403)
+            self.assertEqual(len(data), int(headers['Content-Length']))
+            self.assertIn('error', json.loads(data))
+
     def test_public_allowlist_and_files(self):
         server = self.server(
             **{

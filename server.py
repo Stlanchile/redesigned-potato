@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import signal
+import socket
 import sqlite3
 import threading
 import uuid
@@ -388,9 +389,22 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return data
 
+    def reject_write(self):
+        self.close_connection = True
+        self.send_json(403, {'error': '当前操作需要认证'})
+        # Finish the response before closing a socket with unread request data.
+        # Discard at most one bounded block, without parsing or waiting for the full upload.
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            if self.headers.get('Content-Length'):
+                self.connection.settimeout(0.1)
+                self.rfile.read1(65536)
+        except OSError:
+            pass
+
     def do_PATCH(self):
         if self.server.protect_writes and not self.operator_authorized():
-            return self.send_json(403, {"error": "当前操作需要认证"})
+            return self.reject_write()
         match = EVIDENCE_ROUTE.fullmatch(urlsplit(self.path).path)
         if not match or match.group(2):
             self.send_json(404, {'error': 'not found'})
@@ -415,7 +429,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/auth/login':
             return auth.login(self)
         if self.server.protect_writes and not self.operator_authorized():
-            return self.send_json(403, {'error': '当前操作需要认证'})
+            return self.reject_write()
         if path == '/api/missions' or path.startswith('/api/missions/'):
             from roadwatch_missions.api import serve
             return serve(self)
