@@ -1,7 +1,7 @@
 """Mission detail is current. A closure snapshot is created once and read by digest."""
 import json
 
-from .operations import incident
+from .operations import UNAVAILABLE_JOURNAL, incident
 from .store import Conflict, canonical, coverage, digest, follow_ups, identifier, rows, text
 
 
@@ -45,7 +45,11 @@ def detail(db, ops, mission, store, settings):
 
 def close(db, ops, mission, store, settings, reason):
     mid = mission['mission_id']
+    if ops is UNAVAILABLE_JOURNAL:
+        raise Conflict('运行日志暂不可用，请恢复后重试结束任务')
     snapshot = detail(db, ops, mission, store, settings)
+    if ops is not None and any(i['session_status'] == 'unavailable' for i in snapshot['incidents']):
+        raise Conflict('事件运行记录不完整，请恢复后重试结束任务')
     gaps = [t['target_id'] for t in snapshot['targets'] if t['planned'] and not t['covered']]
     if gaps and not reason:
         raise Conflict('存在未巡检目标，请填写结束原因')

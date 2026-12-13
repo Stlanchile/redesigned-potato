@@ -112,7 +112,7 @@ def projection(service, state, inputs):
     with ExitStack() as locks:
         if managed:
             try:
-                db = locks.enter_context(service.rag()._db())
+                db = locks.enter_context(service.rag()._db(write=True))
                 if not authorize(service, db, state, managed.values()):
                     raise KnowledgeDenied('资料未授权发送至当前模型或已失效，请人工复核')
             except (RagError, sqlite3.Error, OSError):

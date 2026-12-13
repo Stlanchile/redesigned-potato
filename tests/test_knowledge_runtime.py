@@ -21,6 +21,68 @@ from server import RoadWatchServer
 
 
 class Operational(unittest.TestCase):
+    def test_provider_dispatch_serializes_revocation(self):
+        import sqlite3
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import closing
+        from http.client import HTTPConnection
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Event
+
+        sending, release, received, respond = (Event() for _ in range(4))
+        bodies = []
+
+        class Endpoint(BaseHTTPRequestHandler):
+            def do_POST(self):
+                bodies.append(self.rfile.read(int(self.headers['Content-Length'])))
+                received.set()
+                if respond.wait(10):
+                    self.send_response(503)
+                    self.end_headers()
+
+        send = HTTPConnection.send
+
+        def pause(connection, data):
+            if data.startswith(b'{"model":'):
+                sending.set()
+                if not release.wait(10):
+                    raise TimeoutError
+            return send(connection, data)
+
+        server = self.enterContext(running(ThreadingHTTPServer(('127.0.0.1', 0), Endpoint)))
+        endpoint = f'http://127.0.0.1:{server.server_port}/v1'
+        self.settings = load(self.root, {}, {
+            'model.base_url': endpoint, 'model.trusted_base_url': endpoint,
+            'model.analysis_model': 'synthetic', 'model.max_retries': 1,
+        })
+        self.store.trusted['model'] = endpoint
+        self.store.transition(self.key, 'permit', 'admin', 'loopback', purpose='model', endpoint=endpoint)
+        self.start()
+        state = self.state()
+        refs = next(m['payload']['excerpts'] for m in state['messages'] if m['kind'] == 'knowledge_result')
+        provider = Multimodal('analysis', Mock(), settings=self.settings,
+                              project=lambda inputs: projection(self.rt, state, inputs))
+        with patch.object(HTTPConnection, 'send', pause), ThreadPoolExecutor(2) as pool:
+            job = pool.submit(provider, 'system', {'knowledge': refs}, object_schema(note=STRING), {})
+            try:
+                self.assertTrue(sending.wait(5))
+                with closing(sqlite3.connect(self.store.path, timeout=0)) as db:
+                    with self.assertRaisesRegex(sqlite3.OperationalError, 'locked'):
+                        db.execute('BEGIN IMMEDIATE')
+                release.set()
+                self.assertTrue(received.wait(5))
+                revoked = pool.submit(self.store.transition, self.key, 'revoke', 'admin', 'changed', purpose='model')
+                revoked.result(timeout=3)
+                self.assertFalse(job.done())
+            finally:
+                release.set()
+                respond.set()
+            with self.assertRaises(KnowledgeDenied):
+                job.result(timeout=5)
+        self.assertEqual(len(bodies), 1)
+        content = json.loads(bodies[0])['messages'][1]['content'][0]['text']
+        self.assertEqual(json.loads(content)['knowledge'][0]['text'], DOCUMENT['body'])
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.evidence, record, _ = incident(self.root, field=True)
@@ -181,7 +243,7 @@ class Operational(unittest.TestCase):
         with patch('agent_runtime.provider.time.sleep'), self.assertRaises(KnowledgeDenied):
             provider('system', inputs, schema, {})
         self.assertEqual(opener.call_count, 1)
-        body = json.loads(opener.call_args.args[0].data)
+        body = json.loads(b''.join(opener.call_args.args[0].data))
         sent = body['messages'][1]['content'][0]['text']
         self.assertEqual(sent.count(DOCUMENT['body']), 1)
         self.assertNotIn(DOCUMENT['source'], sent)
@@ -227,6 +289,7 @@ class Operational(unittest.TestCase):
         refs = next(m['payload']['excerpts'] for m in state['messages'] if m['kind'] == 'knowledge_result')
 
         def pending(request, timeout):
+            b''.join(request.data)
             # The request has been handed off. Another connection must be able
             # to commit a revocation even if the response never arrives.
             self.store.transition(self.key, 'revoke', 'admin', 'changed', purpose='model')

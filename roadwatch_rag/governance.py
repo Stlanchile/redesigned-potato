@@ -5,6 +5,7 @@ import os
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -31,12 +32,34 @@ class ReviewConflict(RagError):
     """The requested transition is incompatible with the recorded revision."""
 
 
-def inventory(path):
+MAX_SECTIONS = 10_000
+
+
+def unsupported_documents(db):
+    issues = []
+    for doc, version, body in db.execute(
+        "SELECT document_id,version,body FROM documents WHERE status='approved' ORDER BY document_id,version"
+    ):
+        if not isinstance(body, str) or not body.strip():
+            reason = 'invalid_body'
+        elif next(islice(split(body), MAX_SECTIONS, None), None) is not None:
+            reason = 'too_many_sections'
+        else:
+            continue
+        issues.append(dict(document_id=doc, version=version, reason=reason))
+    return issues
+
+
+def inventory(path, *, preflight=False):
     """Read-only preflight also works before migration, and never creates the database."""
     path = Path(path).resolve()
     if not path.is_file():
-        return dict(version=0, documents=0, embeddings=0, legacy_engineering=0)
+        result = dict(version=0, documents=0, embeddings=0, legacy_engineering=0)
+        if preflight:
+            result['unsupported_documents'] = []
+        return result
     with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
+        db.execute('BEGIN')
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
         def count(table):
@@ -58,12 +81,17 @@ def inventory(path):
             legacy = db.execute(
                 f'SELECT count(*) FROM {source}fixture=0 AND work_order_id IS NULL'
             ).fetchone()[0]
-        return dict(
+        result = dict(
             version=version or 1,
             documents=count('documents'),
             embeddings=count('embeddings'),
             legacy_engineering=legacy,
         )
+        if preflight:
+            result['unsupported_documents'] = (
+                unsupported_documents(db) if version != 2 and 'documents' in tables else []
+            )
+        return result
 
 
 def status(row, today=None):
@@ -188,7 +216,7 @@ class Governance:
         )
         chunks = split(body, info['format'] == 'pdf')
         for i, chunk in enumerate(chunks, 1):
-            if i > 10000:
+            if i > MAX_SECTIONS:
                 raise ValueError('Too many sections')
             suffix = f's{i}'
             rowid = db.execute(
@@ -218,13 +246,20 @@ class Governance:
         if automatic:
             meta.update(authority='审核经验' if is_lesson else '演示资料', scope={'all': True})
         state = 'released' if automatic else 'draft'
+        actor = row['reviewed_by'] or action
+        if action == 'migrate':
+            try:
+                clean(actor, 100)
+            except ValueError:
+                # Keep the historical identity verbatim in documents.
+                actor = action
         self._register(
             db,
             meta,
             row['body'],
             row['body'].encode(),
             dict(format='legacy', method='sqlite', incomplete_pages=[]),
-            row['reviewed_by'] or action,
+            actor,
             state,
             existing=True,
             action=action,
@@ -233,6 +268,8 @@ class Governance:
     def _migrate(self, db):
         if db.execute('SELECT 1 FROM knowledge_migrations WHERE version=2').fetchone():
             return
+        if unsupported_documents(db):
+            raise RagError('Unsupported legacy documents. Run migrate --dry-run.')
         for row in db.execute("SELECT * FROM documents WHERE status='approved' ORDER BY version"):
             self._register_existing(db, row)
         db.execute(

@@ -184,7 +184,7 @@ def validate(s):
     ):
         raise ValueError("Production sessions require HTTPS")
     if (
-        (s["swarm.enabled"] or s.profile == "production")
+        (s["security.operator_token"] or s["swarm.enabled"] or s.profile == "production")
         and mode == "token"
         and len(s["security.operator_token"]) < 24
     ):

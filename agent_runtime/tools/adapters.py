@@ -20,6 +20,7 @@ from .registry import Registry
 
 
 def build_registry(service, robot=None, journal=None, *, embedding_allowed=True, sensors=None):
+    # embedding_allowed is retained for compatibility. Only index construction can call an embedder.
     registry = Registry(journal)
 
     def load(ctx):
@@ -101,9 +102,6 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
         return Result('success', '当前工单', dict(status=session['work_order']['status'],
                                              version=session['work_order_version']))
 
-    def knowledge_ready(state):
-        return '' if state.get('knowledge_policy') == 2 or embedding_allowed else 'data_policy_denied'
-
     def knowledge(ctx):
         try:
             legacy = ctx.state.get('knowledge_policy') != 2
@@ -157,7 +155,7 @@ def build_registry(service, robot=None, journal=None, *, embedding_allowed=True,
     registry.register(Capability('robot.status', 'sense', empty, '仅网关缓存', status, robot_ready))
     registry.register(Capability('work_order.status', 'sense', empty, '本会话', order))
     registry.register(Capability('knowledge.search', 'rag', object_schema(query=STRING),
-                                 'knowledge_request，已审核版本', knowledge, knowledge_ready))
+                                 'knowledge_request，已审核版本', knowledge))
     registry.register(Capability('photo.request', 'analysis', empty, 'photo 时间窗口查询，人工补拍', photo))
     registry.register(Capability('lesson.submit', 'submit_lesson', empty, '验收后登记待审核', lesson))
     for source in SOURCES:

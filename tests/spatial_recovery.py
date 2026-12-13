@@ -134,6 +134,127 @@ print(json.dumps(results))
     print('3dd1524 archived vector rankings matched', len(cases), 'knowledge queries')
 
 
+def archived(source, script, *args):
+    return json.loads(subprocess.check_output(
+        [sys.executable, '-B', '-c', script, *map(str, args)], cwd=source,
+        env={'PYTHONPATH': str(source) + ':' + str(source / 'tests')},
+    ))
+
+
+def check_pinned_retrieval(source, root):
+    """Resume an interrupted V0.9.1 query with its original spatial and sensor records."""
+    from agent_runtime.runtime import Runtime
+    from evidence_store import EvidenceStore
+    from roadwatch_config import load
+    from roadwatch_rag import RagStore
+    from test_sensor_runtime import SensorRuntime
+
+    script = """
+import json, sys
+from pathlib import Path
+from test_sensor_runtime import SensorRuntime, incident, OfflineEmbedder, RagStore, binding_for
+from roadwatch_spatial.fixture import fixture
+case = SensorRuntime()
+case.root = root = Path(sys.argv[1])
+case.evidence, record, case.raw = incident(root)
+case.event = record['event_id']
+case.rag = RagStore(root / 'knowledge.db', OfflineEmbedder(), 0)
+case.rag.seed()
+case.rag.build_index()
+case.questions, case.seen, case.rt = ['alarm'], [], None
+path = root / 'recording.json'
+path.write_text(json.dumps(fixture(binding_for(record))))
+from agent_runtime.runtime import Runtime
+run = Runtime.run
+def interrupt(self, name, state, fn):
+    if name == 'rag':
+        raise RuntimeError('interrupted before local search')
+    return run(self, name, state, fn)
+Runtime.run = interrupt
+try:
+    assert case.start(**{'spatial.dataset_path': str(path)})['status'] == 'failed'
+    state = case.rt.graph.get_state({'configurable': {'thread_id': case.sid}}).values
+    print(json.dumps([case.sid, record['sha256'], state['spatial_pin'], state['sensor_pin'],
+                      case.rt.events(case.sid, 0)]))
+finally:
+    case.close()
+"""
+    sid, sha, spatial, sensor, events = archived(source, script, root)
+    settings = load(root, {}, {'sensors.enabled': True, 'spatial.dataset_path': str(root / 'recording.json')})
+    case = SensorRuntime()
+    case.questions, case.seen = ['alarm'], []
+    store = RagStore(root / 'knowledge.db')
+    rt = Runtime(root / 'runtime', EvidenceStore(root / 'photos'), lambda: store, case.model, settings)
+    try:
+        assert rt.events(sid, 0) == events
+        cfg = {'configurable': {'thread_id': sid}}
+        assert rt.graph.get_state(cfg).next == ('rag',)
+        rt.control(sid, 'retry')
+        assert 'approve' in wait(rt, sid, 'waiting_human')['pending_action']['actions']
+        state = rt.graph.get_state(cfg).values
+        assert state['spatial_pin'] == spatial and state['sensor_pin'] == sensor
+        assert rt.spatial.resolve(state)[1] and rt.sensors.resolve(state)
+        assert rt.evidence.get(state['evidence_id'])['sha256'] == sha
+        assert rt.events(sid, 0)[:len(events)] == events
+        print('3dd1524 resumed local retrieval with both pins and verified original photograph')
+    finally:
+        rt.close()
+
+
+def check_interrupted_lesson(source, root, oversized):
+    script = """
+import json, sys
+from test_swarm_runtime import runtime, model, capture, META, wait
+from test_swarm_recovery import Recovery
+def scripted(name, state):
+    def answer(*args):
+        result = model(name, state)(*args)
+        if name == 'summarize' and sys.argv[2] == 'True':
+            result['lesson']['title'] = '字' * 201
+        return result
+    return answer
+case = Recovery()
+rt = case.rt = runtime(sys.argv[1], scripted)
+try:
+    rag = rt.rag()
+    rag.seed()
+    rag.build_index()
+    save = rag.submit_lesson
+    def interrupt(candidate):
+        key = save(candidate)
+        raise RuntimeError('lost receipt')
+    rag.submit_lesson = interrupt
+    event, _ = rt.evidence.report(capture(rt.evidence), META)
+    sid = rt.create_session(event['id'])
+    for action in ('approve', 'acknowledge', 'feedback', 'accept'):
+        wait(rt, sid, 'waiting_human')
+        case.action(sid, action, [capture(rt.evidence)] if action == 'feedback' else [])
+    wait(rt, sid, 'failed')
+    print(json.dumps([sid, rt.records(sid, 'report'), rt.events(sid, 0)]))
+finally:
+    rt.close()
+"""
+    sid, report, events = archived(source, script, root, oversized)
+    rt = runtime(root)
+    try:
+        assert rt.events(sid, 0) == events
+        rt.control(sid, 'retry')
+        if oversized:
+            pending = wait(rt, sid, 'needs_review')['pending_action']
+            assert pending['actions'] == ['record_review']
+            rt.resume_session(sid, dict(interrupt_id=pending['interrupt_id'], action='record_review',
+                                        action_id='review', note='保留原始记录并转人工复核'))
+        result = wait(rt, sid, 'completed')
+        assert rt.records(sid, 'report') == report
+        assert len(rt.rag().pending_lessons()[0]) == int(not oversized)
+        assert bool(result['lesson_id']) != oversized
+        assert sum(e['type'] == 'tool.started' and e['payload']['tool'] == 'lesson.submit'
+                   for e in rt.events(sid, 0)) == 1
+        print('2b655d8 preserved the report and', 'recorded human review' if oversized else 'restored the receipt')
+    finally:
+        rt.close()
+
+
 def check(version, commit):
     with tempfile.TemporaryDirectory() as tmp:
         source, data = Path(tmp)/'source', Path(tmp)/'stores'
@@ -143,14 +264,19 @@ def check(version, commit):
             'git', 'archive', commit, 'agent_runtime', 'incident_agents', 'roadwatch_config',
             'roadwatch_rag', 'tests', 'assets/demo-evidence', 'config', 'robot_gateway.py',
             'evidence_store.py', 'evidence_schema.sql', 'server.py',
+            *(['roadwatch_evaluation'] if commit == '3dd1524' else []),
             *(['roadwatch_spatial'] if version >= 'V0.9.0' else []),
             *(['roadwatch_sensors'] if version >= 'V0.9.1' else []),
         ], cwd=ROOT)
         with tarfile.open(fileobj=BytesIO(snapshot)) as archive:
             archive.extractall(source, filter='data')
         if commit == '3dd1524':
+            check_pinned_retrieval(source, Path(tmp) / 'pinned')
             check_baseline(source, Path(tmp))
             check_field_citation(source, Path(tmp) / 'field')
+        if commit == '2b655d8':
+            for oversized in (False, True):
+                check_interrupted_lesson(source, Path(tmp) / str(oversized), oversized)
         sid, prior, events = json.loads(subprocess.check_output(
             [sys.executable, '-c', START, str(data)], cwd=source,
             env={'PYTHONPATH': str(source) + ':' + str(source / 'tests')},

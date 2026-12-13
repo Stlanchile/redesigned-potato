@@ -65,7 +65,7 @@ def main():
         settings = load()
         path = settings['rag.db_path']
         if args.command == 'migrate' and args.dry_run:
-            print(json.dumps(inventory(path)))
+            print(json.dumps(inventory(path, preflight=True)))
             return
         store = RagStore.from_env(settings)
         if args.command == 'migrate':

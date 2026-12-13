@@ -4,6 +4,7 @@ from datetime import date
 from evidence_store import CATEGORIES
 
 TOOL = 'mission.history'
+INCIDENT = 'incident.history'
 
 
 def permitted(settings, endpoint):
@@ -27,8 +28,8 @@ def strip_history(value):
 
 def historical(value):
     return isinstance(value, dict) and (
-        value.get('tool') == TOOL and ('outcome' in value or 'data' in value or 'summary' in value)
-        or 'recurrence' in value or 'distinct_missions' in value or 'outstanding_work' in value
+        value.get('tool') in (TOOL, INCIDENT) and ('outcome' in value or 'data' in value or 'summary' in value)
+        or 'daily_counts' in value or 'recurrence' in value or 'distinct_missions' in value or 'outstanding_work' in value
         or 'outstanding_follow_up' in value or ('date' in value and 'result' in value and 'category' in value)
     )
 
@@ -73,9 +74,13 @@ def project_history(service, state, inputs):
     if 'plan' in safe:
         safe['plan'] = {k: v for k, v in safe['plan'].items()
                         if k in ('version', 'fixture', 'severity', 'evidence_refs', 'knowledge_refs')}
-    if not state.get('mission_binding'):
-        return safe
-    if inputs.get('latest_message', {}).get('operational_result', {}).get('tool') == TOOL:
+    if 'previous_evidence_requests' in safe:
+        safe['previous_evidence_requests'] = [
+            {k: v for k, v in request.items() if k in ('operation', 'source', 'location', 'start', 'end')}
+            for request in safe['previous_evidence_requests']
+        ]
+    tool = TOOL if state.get('mission_binding') else INCIDENT
+    if inputs.get('latest_message', {}).get('operational_result', {}).get('tool') in (TOOL, INCIDENT):
         safe.pop('latest_summary', None)
     # Recover the permitted copy only from the server's Sense messages.
     if ('operational_results' not in safe or
@@ -87,11 +92,20 @@ def project_history(service, state, inputs):
         if message['kind'] != 'evidence_bundle' or message['sender'] != 'sense':
             continue
         outcome = message['payload'].get('operational_result', {})
-        if outcome.get('tool') == TOOL and outcome.get('outcome') in ('success', 'empty'):
+        if outcome.get('tool') == tool and outcome.get('outcome') in ('success', 'empty'):
             try:
-                data = summary(outcome['data'])
+                if tool == TOOL:
+                    data = summary(outcome['data'])
+                else:
+                    counts = outcome['data']['daily_counts']
+                    if not isinstance(counts, dict) or len(counts) > 31 or any(
+                        type(n) is not int or n < 0 or date.fromisoformat(day).isoformat() != day
+                        for day, n in counts.items()
+                    ):
+                        break
+                    data = {'daily_counts': counts.copy()}
             except (ValueError, KeyError, TypeError):
                 break
-            safe['operational_results'].append(dict(tool=TOOL, outcome=outcome['outcome'], data=data))
+            safe['operational_results'].append(dict(tool=tool, outcome=outcome['outcome'], data=data))
             break
     return safe

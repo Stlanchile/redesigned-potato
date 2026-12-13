@@ -247,6 +247,36 @@ class Governance(unittest.TestCase):
         self.assertTrue(readiness(self.path)['lexical_synchronized'])
         self.assertTrue(self.store.search('P04-CAB', context=scope))
 
+    def test_legacy_preflight_and_incompatible_reviewer(self):
+        file = self.root / 'v1.db'
+        reviewer = '老' * 101 + '\n姓名'
+        with closing(sqlite3.connect(file)) as db, db:
+            db.executescript(SCHEMA.read_text().split('-- Version 2')[0])
+            db.executemany(
+                'INSERT INTO documents(document_id,version,category,title,body,source,fixture,status,reviewed_by) '
+                "VALUES(?,1,'guide','标题',?,'旧来源',0,'approved',?)",
+                [('ENG-OLD', '原文', reviewer), ('ENG-LARGE', '段落\n\n' * 10001, 'name')],
+            )
+        original = digest(file.read_bytes())
+        info = json.loads(subprocess.check_output(
+            [sys.executable, '-m', 'roadwatch_rag', 'migrate', '--dry-run'],
+            env={**os.environ, 'ROADWATCH_RAG_DB_PATH': str(file)}))
+        with self.subTest('preflight'):
+            self.assertEqual(info['unsupported_documents'], [
+                dict(document_id='ENG-LARGE', version=1, reason='too_many_sections')])
+        with self.subTest('rollback'), self.assertRaises(RagError):
+            RagStore(file)
+        self.assertEqual(digest(file.read_bytes()), original)
+        with closing(sqlite3.connect(file)) as db, db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(), ('ok',))
+            db.execute("DELETE FROM documents WHERE document_id='ENG-LARGE'")
+        for _ in range(2):
+            store = RagStore(file)
+            self.assertEqual(store.resolve('ENG-OLD@1#1')['text'], '标题\n原文')
+            self.assertEqual(store.inspect('ENG-OLD@1')['history'][0]['actor'], 'migrate')
+            with store._db() as db:
+                self.assertEqual(db.execute('SELECT reviewed_by FROM documents').fetchone()[0], reviewer)
+
     def test_legacy_migration_keeps_original_refs_and_index(self):
         file = self.root / 'legacy.db'
         with closing(sqlite3.connect(file)) as db, db:

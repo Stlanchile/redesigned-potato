@@ -80,10 +80,8 @@ class Runtime:
                 PRIMARY KEY(sid,id), UNIQUE(sid,interrupt));
             """)
         self.conn = sqlite3.connect(root / 'checkpoints.sqlite3', check_same_thread=False)
-        # The provider also enforces transmission policy at the actual network boundary.
-        self.registry = build_registry(self, robot, self, sensors=self.sensors, embedding_allowed=(
-            local_embedding or allowed(self.settings, 'rag')
-        ))
+        # local_embedding remains accepted for older callers. Both retrieval contracts use local FTS5.
+        self.registry = build_registry(self, robot, self, sensors=self.sensors)
         self.graph = build_graph(self, SqliteSaver(self.conn))
         with self.db() as db:
             # Charge unfinished execution up to the configured budget after abrupt shutdown.
@@ -383,6 +381,15 @@ class Runtime:
             ).fetchone()
             if cached:
                 return json.loads(cached[0])
+            if name == 'submit_lesson':
+                candidate = state['messages'][-1]['payload']['lesson_candidate']
+                lesson_id = self.rag().matching_lesson(candidate)
+                if lesson_id:
+                    result = dict(lesson_id=lesson_id)
+                    self.emit(db, sid, 'lesson.pending_review', result)
+                    db.execute('INSERT INTO turns VALUES(?,?,?,?)', (sid, mid, name, json.dumps(result)))
+                    self.emit(db, sid, 'agent.completed', {'agent': name})
+                    return result
             if (
                 row['steps'] >= state['limits']['steps']
                 or row['active_seconds'] >= state['limits']['seconds']
@@ -620,6 +627,15 @@ class Runtime:
                     "SELECT 1 FROM turns WHERE sid=? AND node='submit_lesson'", (sid,)
                 ).fetchone():
                     raise Conflict('经验已登记，会话即将结束')
+                report = db.execute('SELECT body FROM reports WHERE sid=?', (sid,)).fetchone()
+                if report:
+                    candidate = json.loads(report[0]).get('lesson_candidate')
+                    try:
+                        committed = self.rag().matching_lesson(candidate) if candidate else None
+                    except ValueError:
+                        committed = None
+                    if committed:
+                        raise Conflict('经验已登记，请重试以恢复会话')
                 db.execute("UPDATE sessions SET status='cancelled',pending=NULL WHERE id=?", (sid,))
                 self.close_attempts(db, sid, 'cancelled')
                 self.emit(db, sid, 'session.cancelled', {})

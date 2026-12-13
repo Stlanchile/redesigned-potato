@@ -110,11 +110,24 @@ class Authorization(unittest.TestCase):
             running(RoadWatchServer(("127.0.0.1", 0), RobotConfig(), settings=settings))
         )
 
+    def test_bearer_without_live_protects_legacy_writes(self):
+        with self.assertRaises(ValueError):
+            load(environ={'SWARM_OPERATOR_TOKEN': 'x' * 23})
+        token = 'x' * 24
+        server = self.server(**{'security.operator_token': token})
+        demo = self.server()
+        for method, path in [('POST', '/api/charts'), ('PATCH', '/api/evidence/unknown')]:
+            with self.subTest(method):
+                self.assertEqual(request(server, method, path)[0], 403)
+                authorized = request(server, method, path, {'Authorization': 'Bearer ' + token})[0]
+                self.assertNotEqual(authorized, 403)
+                self.assertEqual(request(demo, method, path)[0], authorized)
+
     def test_public_allowlist_and_files(self):
         server = self.server(
             **{
                 "model.api_key": "private-key",
-                "security.operator_token": "private-token",
+                "security.operator_token": "private-token-for-testing-only",
             }
         )
         code, _, body = request(server, "GET", "/api/runtime/capabilities")

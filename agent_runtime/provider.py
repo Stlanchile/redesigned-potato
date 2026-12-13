@@ -4,7 +4,7 @@ import base64
 import json
 import random
 import time
-from contextlib import nullcontext
+from contextlib import ExitStack
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -17,6 +17,12 @@ from roadwatch_rag.embeddings import NoRedirect
 
 from .history import permitted, strip_history
 from .knowledge import KnowledgeDenied
+
+
+def dispatch_body(payload, release):
+    # http.client requests the next block after sendall, before reading response headers.
+    yield payload
+    release()
 
 
 class ModelError(RuntimeError):
@@ -98,16 +104,20 @@ class Multimodal:
             usage = {}
             retry_after = 0
             try:
-                # Reauthorize and serialize each attempt in one snapshot. The
-                # opener can block until response headers arrive.
-                with self.project(inputs) if self.project else nullcontext(inputs) as safe:
+                with ExitStack() as dispatch:
+                    safe = dispatch.enter_context(self.project(inputs)) if self.project else inputs
                     if self.url != config['model.base_url'].rstrip('/') or not allowed(config, 'model'):
                         raise ModelError('data_policy_denied')
                     if not self.project or not permitted(config, self.url):
                         safe = strip_history(safe)
                     parts[0]['text'] = json.dumps(safe, ensure_ascii=False)
-                    request = Request(self.url + '/chat/completions', json.dumps(body).encode(), headers)
-                with self.open(request, timeout=timeout) as opened:
+                    payload = json.dumps(body).encode()
+                    if self.project:
+                        headers['Content-Length'] = str(len(payload))
+                        payload = dispatch_body(payload, dispatch.close)
+                    request = Request(self.url + '/chat/completions', payload, headers)
+                    response = self.open(request, timeout=timeout)
+                with response as opened:
                     raw = opened.read(1_000_001)
                 if len(raw) > 1_000_000:
                     raise ModelError('invalid_response')

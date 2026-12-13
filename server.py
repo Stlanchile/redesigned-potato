@@ -557,11 +557,10 @@ class RoadWatchServer(ThreadingHTTPServer):
         if s['security.mode'] == 'local_trusted' and address[0] not in ('localhost', '127.0.0.1'):
             raise ValueError('local_trusted requires loopback binding')
         self.sessions = auth.Sessions(s)
-        self.protect_writes = s['security.mode'] != 'token' or s['swarm.enabled'] or s.profile == 'production'
+        self.protect_writes = s['security.mode'] != 'token' or bool(s['security.operator_token'])
         # Real camera frames can be the source of a managed photograph. Keep the
         # unauthenticated demo server and synthetic stream usable on their own.
-        self.protect_camera = robot_config.source != 'mock' and (
-            self.protect_writes or bool(s['security.operator_token']))
+        self.protect_camera = robot_config.source != 'mock' and self.protect_writes
         check_storage(s, evidence_root)
         self.evidence = EvidenceStore(evidence_root or s['evidence.data_dir'])
         self.rag_store = rag_store

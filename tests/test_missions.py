@@ -34,6 +34,22 @@ class Lifecycle(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.s = Scenario(self.root, JPEG)
 
+    def test_close_requires_readable_existing_journal(self):
+        s = self.s
+        s.start()
+        s.abnormal()
+        path = s.service.operations
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for data in (b'not sqlite', b''):
+            path.write_bytes(data)
+            with self.subTest(data), self.assertRaises(Conflict):
+                s.send('actions', action='close')
+            self.assertEqual(s.service.read(s.mid)['status'], 'active')
+        path.unlink()
+        result = s.send('actions', action='close')
+        path.write_bytes(b'broken')
+        self.assertEqual(s.service.mutate(*s.last), result)
+
     def test_offline(self):
         cases = dataset('missions')['cases']
         self.assertGreaterEqual(len(cases), 16)
@@ -146,7 +162,7 @@ class Lifecycle(unittest.TestCase):
         self.assertNotIn('image_url', pair['previous'])
 
     def test_field_camera_requires_authorization_with_operator_seat(self):
-        settings = load(self.root, {}, {'security.operator_token': 'test'})
+        settings = load(self.root, {}, {'security.operator_token': 'test-only-operator-token'})
         server = RoadWatchServer(('127.0.0.1', 0), RobotConfig(), self.s.store.root, settings=settings)
         self.enterContext(running(server))
         path = '/api/robots/TRON1-01/'
@@ -186,10 +202,10 @@ class Lifecycle(unittest.TestCase):
     def test_http_without_swarm_and_legacy_route_isolation(self):
         s = self.s
         prior, _ = s.store.report(capture(s.store), dict(META, inspection_point_id=KEY))
-        settings = load(self.root, {}, {'security.operator_token': 'test'})
+        settings = load(self.root, {}, {'security.operator_token': 'test-only-operator-token'})
         server = RoadWatchServer(('127.0.0.1', 0), s.config, s.store.root, settings=settings)
         self.enterContext(running(server))
-        auth = {'Authorization': 'Bearer test'}
+        auth = {'Authorization': 'Bearer test-only-operator-token'}
         base = '/api/missions'
         def api(method, path, payload=None, **headers):
             return json_request(server, method, base+path, payload, **headers)
@@ -216,7 +232,7 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(json_request(server, 'GET', url, **auth)[0], 200)
         for method, path, payload in [('PATCH', '/api/evidence/'+eid, META),
                                       ('POST', '/api/events', dict(META, evidence_id=eid))]:
-            self.assertEqual(json_request(server, method, path, payload)[0], 404)
+            self.assertEqual(json_request(server, method, path, payload)[0], 403)
             self.assertEqual(json_request(server, method, path, payload, **auth)[0], 409)
         code, observation = api('POST', mid+'/observations', dict(action_id='o', expected_revision=3, target_id=KEY,
             observed_at=START, note='private note', result='abnormal', category='lighting', evidence_ids=[eid]), **auth)
@@ -270,6 +286,27 @@ class MissionSwarm(unittest.TestCase):
         pending = wait(self.rt, sid, 'waiting_human')['pending_action']
         self.rt.resume_session(sid, dict(action_id=action, action=action, note='已核验', evidence_refs=list(refs),
             **{k: pending[k] for k in ('work_order_id', 'interrupt_id', 'expected_version')}))
+
+    def test_broken_order_event_blocks_closure_until_repaired(self):
+        self.start()
+        s = self.s
+        s.start()
+        sid = self.rt.create_session(s.abnormal()['event_id'])
+        wait(self.rt, sid, 'waiting_human')
+        with self.rt.db(True) as db:
+            row = db.execute("SELECT seq,payload FROM events WHERE sid=? AND type='workorder.created'",
+                             (sid,)).fetchone()
+            db.execute("UPDATE events SET payload='{' WHERE sid=? AND seq=?", (sid, row['seq']))
+        with self.assertRaises(Conflict):
+            s.send('actions', action='close')
+        self.assertEqual(s.service.read(s.mid)['status'], 'active')
+        with self.assertRaises(KeyError):
+            s.service.read(s.mid, 'report')
+        with self.rt.db(True) as db:
+            db.execute('UPDATE events SET payload=? WHERE sid=? AND seq=?', (row['payload'], sid, row['seq']))
+        s.service.mutate(*s.last)
+        items = s.service.read(s.mid, 'report')['snapshot']['follow_ups']
+        self.assertEqual([i['reason'] for i in items].count('maintenance'), 1)
 
     def test_independent_order_closure_race_and_feedback(self):
         s = self.s
@@ -390,7 +427,7 @@ class MissionSwarm(unittest.TestCase):
         provider.audit, provider.open = audit, opener
         with self.assertRaises(ModelError), patch('agent_runtime.provider.time.sleep'):
             provider('test', inputs, object_schema(), {})
-        first, second = [json.loads(call.args[0].data)['messages'][1]['content'][0]['text']
+        first, second = [json.loads(b''.join(call.args[0].data))['messages'][1]['content'][0]['text']
                          for call in opener.call_args_list]
         self.assertEqual(first.count('distinct_missions'), 1)
         self.assertNotIn(START[:10], second)

@@ -10,6 +10,7 @@ from langgraph.types import interrupt
 from incident_agents import sense_turn, analysis_turn, handle_turn, summarize_turn
 from incident_agents.contracts import ContractError, IncidentContext, Message, reply
 from incident_agents.sense import evidence_records
+from roadwatch_rag.store import validate_lesson
 from roadwatch_sensors import correlate, remaining_items
 from .policy import review_reason
 from .knowledge import governed, KnowledgeDenied
@@ -81,6 +82,12 @@ def pending(state):
 
 def build_graph(service, saver):
     graph = StateGraph(IncidentState)
+
+    def invalid_lesson(state):
+        reason = '候选经验不符合存储要求，请人工复核并登记结论'
+        review = reply(Message(**state['messages'][-1]), 'operator', 'needs_review', reason,
+                       dict(severity='unassessed', evidence_refs=[], gaps=['invalid_lesson']))
+        return dict(messages=[*state['messages'], asdict(review)], review_reason=reason)
 
     def turn(name, state):
         history = tuple(Message(**m) for m in state['messages'])
@@ -187,6 +194,11 @@ def build_graph(service, saver):
                 reason = str(exc)
                 result = reply(incoming, 'operator', 'needs_review', reason, dict(
                     severity='unassessed', evidence_refs=[], gaps=[exc.category]))
+            else:
+                try:
+                    validate_lesson(result.payload['lesson_candidate'])
+                except ValueError:
+                    return invalid_lesson(state)
         elif name == 'submit_lesson':
             lesson = invoke('lesson.submit')
             if lesson.outcome != 'success':
@@ -280,10 +292,16 @@ def build_graph(service, saver):
         graph.add_conditional_edges(name, route)
     graph.add_node('human', human)
     graph.add_conditional_edges('human', route)
-    graph.add_node(
-        'submit_lesson',
-        lambda s: service.run('submit_lesson', s, lambda: turn('submit_lesson', s)),
-    )
-    graph.add_edge('submit_lesson', END)
+
+    def submit(state):
+        # A legacy checkpoint may already contain an unstorable report.
+        try:
+            validate_lesson(state['messages'][-1]['payload']['lesson_candidate'])
+        except (KeyError, TypeError, ValueError):
+            return invalid_lesson(state)
+        return service.run('submit_lesson', state, lambda: turn('submit_lesson', state))
+
+    graph.add_node('submit_lesson', submit)
+    graph.add_conditional_edges('submit_lesson', lambda s: 'human' if s.get('review_reason') else END)
     graph.add_edge(START, 'sense')
     return graph.compile(checkpointer=saver)

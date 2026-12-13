@@ -32,7 +32,7 @@ class RegistryTests(unittest.TestCase):
     def test_discovery_has_no_io_and_rechecks_robot_scope(self):
         catalog = {r['tool']: r for r in self.registry.discover('analysis', self.state)}
         self.assertTrue(catalog['robot.status']['available'])
-        self.assertEqual(catalog['knowledge.search']['reason'], 'data_policy_denied')
+        self.assertTrue(catalog['knowledge.search']['available'])
         self.assertNotIn('lesson.submit', catalog)
         self.assertEqual([r['tool'] for r in self.registry.discover('rag', self.state)], ['knowledge.search'])
         self.assertEqual(list(self.registry.discover('operator', self.state)), [])
@@ -43,21 +43,21 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(result.outcome, 'denied')
         self.assertFalse(self.robot.mock_calls or self.service.mock_calls)
 
-    def test_runtime_without_explicit_settings_respects_embedding_policy(self):
+    def test_legacy_local_search_needs_no_embedding_permission(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         with patch('agent_runtime.runtime.load', return_value=load(root, {})):
             rt = Runtime(root, self.service, self.service.rag)
         self.addCleanup(rt.close)
         tools = {t['tool']: t for t in rt.registry.discover('analysis', self.state)}
-        self.assertEqual(tools['knowledge.search']['reason'], 'data_policy_denied')
+        self.assertTrue(tools['knowledge.search']['available'])
 
-    def test_closed_request_shapes_and_embedding_denial(self):
-        for query in ('现场', 'https://invalid.example', '/private', 'SELECT * FROM evidence',
+    def test_closed_request_shapes(self):
+        for query in ('https://invalid.example', '/private', 'SELECT * FROM evidence',
                       'bash script', 'EVT-API-OTHER'):
             msg = message('analysis', 'rag', 'knowledge_request', {'query': query})
             ctx = Context(self.state, 'rag', msg)
             result = self.registry.invoke(ctx, Request('knowledge.search', msg.payload))
-            self.assertEqual(result.outcome, 'denied' if query == '现场' else 'invalid_arguments')
+            self.assertEqual(result.outcome, 'invalid_arguments')
             self.assertEqual(ctx.events[0][0], 'tool.rejected')
             self.assertNotIn(query, json.dumps(ctx.events, ensure_ascii=False))
         msg = message('analysis', 'sense', 'evidence_request', {'operation': 'incident.history'})
@@ -163,6 +163,35 @@ class JournalTests(unittest.TestCase):
     def tools(self, sid):
         return [(e['type'], e['payload']) for e in self.rt.events(sid, 0) if e['type'].startswith('tool.')]
 
+    def test_incident_history_is_local_by_default(self):
+        self.prepare()
+        with patch.object(self.rt.evidence, 'history_counts', return_value={'2026-04-01': 23}):
+            wait(self.rt, self.start(), 'needs_review')
+        self.assertNotIn('2026-04-01', str(self.seen))
+        self.assertNotIn('23 次', str(self.seen))
+
+    def test_only_trusted_opt_in_projects_incident_counts_once(self):
+        endpoint = 'https://synthetic.invalid'
+        self.prepare({'model.base_url': endpoint, 'model.trusted_base_url': endpoint,
+                      'privacy.allow_operational_history': True})
+        with patch.object(self.rt.evidence, 'history_counts', return_value={'2026-04-01': 23}):
+            sid = self.start()
+            wait(self.rt, sid, 'needs_review')
+        self.assertEqual(str(self.seen).count('2026-04-01'), 1)
+        from agent_runtime.history import project_history
+        state = self.rt.graph.get_state({'configurable': {'thread_id': sid}}).values
+        self.rt.settings = load(Path(self.root), {}, {'model.base_url': endpoint,
+                                'privacy.allow_operational_history': True,
+                                'privacy.allow_external_evidence_upload': True})
+        self.assertNotIn('2026-04-01', str(project_history(self.rt, state, self.seen[-1])))
+
+    def test_recovered_request_prose_is_never_forwarded(self):
+        from agent_runtime.history import project_history
+        self.prepare()
+        previous = [dict(source='iot', question='private', unexpected='private')]
+        safe = project_history(self.rt, {}, {'previous_evidence_requests': previous})
+        self.assertEqual(safe['previous_evidence_requests'], [{'source': 'iot'}])
+
     def test_cancel_during_history_discards_late_result(self):
         self.prepare()
         entered, release = threading.Event(), threading.Event()
@@ -229,6 +258,6 @@ class JournalTests(unittest.TestCase):
         first, last = self.seen
         for key in ('evidence', 'tools'):
             self.assertEqual(first['remaining_budgets'][key] - 1, last['remaining_budgets'][key])
-        self.assertEqual(last['operational_results'][-1]['outcome'], 'empty')
+        self.assertFalse(any(r['tool'] == 'incident.history' for r in last['operational_results']))
         self.assertEqual(len(last['observations']), 1)
         self.assertNotIn('file_path', json.dumps(events))

@@ -1,11 +1,9 @@
-/data/evidence/
-/data/rag/
+/data/
 /.env
 /frontend/dist/
 /frontend/node_modules/
 __pycache__/
 
-/data/swarm/
 /.venv/
 /.env.swarm
 /.env.*
@@ -15,5 +13,4 @@ __pycache__/
 *.sqlite3*
 *.pem
 *.key
-/data/production/
 /artifacts/evaluations/

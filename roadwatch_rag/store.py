@@ -36,6 +36,22 @@ LESSON = object_schema(title=STRING, body=STRING, evidence_refs=array(STRING), f
                        incident_id=STRING, work_order_id=STRING, status=choices('pending_review'))
 
 
+def validate_lesson(candidate):
+    if not isinstance(candidate, dict):
+        raise ValueError('Invalid lesson candidate')
+    origins = candidate.get('knowledge_refs', [])
+    validate(array(STRING), origins)
+    validate(LESSON, {k: v for k, v in candidate.items() if k != 'knowledge_refs'})
+    refs = candidate['evidence_refs']
+    if (len(candidate['body']) > 4000 or len(candidate['title']) > 200 or max(len(origins), len(refs)) > 100
+            or any(len(ref) > 200 for ref in [*origins, *refs, candidate['incident_id'], candidate['work_order_id']])):
+        raise ValueError('Lesson is too long')
+    origins = json.dumps(sorted(set(origins)))
+    if not refs or len(set(refs)) != len(refs):
+        raise ValueError('Lesson evidence references must be nonempty and distinct')
+    return origins, refs
+
+
 def excerpt(row: sqlite3.Row) -> dict:
     return {
         'id': f"{row['document_id']}@{row['version']}#1",
@@ -212,20 +228,17 @@ class RagStore(Retrieval):
         return lessons, rows[limit - 1]['document_id'] if len(rows) > limit else None
 
     def submit_lesson(self, candidate: dict) -> str:
-        origins = candidate.get('knowledge_refs', [])
-        validate(array(STRING), origins)
-        validate(LESSON, {k: v for k, v in candidate.items() if k != 'knowledge_refs'})
-        refs = candidate['evidence_refs']
-        if (len(candidate['body']) > 4000 or len(candidate['title']) > 200 or max(len(origins),len(refs)) > 100
-                or any(len(ref) > 200 for ref in [*origins, *refs, candidate['incident_id'], candidate['work_order_id']])):
-            raise ValueError('Lesson is too long')
-        origins = json.dumps(sorted(set(origins)))
-        if not refs or len(set(refs)) != len(refs):
-            raise ValueError('Lesson evidence references must be nonempty and distinct')
+        return self._lesson_id(candidate, create=True)
+
+    def matching_lesson(self, candidate: dict) -> str | None:
+        return self._lesson_id(candidate, create=False)
+
+    def _lesson_id(self, candidate, *, create):
+        origins, refs = validate_lesson(candidate)
         key = (candidate['incident_id'], candidate['work_order_id'])
         content = (candidate['title'], candidate['body'], int(candidate['fixture']),
                    json.dumps(sorted(refs), ensure_ascii=False))
-        with self._db(write=True) as db:
+        with self._db(write=create) as db:
             current = db.execute(
                 'SELECT document_id, title, body, fixture, evidence_refs FROM documents '
                 'WHERE incident_id = ? AND work_order_id = ?', key,
@@ -236,6 +249,8 @@ class RagStore(Retrieval):
                 if tuple(current)[1:] != content or (prior[0] if prior else '[]') != origins:
                     raise ReviewConflict('This incident work order already has a different lesson')
                 return current['document_id']
+            if not create:
+                return None
             document_id = 'EXP-' + uuid4().hex
             db.execute(
                 'INSERT INTO documents (document_id, version, category, source, status, '

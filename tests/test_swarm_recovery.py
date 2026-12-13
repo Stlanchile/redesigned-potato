@@ -75,6 +75,43 @@ class Recovery(unittest.TestCase):
             self.action(sid, action, [capture(self.rt.evidence)] if action == 'feedback' else [])
         return sid
 
+    def test_orphan_lesson_reconciles_before_budget_or_cancellation(self):
+        sid = self.ready_for_acceptance()
+        rag = self.rt.rag()
+        save = rag.submit_lesson
+
+        def interrupted(candidate):
+            save(candidate)
+            with self.rt.db(True) as db:
+                db.execute('UPDATE sessions SET steps=9999,active_seconds=999999 WHERE id=?', (sid,))
+            raise RuntimeError('lost receipt')
+
+        with patch.object(rag, 'submit_lesson', side_effect=interrupted) as submit:
+            self.action(sid, 'accept')
+            wait(self.rt, sid, 'failed')
+            with self.subTest('cancel'), self.assertRaises(Conflict):
+                self.rt.control(sid, 'cancel')
+            self.rt.control(sid, 'retry')
+            result = wait(self.rt, sid, 'completed')
+            submit.assert_called_once()
+        self.assertEqual(result['lesson_id'], rag.pending_lessons()[0][0]['document_id'])
+        self.assertEqual(sum(e['type'] == 'lesson.pending_review' for e in self.rt.events(sid, 0)), 1)
+
+    def test_oversized_lesson_needs_review_before_report(self):
+        sid = self.ready_for_acceptance()
+        def oversized(agent, state):
+            def infer(*args):
+                result = model(agent, state)(*args)
+                result['lesson']['body'] = '字' * 4001
+                return result
+            return infer
+        self.rt.models = oversized
+        self.action(sid, 'accept')
+        session = wait(self.rt, sid, 'needs_review')
+        self.assertIsNone(session['report_id'])
+        self.assertEqual(session['pending_action']['actions'], ['record_review'])
+        self.assertFalse(self.rt.rag().pending_lessons()[0])
+
     def test_lesson_committed_at_deadline_is_recorded(self):
         sid = self.ready_for_acceptance()
         rag = self.rt.rag()
