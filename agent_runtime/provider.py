@@ -12,8 +12,7 @@ from urllib.request import Request, build_opener
 
 from incident_agents.contracts import ContractError, validate
 from roadwatch_config import load
-from roadwatch_config.provider import allowed, transport_error
-from roadwatch_rag.embeddings import NoRedirect
+from roadwatch_config.provider import NoRedirect, allowed, transport_error
 
 from .history import permitted, strip_history
 from .knowledge import KnowledgeDenied

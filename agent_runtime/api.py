@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 import time
+from typing import Protocol
 from urllib.parse import parse_qs, urlsplit
 
 from evidence_store import EvidenceImageError
@@ -14,11 +15,22 @@ ROUTE = re.compile(
 )
 
 
-def serve(handler):
-    server = handler.server
-    rt = server.swarm
-    if rt is None:
-        return handler.send_json(503, {'error': 'Live Swarm 未启用'})
+class RuntimeQueries(Protocol):
+    def poll_events(self, sid: str, after: int) -> list[dict] | None: ...
+    def session_spatial(self, sid: str, grid: bool) -> tuple[int, dict | bytes]: ...
+    def incident_for(self, evidence_id: str) -> str: ...
+    def list_sessions(self) -> list: ...
+    def get_session(self, sid: str) -> dict: ...
+    def records(self, sid: str, table: str) -> dict | list: ...
+
+
+class SessionService(RuntimeQueries, Protocol):
+    def create_session(self, incident: str) -> str: ...
+    def resume_session(self, sid: str, body: dict) -> None: ...
+    def control(self, sid: str, operation: str) -> None: ...
+
+
+def serve(handler, rt: SessionService, heartbeat_seconds):
     if not handler.operator_authorized():
         return handler.send_json(403, {'error': '当前操作需要认证'})
     url = urlsplit(handler.path)
@@ -35,20 +47,17 @@ def serve(handler):
             if resource in ('messages', 'report'):
                 return handler.send_json(200, rt.records(sid, resource))
             if resource in ('spatial', 'spatial/grid'):
-                from roadwatch_spatial import serve_spatial
                 if url.query:
                     raise ValueError('不支持查询参数')
-                with rt.db() as db:
-                    state = json.loads(rt.row(db, sid)['initial'])
-                return serve_spatial(handler, state=state, grid=resource == 'spatial/grid')
+                return handler.send_spatial(rt.session_spatial(sid, resource == 'spatial/grid'))
             if resource == 'stream':
                 cursor = int(
                     handler.headers.get('Last-Event-ID') or parse_qs(url.query).get('after', ['0'])[0]
                 )
                 if not 0 <= cursor < 2**63:
                     raise ValueError('事件游标无效')
-                events = rt.events(sid, cursor)
-                return stream(handler, rt, sid, cursor, events)
+                events = rt.poll_events(sid, cursor)
+                return stream(handler, rt, sid, cursor, events, heartbeat_seconds)
         elif resource in (None, 'actions', 'retry', 'cancel'):
             data = handler.read_json(16384)
             if data is None:
@@ -64,10 +73,7 @@ def serve(handler):
                 if 'evidence_id' in data:
                     if not isinstance(data['evidence_id'], str):
                         raise ValueError('证据编号无效')
-                    record = rt.evidence.get(data['evidence_id'])
-                    if not record or not record['event_id']:
-                        raise KeyError('证据尚未上报')
-                    incident = record['event_id']
+                    incident = rt.incident_for(data['evidence_id'])
                 if not isinstance(incident, str):
                     raise ValueError('事件编号无效')
                 return handler.send_json(201, rt.get_session(rt.create_session(incident)))
@@ -106,7 +112,7 @@ def serve(handler):
         handler.send_json(503, {'error': str(exc)})
 
 
-def stream(handler, rt, sid, cursor, events):
+def stream(handler, rt: RuntimeQueries, sid, cursor, events, heartbeat_seconds):
     handler.connection.settimeout(12)
     handler.send_response(200)
     handler.send_header('Content-Type', 'text/event-stream; charset=utf-8')
@@ -115,7 +121,7 @@ def stream(handler, rt, sid, cursor, events):
     handler.end_headers()
     heartbeat = 0
     try:
-        while not rt.closed and handler.operator_authorized():
+        while events is not None and handler.operator_authorized():
             for event in events:
                 cursor = event['sequence']
                 handler.wfile.write(
@@ -123,14 +129,11 @@ def stream(handler, rt, sid, cursor, events):
                 )
             if time.monotonic() >= heartbeat:
                 handler.wfile.write(b': heartbeat\n\n')
-                heartbeat = time.monotonic() + handler.server.settings['sse.heartbeat_seconds']
+                heartbeat = time.monotonic() + heartbeat_seconds
             handler.wfile.flush()
             if not events:
                 time.sleep(0.35)
-            with rt.lock:
-                if rt.closed:
-                    return
-                events = rt.events(sid, cursor)
+            events = rt.poll_events(sid, cursor)
     except (ConnectionError, TimeoutError):
         pass
     finally:

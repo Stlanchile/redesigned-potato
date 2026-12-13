@@ -20,7 +20,7 @@ ROUTE = re.compile(
 SEAT = '部署授权操作席'
 
 
-def serve(handler):
+def serve(handler, knowledge_store):
     if not handler.operator_authorized():
         return handler.send_json(403, {'error': '维护知识需要操作席认证'})
     url = urlsplit(handler.path)
@@ -38,7 +38,7 @@ def serve(handler):
             after = query.get('after', [''])[0]
             if after and not re.fullmatch(LESSON if resource == 'lessons' else REVISION, after):
                 raise ValueError('无效游标')
-            store = handler.server.knowledge_store()
+            store = knowledge_store()
             if resource == 'lessons' and not key:
                 lessons, cursor = store.pending_lessons(after)
                 result = dict(lessons=lessons, next_cursor=cursor, review_authorization='operator')
@@ -54,7 +54,7 @@ def serve(handler):
                 return
             if resource == 'search' and not key and set(data) == {'query'}:
                 phrase = clean(data['query'], 600)
-                store = handler.server.knowledge_store()
+                store = knowledge_store()
                 found = store.retrieve(phrase, include_fixture=store.allow_fixtures, browse=True)
                 result = dict(results=found['excerpts'], matches=found['matches'], outcome=found['outcome'])
             elif (
@@ -63,7 +63,7 @@ def serve(handler):
                 and not set(data) - {'action', 'reviewer'}
                 and data.get('action') in ('approve', 'reject')
             ):
-                status = handler.server.knowledge_store().review_lesson(
+                status = knowledge_store().review_lesson(
                     key, approve=data['action'] == 'approve', reviewer=SEAT
                 )
                 result = dict(document_id=key, status=status)
@@ -77,7 +77,7 @@ def serve(handler):
                     and not re.fullmatch(REVISION, clean(data['other']))
                 ):
                     raise ValueError('审核字段无效')
-                result = handler.server.knowledge_store().transition(
+                result = knowledge_store().transition(
                     key,
                     action,
                     SEAT,

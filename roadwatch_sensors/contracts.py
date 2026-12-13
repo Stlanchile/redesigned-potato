@@ -11,7 +11,7 @@ import re
 from incident_agents.contracts import Observation
 from roadwatch_spatial.catalog import ASSETS, CATALOG, section_for
 from roadwatch_spatial.dataset import BINDING_KEYS
-from roadwatch_spatial.geometry import timestamp
+from roadwatch_time import timestamp
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_RECORDS = 10_000

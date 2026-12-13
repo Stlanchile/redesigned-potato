@@ -1,0 +1,776 @@
+[
+  {
+    "name": "first incremental event page",
+    "schema": "EventFeed",
+    "valid": true,
+    "value": {
+      "mode": "demo",
+      "events": [],
+      "next_cursor": 0,
+      "legacy_cursor": null,
+      "has_more": false
+    }
+  },
+  {
+    "name": "feed missing cursor fields",
+    "schema": "EventFeed",
+    "valid": false,
+    "value": {
+      "mode": "demo",
+      "events": [],
+      "next_cursor": 0
+    }
+  },
+  {
+    "name": "chart reset with revision",
+    "schema": "ChartWrite",
+    "valid": true,
+    "value": {
+      "action": "reset",
+      "revision": 2
+    }
+  },
+  {
+    "name": "chart update must specify a chart",
+    "schema": "ChartWrite",
+    "valid": false,
+    "value": {
+      "action": "update",
+      "charts": {}
+    }
+  },
+  {
+    "name": "chart stale revision returns current snapshot",
+    "schema": "ChartConflict",
+    "valid": true,
+    "value": {
+      "revision": 3,
+      "charts": {},
+      "error": "chart revision changed"
+    }
+  },
+  {
+    "name": "chart conflict requires an error",
+    "schema": "ChartConflict",
+    "valid": false,
+    "value": {
+      "revision": 3,
+      "charts": {}
+    }
+  },
+  {
+    "name": "human-confirmed evidence report",
+    "schema": "EvidenceReport",
+    "valid": true,
+    "value": {
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "inspection_point_id": "P04-CAB",
+      "category": "lighting",
+      "description": "Synthetic lamp inspection observation.",
+      "risk_level": "low"
+    }
+  },
+  {
+    "name": "missing evidence report category",
+    "schema": "EvidenceReport",
+    "valid": false,
+    "value": {
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "inspection_point_id": "P04-CAB",
+      "description": "Synthetic lamp inspection observation.",
+      "risk_level": "low"
+    }
+  },
+  {
+    "name": "optional annotation can be cleared",
+    "schema": "EvidenceAnnotation",
+    "valid": true,
+    "value": {
+      "mission_id": null,
+      "category": ""
+    }
+  },
+  {
+    "name": "annotation cannot change the original digest",
+    "schema": "EvidenceAnnotation",
+    "valid": false,
+    "value": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "mock original with unknown acquisition time",
+    "schema": "EvidenceRecord",
+    "valid": true,
+    "value": {
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "robot_id": "TRON1-01",
+      "source_type": "mock_robot",
+      "source_topic": "/synthetic",
+      "capture_requested_at": "2026-01-01T00:00:12.000Z",
+      "received_at": "2026-01-01T00:00:12.000Z",
+      "source_capture_time": null,
+      "mime_type": "image/jpeg",
+      "file_size": 1024,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "file_path": "synthetic/TRON1-01/frame.jpg",
+      "mission_id": null,
+      "inspection_point_id": null,
+      "location_source": null,
+      "category": null,
+      "description": "",
+      "risk_level": null,
+      "reported_by": null,
+      "event_id": null,
+      "reported_at": null,
+      "status": "captured",
+      "image_url": "/api/evidence/EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/image"
+    }
+  },
+  {
+    "name": "original digest is hexadecimal SHA-256",
+    "schema": "EvidenceRecord",
+    "valid": false,
+    "value": {
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "robot_id": "TRON1-01",
+      "source_type": "mock_robot",
+      "source_topic": "/synthetic",
+      "capture_requested_at": "2026-01-01T00:00:12.000Z",
+      "received_at": "2026-01-01T00:00:12.000Z",
+      "source_capture_time": null,
+      "mime_type": "image/jpeg",
+      "file_size": 1024,
+      "sha256": "unknown",
+      "file_path": "synthetic/TRON1-01/frame.jpg",
+      "mission_id": null,
+      "inspection_point_id": null,
+      "location_source": null,
+      "category": null,
+      "description": "",
+      "risk_level": null,
+      "reported_by": null,
+      "event_id": null,
+      "reported_at": null,
+      "status": "captured",
+      "image_url": "/api/evidence/EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/image"
+    }
+  },
+  {
+    "name": "unbound session spatial replay",
+    "schema": "SessionSpatialPlayback",
+    "valid": true,
+    "value": {
+      "available": false
+    }
+  },
+  {
+    "name": "spatial grid metadata",
+    "schema": "SpatialGrid",
+    "valid": true,
+    "value": {
+      "width": 8,
+      "height": 5,
+      "resolution": 0.25,
+      "origin": {
+        "x": 0,
+        "y": 0,
+        "yaw": 0
+      }
+    }
+  },
+  {
+    "name": "spatial grid needs a positive width",
+    "schema": "SpatialGrid",
+    "valid": false,
+    "value": {
+      "width": 0,
+      "height": 5,
+      "resolution": 0.25,
+      "origin": {
+        "x": 0,
+        "y": 0,
+        "yaw": 0
+      }
+    }
+  },
+  {
+    "name": "exercise mission plan",
+    "schema": "MissionCreate",
+    "valid": true,
+    "value": {
+      "action_id": "synthetic-plan",
+      "expected_revision": 0,
+      "mode": "exercise",
+      "title": "Synthetic circuit inspection",
+      "targets": [
+        {
+          "target_id": "P04-CAB",
+          "requirement": "Visually inspect the panel"
+        }
+      ]
+    }
+  },
+  {
+    "name": "new mission starts at expected revision zero",
+    "schema": "MissionCreate",
+    "valid": false,
+    "value": {
+      "action_id": "synthetic-plan",
+      "expected_revision": 1,
+      "mode": "exercise",
+      "title": "Synthetic circuit inspection",
+      "targets": [
+        {
+          "target_id": "P04-CAB",
+          "requirement": "Visually inspect the panel"
+        }
+      ]
+    }
+  },
+  {
+    "name": "abnormal mission observation",
+    "schema": "MissionObservationWrite",
+    "valid": true,
+    "value": {
+      "action_id": "synthetic-observation",
+      "expected_revision": 2,
+      "target_id": "P04-CAB",
+      "observed_at": "2026-01-01T00:00:12.000Z",
+      "note": "Synthetic inspection observation",
+      "result": "abnormal",
+      "category": "lighting"
+    }
+  },
+  {
+    "name": "abnormal mission observation needs a category",
+    "schema": "MissionObservationWrite",
+    "valid": false,
+    "value": {
+      "action_id": "synthetic-observation",
+      "expected_revision": 2,
+      "target_id": "P04-CAB",
+      "observed_at": "2026-01-01T00:00:12.000Z",
+      "note": "Synthetic inspection observation",
+      "result": "abnormal",
+      "category": null
+    }
+  },
+  {
+    "name": "mission capture keeps original image identity",
+    "schema": "MissionCaptureReceipt",
+    "valid": true,
+    "value": {
+      "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "image_url": "/api/evidence/EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/image",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision": 3,
+      "status": "active",
+      "coverage": {
+        "covered": 0,
+        "planned": 1,
+        "missed": 1
+      }
+    }
+  },
+  {
+    "name": "report current abnormal observation",
+    "schema": "MissionIncidentWrite",
+    "valid": true,
+    "value": {
+      "action_id": "synthetic-incident",
+      "expected_revision": 4,
+      "observation_id": "OBS-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  {
+    "name": "create Swarm from evidence",
+    "schema": "SwarmCreate",
+    "valid": true,
+    "value": {
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  {
+    "name": "Swarm create accepts only one reference",
+    "schema": "SwarmCreate",
+    "valid": false,
+    "value": {
+      "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "incident_id": "EVT-API-000000000001"
+    }
+  },
+  {
+    "name": "Swarm operator approval",
+    "schema": "SwarmAction",
+    "valid": true,
+    "value": {
+      "action_id": "synthetic-approval",
+      "action": "approve",
+      "interrupt_id": "synthetic-interrupt",
+      "expected_version": 1,
+      "work_order_id": "WO-EVT-API-000000000001",
+      "note": "Synthetic review complete."
+    }
+  },
+  {
+    "name": "Swarm feedback requires an original",
+    "schema": "SwarmAction",
+    "valid": false,
+    "value": {
+      "action_id": "synthetic-approval",
+      "action": "feedback",
+      "interrupt_id": "synthetic-interrupt",
+      "expected_version": 1,
+      "work_order_id": "WO-EVT-API-000000000001",
+      "note": "Synthetic review complete."
+    }
+  },
+  {
+    "name": "Swarm supply photo references one new original",
+    "schema": "SwarmAction",
+    "valid": true,
+    "value": {
+      "action_id": "synthetic-photo",
+      "action": "supply_photo",
+      "interrupt_id": "synthetic-interrupt",
+      "evidence_refs": [
+        "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "note": "Synthetic follow-up photograph."
+    }
+  },
+  {
+    "name": "simulated session creation event",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 1,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "session.created",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "execution": "mock_model",
+        "source_type": "mock_robot",
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "inspection_point_id": "P04-CAB",
+        "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  },
+  {
+    "name": "SSE v1 rejects another schema version",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 2,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 1,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "session.created",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "execution": "mock_model",
+        "source_type": "mock_robot",
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "inspection_point_id": "P04-CAB",
+        "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  },
+  {
+    "name": "SSE provenance distinguishes model from evidence",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 1,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/1",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "session.created",
+      "provenance": {
+        "execution": "mock_robot",
+        "evidence": "mock_model"
+      },
+      "payload": {
+        "execution": "mock_model",
+        "source_type": "mock_robot",
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "inspection_point_id": "P04-CAB",
+        "evidence_id": "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  },
+  {
+    "name": "historical terminal tool with minimal attribution",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 5,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/5",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.completed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "sense"
+      }
+    }
+  },
+  {
+    "name": "current registry tool completion is typed",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 6,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/6",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.completed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "spatial.snapshot",
+        "outcome": "completed",
+        "summary": "Synthetic"
+      }
+    }
+  },
+  {
+    "name": "SSE human interrupt",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 7,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/7",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "approval.required",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "interrupt_id": "synthetic-interrupt",
+        "actions": [
+          "approve",
+          "reject",
+          "request_review"
+        ],
+        "work_order_id": "WO-EVT-API-000000000001",
+        "expected_version": 1
+      }
+    }
+  },
+  {
+    "name": "SSE human interrupt needs the offered actions",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 7,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/7",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "approval.required",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "interrupt_id": "synthetic-interrupt",
+        "work_order_id": "WO-EVT-API-000000000001",
+        "expected_version": 1
+      }
+    }
+  },
+  {
+    "name": "SSE mock provider audit entry",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 8,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/8",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "model.started",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "agent": "analysis",
+        "model": "mock_model"
+      }
+    }
+  },
+  {
+    "name": "legacy successful knowledge lookup",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 9,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/9",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "knowledge.retrieved",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "excerpts": [
+          {
+            "id": "SYNTH-1",
+            "document_id": "SYNTH",
+            "version": "1",
+            "text": "Synthetic excerpt.",
+            "fixture": true
+          }
+        ],
+        "detail": "Found one fixture."
+      }
+    }
+  },
+  {
+    "name": "knowledge contract 2 records matches independently",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 10,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/10",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "knowledge.unavailable",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "contract": "2",
+        "outcome": "no_corpus",
+        "excerpts": [],
+        "matches": []
+      }
+    }
+  },
+  {
+    "name": "knowledge contract 2 requires search matches",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 10,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/10",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "knowledge.unavailable",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "contract": "2",
+        "outcome": "no_corpus",
+        "excerpts": []
+      }
+    }
+  },
+  {
+    "name": "compatible additive event and payload fields",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 11,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/11",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "graph.updated",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "node": "sense",
+        "synthetic_extension": true
+      },
+      "synthetic_extension": true
+    }
+  },
+  {
+    "name": "SSE sensor result with retained provenance",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.completed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "sensor.electricity",
+        "call_id": "synthetic-reading",
+        "agent": "sense",
+        "requested_by": "analysis",
+        "message_id": "synthetic-request",
+        "source": "mock_robot",
+        "arguments": {},
+        "outcome": "success",
+        "summary": "Read one synthetic observation.",
+        "reason": "",
+        "duration_ms": 2,
+        "data": {
+          "reference_time": "2026-01-01T00:00:12.000Z",
+          "time_basis": "capture",
+          "observations": [
+            {
+              "id": "SN-SYNTHETIC",
+              "source": "electricity",
+              "source_ref": "SYN-METER/reading-1",
+              "location": "P04-CAB",
+              "observed_at": "2026-01-01T00:00:12.000Z",
+              "text": "Current 1.1 A",
+              "fixture": true,
+              "status": "available",
+              "metadata": {
+                "schema_version": 1,
+                "source_id": "SYN-METER",
+                "equipment": "meter",
+                "asset_id": "P04-CAB",
+                "catalog_version": "tuanshan-v1",
+                "provenance": "synthetic",
+                "clock": "utc",
+                "freshness_s": 60,
+                "age_s": 0,
+                "freshness": "fresh",
+                "batch_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "revision": 1,
+                "reference_time": "2026-01-01T00:00:12.000Z",
+                "time_basis": "capture",
+                "native_id": "reading-1",
+                "metric": "current",
+                "kind": "measurement",
+                "alarm_code": null,
+                "value": 1100,
+                "unit": "mA",
+                "normalized_value": 1.1,
+                "normalized_unit": "A",
+                "quality": "valid",
+                "uncertainty": 20,
+                "normalized_uncertainty": 0.02,
+                "received_at": "2026-01-01T00:00:12.000Z",
+                "parents": [],
+                "roots": [
+                  "SYN-METER"
+                ]
+              }
+            }
+          ],
+          "comparisons": [],
+          "gaps": [],
+          "truncated": false
+        }
+      }
+    }
+  },
+  {
+    "name": "sensor result requires provenance and metadata",
+    "schema": "SensorObservation",
+    "valid": false,
+    "value": {
+      "id": "SN-SYNTHETIC",
+      "source": "electricity",
+      "source_ref": "SYN-METER/reading-1",
+      "location": "P04-CAB",
+      "observed_at": "2026-01-01T00:00:12.000Z",
+      "text": "Current 1.1 A",
+      "fixture": true,
+      "status": "available"
+    }
+  },
+  {
+    "name": "empty knowledge search remains a successful response",
+    "schema": "KnowledgeSearch",
+    "valid": true,
+    "value": {
+      "results": [],
+      "matches": [],
+      "outcome": "no_match"
+    }
+  },
+  {
+    "name": "knowledge conflict identifies another immutable revision",
+    "schema": "KnowledgeDocumentConflict",
+    "valid": true,
+    "value": {
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reason": "Synthetic fixture revisions disagree.",
+      "other": "ENG-SYNTHETIC@2"
+    }
+  },
+  {
+    "name": "document review rejects an unrecognized action",
+    "schema": "KnowledgeDocumentReview",
+    "valid": false,
+    "value": {
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "action": "release",
+      "reason": "Synthetic review."
+    }
+  },
+  {
+    "name": "knowledge conflict response",
+    "schema": "Error",
+    "valid": true,
+    "value": {
+      "error": "版本、审核状态或完整性已变化，请刷新",
+      "code": "review_conflict"
+    }
+  }
+]

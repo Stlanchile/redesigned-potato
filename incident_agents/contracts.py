@@ -6,7 +6,7 @@ import re
 from typing import Any, Callable, Mapping, Protocol
 from uuid import uuid4
 
-from roadwatch_spatial.geometry import timestamp
+from roadwatch_time import timestamp
 
 
 SOURCES = ('photo', 'lidar', 'iot', 'electricity', 'water', 'gis', 'external', 'environment')

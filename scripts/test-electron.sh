@@ -18,8 +18,12 @@ run_suite() {
 }
 if [[ ${1:-} == offline ]]; then
     run_suite tests/swarm_browser.cjs --offline-only
+elif [[ ${1:-} == mock ]]; then
+    run_suite tests/development_browser.cjs --mock-only
+elif [[ ${1:-} == parity ]]; then
+    run_suite tests/development_browser.cjs
 else
-    for suite in swarm swarm_live robot_camera missions; do
+    for suite in swarm swarm_live robot_camera missions development; do
         echo "Starting $suite"
         time run_suite "tests/${suite}_browser.cjs"
     done

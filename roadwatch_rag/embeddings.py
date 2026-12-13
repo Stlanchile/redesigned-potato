@@ -7,10 +7,10 @@ from http.client import HTTPException
 from typing import Callable, Protocol, Sequence
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
 from roadwatch_config import load
-from roadwatch_config.provider import allowed, transport_error
+from roadwatch_config.provider import NoRedirect, allowed, transport_error
 
 OPENAI_URL = 'https://api.openai.com/v1'
 DEFAULT_MODEL = 'text-embedding-3-small'
@@ -32,11 +32,6 @@ class Embedder(Protocol):
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         ...
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,8 @@ import sqlite3
 from roadwatch_rag.retrieval import readiness
 from robot_gateway import RobotConfig
 
-from . import check_storage, live_problem, load
+from roadwatch_app.readiness import live_problem
+from . import check_storage, load
 
 
 def main():

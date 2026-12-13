@@ -11,7 +11,7 @@ from roadwatch_config import ROOT, load
 from roadwatch_rag import ApiEmbedder, RagError, RagStore
 from roadwatch_rag.bundled import BUNDLED_ENTRIES, BUNDLED_VERSION
 from roadwatch_rag.embeddings import OPENAI_URL
-from robot_gateway import utc_now
+from roadwatch_time import utc_now
 
 from .common import (
     Budget,

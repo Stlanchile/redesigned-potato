@@ -16,7 +16,7 @@ from incident_agents.contracts import (
     validate,
 )
 from roadwatch_config import load
-from robot_gateway import utc_now
+from roadwatch_time import utc_now
 
 from .bundled import BUNDLED_ENTRIES, BUNDLED_VERSION
 from .embeddings import Embedder, RagError, unit_vectors

@@ -1,0 +1,97 @@
+import {randomUUID} from 'node:crypto';
+import {check, integer, readBody, RequestError, sameOrigin, send} from './mock-http.mjs';
+import {makeEvidence} from './mock-evidence.mjs';
+import {makeKnowledge} from './mock-knowledge.mjs';
+import {makeMissions} from './mock-missions.mjs';
+import {serveSpatial, spatial} from './mock-spatial.mjs';
+import {makeSwarm} from './mock-swarm.mjs';
+
+const password = 'roadwatch-mock-only';
+const cookieName = 'rw_session';
+const loginPage = action => `<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>RoadWatch 模拟操作席</title><form method="post" action="${action}">
+<label>模拟操作席密码 <input name="password" type="password" required autocomplete="current-password"></label>
+<button>登录</button><p>开发模拟密码为 roadwatch-mock-only。</p></form></html>`;
+
+export function createMock({requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
+  if (!integer(sessionSeconds, 1)) throw new TypeError('sessionSeconds must be a positive integer');
+  const counters = new Map();
+  const makeId = (prefix, width = 32, upper = false) => {
+    const count = (counters.get(prefix) ?? 0) + 1;
+    counters.set(prefix, count);
+    const hex = count.toString(16).padStart(width, '0');
+    return prefix + '-' + (upper ? hex.toUpperCase() : hex);
+  };
+  let last = now() - 1;
+  const stamp = () => {
+    last = Math.max(now(), last + 1);
+    return new Date(last).toISOString();
+  };
+  const tokens = new Map();
+  const evidence = makeEvidence(makeId, stamp);
+  const knowledge = makeKnowledge(makeId, stamp);
+  const missions = makeMissions(evidence, makeId, stamp);
+  const swarm = makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession});
+  const replay = spatial();
+  missions.setSessionLookup(swarm.getSession);
+
+  const authorized = req => {
+    if (!sameOrigin(req)) return false;
+    if (!requireSession) return true;
+    if (req.method !== 'GET' && !req.headers.origin) return false;
+    const key = req.headers.cookie?.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(cookieName + '='));
+    return (tokens.get(key?.slice(cookieName.length + 1)) ?? 0) > now();
+  };
+
+  async function route(req, res, url) {
+    const path = url.pathname;
+    const get = req.method === 'GET';
+    const hasAuthorization = () => authorized(req);
+    if (path === '/auth/login') {
+      const mission = url.search === '?next=missions';
+      if (get) return send(res, 200, loginPage(path + (mission ? '?next=missions' : '')), 'text/html; charset=utf-8');
+      check(req.method === 'POST' && sameOrigin(req) && req.headers.origin, '当前操作需要认证', 403);
+      const body = await readBody(req, 4096, 400);
+      check(new URLSearchParams(body).get('password') === password, '登录失败', 403);
+      for (const [key, expiry] of tokens) if (expiry <= now()) tokens.delete(key);
+      const token = randomUUID();
+      tokens.set(token, now() + sessionSeconds * 1000);
+      res.writeHead(303, {'Cache-Control': 'no-store',
+        'Set-Cookie': cookieName + '=' + token + '; Max-Age=' + sessionSeconds + '; HttpOnly; SameSite=Strict; Path=/',
+        Location: mission ? '/index.html#tunnel' : '/swarm.html?mode=live'});
+      return res.end();
+    }
+    if (path === '/api/runtime/capabilities' && get) return send(res, 200, {profile: 'development',
+      swarm: {live_enabled: true, replay_enabled: true, default_mode: 'replay'}, model: {configured: true},
+      rag: {configured: true}, robot: {enabled: true}, authentication: {mode: requireSession ? 'session' : 'local_trusted'}});
+    if (get && ['/api/spatial/replay', '/api/spatial/replay/grid'].includes(path)) return serveSpatial(res, url, replay);
+    if (path.startsWith('/api/knowledge/')) {
+      check(hasAuthorization(), '维护知识需要操作席认证', 403);
+      return knowledge.handle(req, res, url);
+    }
+    if (path === '/api/missions' || path.startsWith('/api/missions/')) {
+      check(hasAuthorization(), '当前操作需要认证', 403);
+      return missions.handle(req, res, url);
+    }
+    if (path.startsWith('/api/swarm/')) {
+      check(hasAuthorization(), '当前操作需要认证', 403);
+      return swarm.handle(req, res, url, hasAuthorization);
+    }
+    if (path === '/api/robots' || path.startsWith('/api/robots/')) return evidence.serveRobot(req, res, url, hasAuthorization);
+    if (['/api/events', '/api/charts', '/api/evidence'].includes(path) || path.startsWith('/api/evidence/')) {
+      if (!get) check(hasAuthorization(), '当前操作需要认证', 403);
+      return evidence.handle(req, res, url, hasAuthorization);
+    }
+    throw new RequestError(404, 'not found');
+  }
+
+  return function mock(req, res, next) {
+    const url = new URL(req.url, 'http://localhost');
+    if (!/^\/(api|auth)(?:\/|$)/.test(url.pathname)) return next();
+    route(req, res, url).catch(error => {
+      if (res.headersSent || res.destroyed) return res.destroy();
+      if (!(error instanceof RequestError)) return next(error);
+      send(res, error.status, {error: error.message, ...(error.code && {code: error.code})});
+    });
+  };
+}

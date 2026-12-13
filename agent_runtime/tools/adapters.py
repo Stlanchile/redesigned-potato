@@ -1,5 +1,9 @@
 """Bounded projections of existing, injected services."""
 
+from pathlib import Path
+from typing import Protocol
+
+from evidence_store import EvidenceStore
 from incident_agents.analysis import RAG_RESULT
 from incident_agents.contracts import (
     SOURCES,
@@ -10,16 +14,29 @@ from incident_agents.contracts import (
 )
 from incident_agents.sense import QUERY
 from roadwatch_missions.history import agent_history
-from roadwatch_rag import EmbeddingError, IndexNotReady, answer_request
+from roadwatch_rag import EmbeddingError, IndexNotReady, RagStore, answer_request
 from roadwatch_rag.store import NoEligibleKnowledge
 from roadwatch_sensors import FAMILIES, readiness
+from roadwatch_spatial import SpatialService
+from robot_gateway import CachedStatus
 
 from ..knowledge import scope
-from .contracts import Capability, Result
+from .contracts import Capability, Journal, Result
 from .registry import Registry
 
 
-def build_registry(service, robot=None, journal=None, *, embedding_allowed=True, sensors=None):
+class ToolServices(Protocol):
+    path: Path
+    evidence: EvidenceStore
+    spatial: SpatialService
+
+    def observations(self, state: dict) -> tuple: ...
+    def get_session(self, sid: str) -> dict: ...
+    def rag(self) -> RagStore: ...
+
+
+def build_registry(service: ToolServices, robot: CachedStatus | None = None,
+                   journal: Journal | None = None, *, embedding_allowed=True, sensors=None):
     # embedding_allowed is retained for compatibility. Only index construction can call an embedder.
     registry = Registry(journal)
 

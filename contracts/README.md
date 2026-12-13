@@ -1,0 +1,24 @@
+# RoadWatch HTTP contracts
+
+[openapi.json](openapi.json) defines the 48 HTTP operations at the V0.9.3 baseline and preserves their wire behavior for V0.9.4. Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
+
+| Scope | Meaning |
+|---|---|
+| `consumer` | The dashboard or Swarm consumes the interaction. The schema covers the browser-facing fields and stable variants. |
+| `representative` | An API-only interaction has a detailed schema and a representative scenario. |
+| `inventory` | The operation is described. Detailed verification remains open and the entry records its scope. |
+
+[examples.json](examples.json) contains synthetic values for positive and negative schema checks. Each entry names a component schema and gives the expected validity. Use these examples with HTTP scenarios to verify the deployment’s authorization and state transitions. Response schemas permit compatible additive fields. Request schemas restrict fields where the server rejects additional input.
+
+## Stream and image validation
+
+- Swarm SSE uses a numerical `id` and one `data` JSON envelope per blank-line-delimited frame. Apply `SseEvent` to each data value. Compare the frame ID, `sequence` and `event_id` in the transport check, preserving strict increase for a single session. The idle `: heartbeat` comment has no cursor. On reconnect, pass the last consumed sequence and check that all delivered sequences are greater. Historic tool records can have minimal attribution and legacy knowledge responses can omit the contract marker.
+- Robot streams use a five-byte header. Read the frame kind byte, then a four-byte unsigned big-endian payload length. A kind-zero record with zero length is a heartbeat. JPEG and PNG records use kinds one and two. The binary check validates frame boundaries, lengths and image signatures. An individual frame also carries gateway sequence and receive-time headers.
+- Evidence image checks compare the original response bytes and MIME type with the stored metadata and its SHA-256.
+- The spatial replay grid has a single signed byte per cell, in row-major order. Check byte length against JSON metadata and decode `-1` as unknown and `0`–`100` as percentage occupancy. Public replay contains synthetic data. Live spatial bindings can report unavailable.
+
+## Validation scope
+
+The JSON schemas describe the stable response fields. Some nested operational tool results carry open-ended objects, including integration-specific metadata, mission measurement projections and some historical spatial associations. The backend remains authoritative for evidence integrity, same-origin authorization, mission and approval transitions, source bindings and governance. Verify these constraints in provider scenarios using authorized synthetic records and temporary storage.
+
+HTTP operation coverage records schema detail. Actual scenario results report the interactions, conditional statuses and streaming behavior exercised against each provider. Real camera availability, professional verification, and deployment-specific storage and credentials require independent validation.

@@ -22,7 +22,7 @@ from roadwatch_config.provider import allowed
 from roadwatch_missions.store import binding
 from roadwatch_sensors import SensorService, correlate
 from roadwatch_spatial import SpatialService
-from robot_gateway import utc_now
+from roadwatch_time import utc_now
 
 from .evidence import observations
 from .graph import build_graph, initial_state
@@ -217,6 +217,24 @@ class Runtime:
                 json.loads(row[0])
                 for row in db.execute('SELECT body FROM messages WHERE sid=? ORDER BY rowid', (sid,))
             ]
+
+    def session_spatial(self, sid, grid):
+        from roadwatch_spatial import spatial_response
+        with self.db() as db:
+            state = json.loads(self.row(db, sid)['initial'])
+        return spatial_response(grid=grid, state=state, service=self.spatial, freshness=self.spatial.freshness)
+
+    def poll_events(self, sid, after):
+        with self.lock:
+            if self.closed:
+                return None
+            return self.events(sid, after)
+
+    def incident_for(self, evidence_id):
+        record = self.evidence.get(evidence_id)
+        if not record or not record['event_id']:
+            raise KeyError('证据尚未上报')
+        return record['event_id']
 
     def events(self, sid, after):
         with self.db() as db:

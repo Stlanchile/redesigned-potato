@@ -13,7 +13,8 @@ import zlib
 from collections import deque
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from typing import Protocol
+from roadwatch_time import utc_now
 from urllib.parse import urlsplit
 
 MAX_FRAME_BYTES = 32 * 1024 * 1024
@@ -97,8 +98,16 @@ class Capture:
     source_capture_time: str | None = None  # Authoritative UTC only, never bridge receipt time.
 
 
-def utc_now():
-    return datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+class Camera(Protocol):
+    @property
+    def config(self) -> RobotConfig: ...
+    def capture(self) -> Capture: ...
+
+
+class CachedStatus(Protocol):
+    @property
+    def config(self) -> RobotConfig: ...
+    def status(self) -> dict: ...
 
 
 def valid_jpeg(data):

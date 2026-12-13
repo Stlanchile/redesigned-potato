@@ -10,7 +10,7 @@ npm --prefix frontend run build
 python3 server.py
 ```
 
-打开 [Swarm Workspace](http://127.0.0.1:8765/swarm.html)。默认启动会显示配电柜演练样本。热更新可在 Python 服务运行时使用 `npm --prefix frontend run dev`，访问 Vite 的 `/swarm.html`。Python 使用其他端口时，通过 `ROADWATCH_SERVER_URL` 指定代理目标。直接打开仓库根目录的 `swarm.html` 可继续进行原有的离线回放。服务端在缺少构建产物时也使用该入口。
+打开 [Swarm Workspace](http://127.0.0.1:8765/swarm.html)。默认启动会显示配电柜演练样本。热更新可使用 `npm --prefix frontend run dev:mock`，访问 Vite 的 `/swarm.html`。连接 Python 会话后端请按[开发说明](development.md)显式指定代理目标。直接打开仓库根目录的 `swarm.html` 可继续进行原有的离线回放。服务端在缺少构建产物时也使用该入口。
 
 ### Mock 摄像头
 

@@ -11,7 +11,7 @@ from .store import Conflict
 ROUTE = re.compile(r'/api/missions(?:/(catalog|follow-ups)|/(MIS-[a-f0-9]{32})(?:/(actions|observations|captures|incidents|history|report))?)?')
 
 
-def serve(handler):
+def serve(handler, service: Missions):
     if not handler.operator_authorized():
         return handler.send_json(403, {'error': '当前操作需要认证'})
     url = urlsplit(handler.path)
@@ -20,9 +20,6 @@ def serve(handler):
         return handler.send_json(404, {'error': '未知巡检接口'})
     group, mid, resource = match.groups()
     resource = resource or group or ''
-    server = handler.server
-    rt = server.swarm
-    service = Missions(server.evidence, rt.settings if rt else server.settings, server.robot, rt.path if rt else None)
     try:
         if handler.command == 'GET' and resource in ('', 'catalog', 'follow-ups', 'history', 'report'):
             params = parse_qs(url.query, keep_blank_values=True, strict_parsing=True, max_num_fields=6)

@@ -1,0 +1,68 @@
+import threading
+from http.server import ThreadingHTTPServer
+
+from evidence_store import EvidenceStore
+from roadwatch_config import auth, check_storage, load
+from roadwatch_missions.service import Missions
+from roadwatch_rag import IndexNotReady, RagError, RagStore
+from robot_gateway import RobotGateway
+
+from .dashboard import Dashboard
+from .readiness import live_problem
+from .transport import Handler
+
+
+class RoadWatchServer(ThreadingHTTPServer):
+    def __init__(self, address, robot_config, evidence_root=None, rag_store=None, settings=None):
+        self.settings = settings or load(overrides={'server.host': address[0], 'server.port': address[1]})
+        s = self.settings
+        if s['security.mode'] == 'local_trusted' and address[0] not in ('localhost', '127.0.0.1'):
+            raise ValueError('local_trusted requires loopback binding')
+        self.dashboard = Dashboard()
+        self.sessions = auth.Sessions(s)
+        self.protect_writes = s['security.mode'] != 'token' or bool(s['security.operator_token'])
+        # Real camera frames can be the source of a managed photograph. Keep the
+        # unauthenticated demo server and synthetic stream usable on their own.
+        self.protect_camera = robot_config.source != 'mock' and self.protect_writes
+        check_storage(s, evidence_root)
+        self.evidence = EvidenceStore(evidence_root or s['evidence.data_dir'])
+        self.rag_store = rag_store
+        self.rag_lock = threading.Lock()
+        self.live_error = live_problem(s)
+        self.swarm = None
+        super().__init__(address, Handler)
+        try:
+            self.robot = RobotGateway(robot_config)
+            if not self.live_error:
+                from agent_runtime.runtime import Runtime
+                self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store,
+                                     settings=s, robot=self.robot)
+            self.robot.start()
+        except BaseException:
+            self.server_close()
+            raise
+
+    @property
+    def missions(self):
+        runtime = self.swarm
+        return Missions(self.evidence, runtime.settings if runtime else self.settings,
+                        self.robot, runtime.path if runtime else None)
+
+    def knowledge_store(self):
+        with self.rag_lock:
+            if self.rag_store is None:
+                from roadwatch_rag.governance import inventory
+                if inventory(self.settings['rag.db_path'])['version'] != 2:
+                    raise IndexNotReady('Initialize the knowledge database with the RAG CLI')
+                try:
+                    self.rag_store = RagStore.from_env(self.settings)
+                except ValueError as exc:
+                    raise RagError('Invalid RAG environment settings') from exc
+            return self.rag_store
+
+    def server_close(self):
+        if getattr(self, 'swarm', None):
+            self.swarm.close()
+        if hasattr(self, 'robot'):
+            self.robot.close()
+        super().server_close()

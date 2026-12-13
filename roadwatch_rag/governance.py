@@ -9,7 +9,7 @@ from itertools import islice
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from robot_gateway import utc_now
+from roadwatch_time import utc_now
 
 from .embeddings import RagError
 from .extraction import (

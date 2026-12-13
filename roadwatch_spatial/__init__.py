@@ -69,21 +69,18 @@ class SpatialService:
                     localization_source=snap['source'] if snap else None)
 
 
-def serve_spatial(handler, *, grid, state=None):
+def spatial_response(*, grid, freshness, state=None, service=None):
     if state is None:
         data = replay_dataset()
         association = data.association(PHOTO_TIME)
         refs = [dict(evidence_id='SIM-OBS-01', image_url='/assets/demo-evidence/spatial-grate.jpg',
                      **association)]
-        freshness = handler.server.settings['spatial.freshness_seconds']
     else:
-        service = handler.server.swarm.spatial
         data, refs = service.resolve(state)
-        freshness = service.freshness
     if not data:
         if grid:
-            return handler.send_json(404, {'error': '栅格不可用'})
-        return handler.send_json(200, {'available': False})
+            return 404, {'error': '栅格不可用'}
+        return 200, {'available': False}
     if grid:
-        return handler.send_bytes(200, data.cells, 'application/octet-stream')
-    return handler.send_json(200, dict(available=True, **data.playback(freshness, refs)))
+        return 200, data.cells
+    return 200, dict(available=True, **data.playback(freshness, refs))

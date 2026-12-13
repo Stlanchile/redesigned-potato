@@ -7,7 +7,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from robot_gateway import utc_now
+from roadwatch_time import utc_now
 
 from .embeddings import EmbeddingError, RagError, unit_vectors
 from .extraction import canonical, clean, digest, terms

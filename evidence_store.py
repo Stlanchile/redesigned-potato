@@ -174,7 +174,7 @@ class EvidenceStore:
 
     def insert_capture(self, db, files, config, capture):
         if capture.source_capture_time is not None:
-            from roadwatch_spatial.geometry import timestamp
+            from roadwatch_time import timestamp
             timestamp(capture.source_capture_time)
         evidence_id = 'EV-' + uuid.uuid4().hex.upper()
         origin = 'mock_robot' if config.source == 'mock' else 'real_robot'

@@ -1,6 +1,7 @@
 """Loopback browser fixture. Only the test runner imports the injected model."""
 
 import json
+import secrets
 import signal
 import sys
 import tempfile
@@ -64,13 +65,19 @@ def run():
                 authority='模拟审核', scope={'all': True}, body='## 核对图像\n原文 <b>不可执行</b>'), 'test')
             rt.rag().transition(f'ENG-UI@{version}', 'submit', 'test', '演练送审')
         config = RobotConfig(enabled=True, source='mock', base_url=f'http://127.0.0.1:{robot.server_port}')
+        security = {'security.mode': 'local_trusted'}
+        if '--session' in sys.argv:
+            security = {'security.mode': 'session', 'security.secure_cookie': False,
+                        'security.session_secret': secrets.token_urlsafe(32),
+                        'security.login_password': 'roadwatch-mock-only'}
         with running(RoadWatchServer(('127.0.0.1', 0), config, Path(temp) / 'evidence', rt.rag(),
-                                     settings=load(overrides={'security.mode':'local_trusted'}))) as server:
+                                     settings=load(Path(temp), {}, security))) as server:
             server.swarm = rt
             url = f'http://127.0.0.1:{server.server_port}'
             with urlopen(
                 Request(
-                    url + '/api/robots/TRON1-01/capture', data=b'', headers={'X-RoadWatch-Capture': '1', 'Origin': url}
+                    url + '/api/robots/TRON1-01/capture', data=b'', headers={'X-RoadWatch-Capture': '1', 'Origin': url,
+                    'Cookie': 'rw_session=' + server.sessions.issue()}
                 )
             ) as response:
                 ref = json.load(response)['evidence_id']

@@ -1,6 +1,12 @@
 """Shared server-side provider policy and sanitized transport classifications."""
 
 from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def allowed(settings, service):

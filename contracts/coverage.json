@@ -1,0 +1,342 @@
+[
+  {
+    "operationId": "getCapabilities",
+    "method": "GET",
+    "path": "/api/runtime/capabilities",
+    "family": "Authentication and capabilities",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getLogin",
+    "method": "GET",
+    "path": "/auth/login",
+    "family": "Authentication and capabilities",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postLogin",
+    "method": "POST",
+    "path": "/auth/login",
+    "family": "Authentication and capabilities",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getEvents",
+    "method": "GET",
+    "path": "/api/events",
+    "family": "Dashboard events and charts",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postEvent",
+    "method": "POST",
+    "path": "/api/events",
+    "family": "Dashboard events and charts",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getCharts",
+    "method": "GET",
+    "path": "/api/charts",
+    "family": "Dashboard events and charts",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postCharts",
+    "method": "POST",
+    "path": "/api/charts",
+    "family": "Dashboard events and charts",
+    "level": "representative",
+    "scope": "Dashboard reads the result; external publishers exercise the write API."
+  },
+  {
+    "operationId": "listEvidence",
+    "method": "GET",
+    "path": "/api/evidence",
+    "family": "Evidence",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getEvidence",
+    "method": "GET",
+    "path": "/api/evidence/{evidence_id}",
+    "family": "Evidence",
+    "level": "consumer"
+  },
+  {
+    "operationId": "patchEvidence",
+    "method": "PATCH",
+    "path": "/api/evidence/{evidence_id}",
+    "family": "Evidence",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getEvidenceImage",
+    "method": "GET",
+    "path": "/api/evidence/{evidence_id}/image",
+    "family": "Evidence",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listRobots",
+    "method": "GET",
+    "path": "/api/robots",
+    "family": "Robot and camera",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getRobotStatus",
+    "method": "GET",
+    "path": "/api/robots/{robot_id}/status",
+    "family": "Robot and camera",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getRobotFrame",
+    "method": "GET",
+    "path": "/api/robots/{robot_id}/frame",
+    "family": "Robot and camera",
+    "level": "representative",
+    "scope": "Single-frame API complements the dashboard’s streaming consumer."
+  },
+  {
+    "operationId": "getRobotStream",
+    "method": "GET",
+    "path": "/api/robots/{robot_id}/stream",
+    "family": "Robot and camera",
+    "level": "consumer"
+  },
+  {
+    "operationId": "captureEvidence",
+    "method": "POST",
+    "path": "/api/robots/{robot_id}/capture",
+    "family": "Robot and camera",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSpatialReplay",
+    "method": "GET",
+    "path": "/api/spatial/replay",
+    "family": "Public spatial replay",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSpatialReplayGrid",
+    "method": "GET",
+    "path": "/api/spatial/replay/grid",
+    "family": "Public spatial replay",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listSwarmSessions",
+    "method": "GET",
+    "path": "/api/swarm/sessions",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "createSwarmSession",
+    "method": "POST",
+    "path": "/api/swarm/sessions",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmSession",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmMessages",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/messages",
+    "family": "Swarm sessions",
+    "level": "representative",
+    "scope": "The browser consumes the same message envelope from SSE. This API returns all archived messages as JSON."
+  },
+  {
+    "operationId": "getSwarmStream",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/stream",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmReport",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/report",
+    "family": "Swarm sessions",
+    "level": "representative",
+    "scope": "Current Agent Thread renders the same report payload from SSE."
+  },
+  {
+    "operationId": "postSwarmAction",
+    "method": "POST",
+    "path": "/api/swarm/sessions/{sid}/actions",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "cancelSwarmSession",
+    "method": "POST",
+    "path": "/api/swarm/sessions/{sid}/cancel",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "retrySwarmSession",
+    "method": "POST",
+    "path": "/api/swarm/sessions/{sid}/retry",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmSpatial",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/spatial",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmSpatialGrid",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/spatial/grid",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listMissions",
+    "method": "GET",
+    "path": "/api/missions",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "createMission",
+    "method": "POST",
+    "path": "/api/missions",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getMissionCatalog",
+    "method": "GET",
+    "path": "/api/missions/catalog",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listMissionFollowUps",
+    "method": "GET",
+    "path": "/api/missions/follow-ups",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postMissionFollowUp",
+    "method": "POST",
+    "path": "/api/missions/follow-ups",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getMission",
+    "method": "GET",
+    "path": "/api/missions/{mid}",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postMissionAction",
+    "method": "POST",
+    "path": "/api/missions/{mid}/actions",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postMissionObservation",
+    "method": "POST",
+    "path": "/api/missions/{mid}/observations",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postMissionCapture",
+    "method": "POST",
+    "path": "/api/missions/{mid}/captures",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postMissionIncident",
+    "method": "POST",
+    "path": "/api/missions/{mid}/incidents",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getMissionHistory",
+    "method": "GET",
+    "path": "/api/missions/{mid}/history",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getMissionReport",
+    "method": "GET",
+    "path": "/api/missions/{mid}/report",
+    "family": "Missions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "searchKnowledge",
+    "method": "POST",
+    "path": "/api/knowledge/search",
+    "family": "Knowledge",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listKnowledgeLessons",
+    "method": "GET",
+    "path": "/api/knowledge/lessons",
+    "family": "Knowledge",
+    "level": "consumer"
+  },
+  {
+    "operationId": "reviewKnowledgeLesson",
+    "method": "POST",
+    "path": "/api/knowledge/lessons/{lesson_id}/review",
+    "family": "Knowledge",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listKnowledgeDocuments",
+    "method": "GET",
+    "path": "/api/knowledge/documents",
+    "family": "Knowledge",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getKnowledgeDocument",
+    "method": "GET",
+    "path": "/api/knowledge/documents/{revision}",
+    "family": "Knowledge",
+    "level": "consumer"
+  },
+  {
+    "operationId": "reviewKnowledgeDocument",
+    "method": "POST",
+    "path": "/api/knowledge/documents/{revision}/review",
+    "family": "Knowledge",
+    "level": "consumer"
+  },
+  {
+    "operationId": "conflictKnowledgeDocument",
+    "method": "POST",
+    "path": "/api/knowledge/documents/{revision}/conflict",
+    "family": "Knowledge",
+    "level": "consumer"
+  }
+]

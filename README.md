@@ -1,5 +1,11 @@
 # 路域智巡 · 隧道巡检与联动 V0.6.0
 
+### V0.9.4 模块化开发
+
+[独立工作树、开发模式与组合验证](docs/development.md) · [HTTP 契约与覆盖范围](contracts/README.md) · [模块与存储边界](docs/adr/094-modules.md) · [兼容性决策](docs/adr/094-contracts.md)
+
+在干净工作树中运行 `npm --prefix frontend ci` 和 `npm --prefix frontend run dev:mock` 即可使用合成数据开发看板和 Swarm，无需启动 Python。运行 `npm --prefix frontend run test:mock` 验证模拟服务，运行 `npm --prefix frontend run test:contracts` 验证临时 Python 服务。
+
 ### 巡检任务与 Live Swarm V0.9.3
 
 「巡检任务中心」支持计划、逐点观察、原图对照、事件上报、任务报告和跨任务复检。启动 Live 会话需要单独操作。手工巡检和报告可在关闭模型与摄像头时使用。任务覆盖、工单验收和现场隐患核实分别显示。升级前请阅读[任务接口、历史授权与一致性备份](docs/missions-v0.9.3.md)。
@@ -60,7 +66,7 @@ npm --prefix frontend run build
 python3 server.py
 ```
 
-打开 `http://127.0.0.1:8765/swarm.html` 查看构建结果。保留 Python 服务运行，在另一个终端执行 `npm --prefix frontend run dev`，再打开 Vite 显示的本地地址加 `/swarm.html`，即可使用热更新。开发服务将资源和 API 请求转发到 Python；如果 Python 使用其他端口，请通过 `ROADWATCH_SERVER_URL` 指定地址。
+打开 `http://127.0.0.1:8765/swarm.html` 查看构建结果。热更新使用本地资源。联调时执行 `.venv/bin/python -m scripts.isolated_dev dev --port 5173 --backend-port 8873`，通过前端的 `/auth/login` 登录。手动运行 `npm --prefix frontend run dev` 时必须显式指定会话后端地址 `ROADWATCH_SERVER_URL`。
 
 未构建时，Python 仍会提供原有的 Swarm 回放；直接打开仓库根目录的 `swarm.html` 或 `index.html` 也可继续离线演示。
 

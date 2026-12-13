@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, getproxies, proxy_bypass
 
-from roadwatch_rag.embeddings import NoRedirect
+from roadwatch_config.provider import NoRedirect
 from robot_gateway import RobotConfig, RobotGateway, read_status, utc_now
 
 PUBLIC_HOST = 'github.com'

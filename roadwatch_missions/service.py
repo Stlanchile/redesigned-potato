@@ -5,7 +5,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from evidence_store import CATEGORIES, RISKS
-from robot_gateway import utc_now
+from roadwatch_time import utc_now
+from robot_gateway import Camera
 from . import reports
 from .operations import journal
 from .store import (MODES, OPERATOR, VERSION, Conflict, binding, canonical, catalog, coverage,
@@ -13,7 +14,7 @@ from .store import (MODES, OPERATOR, VERSION, Conflict, binding, canonical, cata
 
 
 class Missions:
-    def __init__(self, evidence, settings, robot=None, operations=None, clock=utc_now):
+    def __init__(self, evidence, settings, robot: Camera | None = None, operations=None, clock=utc_now):
         self.store = evidence
         self.settings = settings
         self.robot = robot

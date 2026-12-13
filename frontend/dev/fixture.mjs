@@ -1,0 +1,41 @@
+// Test-only loopback hosts. The mock branch never starts a Python process.
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+export async function fixture(mock, browser = false) {
+  let child, vite, stopped;
+  async function close() {
+    await vite?.close();
+    if (child && child.exitCode === null) {
+      child.kill();
+      await stopped;
+    }
+  }
+  try {
+    if (!mock) {
+      child = spawn(process.env.PYTHON || root + '.venv/bin/python', ['tests/swarm_live_fixture.py', '--session'],
+        {cwd:root, env:{PYTHONPATH:root, PATH:process.env.PATH}, stdio:['ignore','pipe','inherit']});
+      stopped = once(child,'exit');
+      const lines = createInterface({input:child.stdout});
+      const [line] = await Promise.race([once(lines,'line'), stopped.then(() => { throw Error('Fixture exited'); })]);
+      process.env.ROADWATCH_SERVER_URL = JSON.parse(line).url;
+    }
+    vite = await createServer({root:root+'frontend', mode:mock ? (browser ? 'mock' : 'mock-session') : 'development',
+      server:{port:0}, logLevel:'error'});
+    await vite.listen();
+    return {url:'http://127.0.0.1:'+vite.httpServer.address().port, close};
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const host = await fixture(process.argv.includes('--mock'), true);
+  process.once('SIGTERM', async () => { await host.close(); process.exit(); });
+  console.log(host.url);
+}

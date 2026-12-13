@@ -255,6 +255,66 @@ finally:
         rt.close()
 
 
+def check_mission_session(source, root):
+    """Resume a real V0.9.3 mission-bound checkpoint and preserve its evidence association."""
+    from roadwatch_evaluation.missions import KEY, Scenario
+    from test_missions import history_model
+    from test_swarm_runtime import JPEG, utc_now
+
+    script = """
+import json, sys
+from roadwatch_evaluation.missions import Scenario
+from test_missions import history_model
+from test_swarm_runtime import JPEG, runtime, wait
+scenario = Scenario(sys.argv[1], JPEG)
+scenario.start()
+incident = scenario.abnormal()
+rt = runtime(scenario.root, history_model)
+try:
+    rt.rag().seed()
+    rt.rag().build_index()
+    sid = rt.create_session(incident['event_id'])
+    session = wait(rt, sid, 'waiting_human')
+    original = rt.evidence.get(incident['evidence_id'])
+    print(json.dumps([sid, scenario.mid, scenario.revision, incident, original['sha256'],
+                      session, rt.events(sid, 0)]))
+finally:
+    rt.close()
+"""
+    sid, mid, revision, incident, original_sha, session, events = archived(source, script, root)
+    scenario = Scenario(root, JPEG)
+    scenario.mid, scenario.revision, scenario.count = mid, revision, revision
+    rt = runtime(root, history_model)
+    try:
+        assert session['mission_binding']['mission_id'] == mid
+        assert rt.get_session(sid) == session
+        assert rt.events(sid, 0) == events
+        assert rt.create_session(incident['event_id']) == sid
+        original = rt.evidence.get(incident['evidence_id'])
+        assert original['sha256'] == original_sha
+        assert rt.evidence._read_original(original) == JPEG
+        for action in ('approve', 'acknowledge', 'feedback', 'accept'):
+            pending = wait(rt, sid, 'waiting_human')['pending_action']
+            refs = []
+            if action == 'feedback':
+                scenario.now = utc_now()
+                photo = scenario.send('captures', target_id=KEY, event_id=incident['event_id'])
+                refs.append(photo['evidence_id'])
+            body = {k: pending[k] for k in ('expected_version', 'work_order_id', 'interrupt_id')}
+            body.update(action_id=action, action=action, note='历史任务恢复', evidence_refs=refs)
+            rt.resume_session(sid, body)
+            rt.resume_session(sid, body)
+        assert wait(rt, sid, 'completed')['work_order']['status'] == 'resolved'
+        assert rt.events(sid, 0)[:len(events)] == events
+        assert sum(event['type'] == 'report.created' for event in rt.events(sid, 0)) == 1
+        current = scenario.service.read(mid)['incidents']
+        assert len(current) == 1 and current[0]['report']['report_id'] == 'RPT-' + sid
+        assert current[0]['order']['accepted']
+        print('V0.9.3 preserved mission binding, original photo, events and single report')
+    finally:
+        rt.close()
+
+
 def check(version, commit):
     with tempfile.TemporaryDirectory() as tmp:
         source, data = Path(tmp)/'source', Path(tmp)/'stores'
@@ -264,12 +324,16 @@ def check(version, commit):
             'git', 'archive', commit, 'agent_runtime', 'incident_agents', 'roadwatch_config',
             'roadwatch_rag', 'tests', 'assets/demo-evidence', 'config', 'robot_gateway.py',
             'evidence_store.py', 'evidence_schema.sql', 'server.py',
-            *(['roadwatch_evaluation'] if commit == '3dd1524' else []),
+            *(['roadwatch_evaluation'] if commit == '3dd1524' or version == 'V0.9.3' else []),
+            *(['roadwatch_missions'] if version == 'V0.9.3' else []),
             *(['roadwatch_spatial'] if version >= 'V0.9.0' else []),
             *(['roadwatch_sensors'] if version >= 'V0.9.1' else []),
         ], cwd=ROOT)
         with tarfile.open(fileobj=BytesIO(snapshot)) as archive:
             archive.extractall(source, filter='data')
+        if version == 'V0.9.3':
+            check_mission_session(source, data)
+            return
         if commit == '3dd1524':
             check_pinned_retrieval(source, Path(tmp) / 'pinned')
             check_baseline(source, Path(tmp))
@@ -319,3 +383,4 @@ if __name__ == '__main__':
     check('V0.9.0', '15e1223')
     check('V0.9.1', '3dd1524')
     check('V0.9.2', '2b655d8')
+    check('V0.9.3', '1152ae127f82de785b3e94a97e0bb9ee8d4a8c75e898dcfd8b9db9e570e1fde9')
