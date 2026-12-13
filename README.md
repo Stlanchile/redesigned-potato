@@ -48,6 +48,8 @@ python server.py
 
 TRON1 接入默认关闭。实时视频配置和验收见 [机器人接入 V0.2](docs/robot-gateway-v0.2.md)。抓拍、原图持久化、证据登记和事件上报见 [巡检证据 V0.3](docs/inspection-evidence-v0.3.md)。
 
+[V0.9.3 隔离验证与升级检查](docs/baseline-v0.9.3.md)包含 Linux 依赖校验、离线回放和历史检查点恢复步骤。
+
 ### Swarm 工作台前端开发
 
 Swarm 回放使用 React 19、Vite 和 Tailwind CSS 4，回放按钮使用 [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs)。安装 Node.js 22.12 或更新版本后，在仓库根目录运行：

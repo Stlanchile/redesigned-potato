@@ -433,7 +433,7 @@ async function checkSpatialMap(site) {
   page.close();
 }
 
-async function checkMobileAndOffline(site) {
+async function checkMobile(site) {
   const mobile = await seat(site + '/swarm.html', 320, 900);
   assert.equal((await demoReady(mobile)).overflow, false);
   assert.equal(await mobile.js(`(() => {
@@ -464,7 +464,9 @@ async function checkMobileAndOffline(site) {
     document.querySelector('.rw-action-bar').getBoundingClientRect().right`), true);
   assert.deepEqual(mobile.failures, []);
   mobile.close();
+}
 
+async function checkOffline() {
   const offline = await seat(pathToFileURL(path.join(root, 'swarm.html')).href, 375, 900);
   const legacy = () => offline.js(`({
     count: document.querySelector('progress').value,
@@ -563,10 +565,12 @@ async function checkMock() {
 
 app.whenReady().then(async () => {
   try {
+    await checkOffline();
+    if (process.argv.includes('--offline-only')) return;
     const site = await startSite('demo');
     await checkSpatialMap(site.url);
     await checkDesktop(site.url);
-    await checkMobileAndOffline(site.url);
+    await checkMobile(site.url);
     await checkFallback(site.url);
     await checkMock();
     console.log('Swarm desktop, mobile, offline, complete replay, keyboard and gates, evidence, map, CSS fallback and Mock camera checks passed.');
