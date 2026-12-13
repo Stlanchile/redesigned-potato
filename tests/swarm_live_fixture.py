@@ -5,18 +5,25 @@ import secrets
 import signal
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
+from unittest.mock import patch
+from urllib.request import Request, urlopen
+
+from agent_runtime.runtime import Runtime
 from roadwatch_config import load
-from robot_gateway import Capture, RobotConfig, utc_now
+from roadwatch_rag import RagStore
+from roadwatch_sensors.fixture import fixture as sensor_fixture
 from roadwatch_spatial.dataset import binding_for
 from roadwatch_spatial.fixture import PHOTO_TIME, START, fixture
-from roadwatch_sensors.fixture import fixture as sensor_fixture
+from robot_gateway import Capture, RobotConfig, utc_now
 from server import RoadWatchServer
+
 from http_support import running
-from test_swarm_runtime import META, runtime, model
+from mock_robot import JPEG, MockRobot
 from test_incident_agents import model_output, request
-from mock_robot import MockRobot
-from urllib.request import Request, urlopen
+from test_roadwatch_rag import FixtureEmbedder
+from test_swarm_runtime import META, model
 
 
 def live_model(agent, state):
@@ -55,24 +62,47 @@ def live_model(agent, state):
 def run():
     with tempfile.TemporaryDirectory() as temp, running(MockRobot()) as robot:
         path = Path(temp) / 'poses.json'
-        rt = runtime(temp, live_model, overrides={'spatial.dataset_path': str(path), 'sensors.enabled': True,
-                                                 'langgraph.max_evidence_rounds': 4})
-        rt.rag().seed()
-        rt.rag().build_index()
-        for version in (1, 2):
-            rt.rag().import_reviewed(dict(document_id='ENG-UI', version=version, fixture=True,
-                category='sop', title='演练提取核对', source='演练资料', edition='试编版',
-                authority='模拟审核', scope={'all': True}, body='## 核对图像\n原文 <b>不可执行</b>'), 'test')
-            rt.rag().transition(f'ENG-UI@{version}', 'submit', 'test', '演练送审')
-        config = RobotConfig(enabled=True, source='mock', base_url=f'http://127.0.0.1:{robot.server_port}')
         security = {'security.mode': 'local_trusted'}
         if '--session' in sys.argv:
             security = {'security.mode': 'session', 'security.secure_cookie': False,
                         'security.session_secret': secrets.token_urlsafe(32),
                         'security.login_password': 'roadwatch-mock-only'}
-        with running(RoadWatchServer(('127.0.0.1', 0), config, Path(temp) / 'evidence', rt.rag(),
-                                     settings=load(Path(temp), {}, security))) as server:
-            server.swarm = rt
+        settings = load(Path(temp), {}, {
+            **security,
+            'server.port': 0,
+            'robot.enabled': True,
+            'robot.source': 'mock',
+            'robot.base_url': f'http://127.0.0.1:{robot.server_port}',
+            'swarm.enabled': True,
+            'model.base_url': 'http://127.0.0.1:1',
+            'model.analysis_model': 'fixture',
+            'model.summarize_model': 'fixture',
+            'spatial.dataset_path': str(path),
+            'sensors.enabled': True,
+            'langgraph.max_evidence_rounds': 4,
+            'sse.heartbeat_seconds': 1,
+        })
+        config = RobotConfig.from_env(settings)
+        rag = RagStore(settings['rag.db_path'], FixtureEmbedder())
+        rag.seed()
+        rag.build_index()
+        for version in (1, 2):
+            rag.import_reviewed(dict(document_id='ENG-UI', version=version, fixture=True,
+                category='sop', title='演练提取核对', source='演练资料', edition='试编版',
+                authority='模拟审核', scope={'all': True}, body='## 核对图像\n原文 <b>不可执行</b>'), 'test')
+            rag.transition(f'ENG-UI@{version}', 'submit', 'test', '演练送审')
+        if '--session' in sys.argv:
+            rag.import_reviewed(dict(document_id='ENG-MOCK-DRAIN', version=1, fixture=True,
+                category='sop', title='排水观察指引', source='演练资料', edition='试编版',
+                authority='模拟审核', scope={'all': True}, body='排水沟和盖板'), 'test')
+            for step in ('submit', 'approve', 'verify', 'release'):
+                rag.transition('ENG-MOCK-DRAIN@1', step, 'test', '演练资料')
+        # Inject the model as the listener constructs and takes ownership of the runtime.
+        with patch('agent_runtime.runtime.Runtime', partial(Runtime, models=live_model)):
+            app = RoadWatchServer(('127.0.0.1', 0), config, rag_store=rag, settings=settings)
+        with running(app) as server:
+            rt = server.swarm
+            assert rt is not None, server.live_error
             url = f'http://127.0.0.1:{server.server_port}'
             with urlopen(
                 Request(
@@ -83,7 +113,6 @@ def run():
                 ref = json.load(response)['evidence_id']
             assert rt.evidence.get(ref)['source_capture_time'] is None
             # A separate synthetic acquisition, independent of the untimed bridge capture.
-            from mock_robot import JPEG
             now = utc_now()
             photo = rt.evidence.capture(config, Capture('image/jpeg', JPEG, now, now, '/synthetic', PHOTO_TIME))
             ref = photo['evidence_id']

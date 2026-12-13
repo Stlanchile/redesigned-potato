@@ -11,6 +11,10 @@ from tempfile import TemporaryDirectory
 from .isolated_dev import ROOT, check_checkout, clean_env, local_path
 
 MODULES = ('frontend', 'agent', 'evidence', 'spatial', 'knowledge', 'missions')
+INTEGRATED_BROWSER_SUITES = {
+    'tests/development_browser.cjs', 'tests/missions_browser.cjs', 'tests/robot_camera_browser.cjs',
+    'tests/swarm_browser.cjs', 'tests/swarm_live_browser.cjs',
+}
 PYTHON_TESTS = {
     'agent': ('test_incident_agents', 'test_provider_evaluation', 'test_swarm_api',
               'test_swarm_branches', 'test_swarm_graph', 'test_swarm_model_provider',
@@ -48,7 +52,7 @@ EVALUATIONS = {
 
 
 def owner(path):
-    if path == 'tests/development_browser.cjs':
+    if path in INTEGRATED_BROWSER_SUITES:
         return None
     tests = Path(path)
     if path.startswith('tests/') and tests.parent == Path('tests'):
@@ -119,7 +123,7 @@ def commands(selected, *, changed):
     checks = []
     tests = [name for module in selected for name in PYTHON_TESTS.get(module, ())]
     if tests:
-        checks.append(python + ['-m', 'unittest', '-v', *tests])
+        checks.append(python + ['-m', 'unittest', '-v', 'test_architecture', *tests])
     for module in selected:
         for suite in EVALUATIONS.get(module, ()):
             checks.append(python + ['-m', 'roadwatch_evaluation', 'run', '--suite', suite])

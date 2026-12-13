@@ -53,17 +53,28 @@ class Runtime:
     def __init__(self, root, evidence, rag, models=None, settings=None, robot=None, *, local_embedding=False):
         self.settings = settings or load()
         root = Path(root)
-        root.mkdir(exist_ok=True, parents=True)
-        self.owner = (root / 'runtime.lock').open('a')
-        fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.path = root / 'operations.sqlite3'
         self.evidence, self.rag, self.models = evidence, rag, models
         self.spatial = SpatialService(self.settings, evidence)
         self.sensors = SensorService(evidence, self.spatial) if self.settings['sensors.enabled'] else None
         self.lock = threading.RLock()
-        self.pool = ThreadPoolExecutor(self.settings["swarm.workers"], thread_name_prefix='roadwatch')
         self.active = set()
         self.closed = False
+        self._resources = ExitStack()
+        try:
+            root.mkdir(exist_ok=True, parents=True)
+            self.owner = (root / 'runtime.lock').open('a')
+            self._resources.callback(self.owner.close)
+            fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._initialize(root, robot)
+        except BaseException as error:
+            try:
+                self.close()
+            except BaseException as cleanup_error:
+                error.add_note(f'Runtime cleanup failed: {cleanup_error!r}')
+            raise
+
+    def _initialize(self, root, robot):
         with self.db() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,incident TEXT UNIQUE,initial TEXT,
@@ -80,6 +91,7 @@ class Runtime:
                 PRIMARY KEY(sid,id), UNIQUE(sid,interrupt));
             """)
         self.conn = sqlite3.connect(root / 'checkpoints.sqlite3', check_same_thread=False)
+        self._resources.callback(self.conn.close)
         # local_embedding remains accepted for older callers. Both retrieval contracts use local FTS5.
         self.registry = build_registry(self, robot, self, sensors=self.sensors)
         self.graph = build_graph(self, SqliteSaver(self.conn))
@@ -92,6 +104,8 @@ class Runtime:
             recover = db.execute("SELECT id FROM sessions WHERE status IN ('queued','running')").fetchall()
             for row in recover:
                 self.close_attempts(db, row['id'], 'interrupted')
+        self.pool = ThreadPoolExecutor(self.settings["swarm.workers"], thread_name_prefix='roadwatch')
+        self._resources.callback(self.pool.shutdown, wait=True)
         for row in recover:
             self.schedule(row['id'])
 
@@ -665,7 +679,7 @@ class Runtime:
 
     def close(self):
         with self.lock:
+            if self.closed:
+                return
             self.closed = True
-        self.pool.shutdown(wait=True)
-        self.conn.close()
-        self.owner.close()
+        self._resources.close()

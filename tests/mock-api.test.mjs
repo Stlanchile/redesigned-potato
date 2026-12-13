@@ -10,13 +10,17 @@ const origin = 'http://localhost:5173';
 const camera = '/api/robots/' + robotId;
 const swarm = '/api/swarm/sessions';
 
-function dispatch(mock, url, {method = 'GET', data, form, headers = {}, streaming = false} = {}) {
+function dispatch(mock, url, {method = 'GET', data, form, headers = {}, duplicateHeaders = {},
+  socket = {}, streaming = false} = {}) {
   const body = form ?? (data === undefined ? '' : JSON.stringify(data));
   const req = Readable.from(body ? [Buffer.from(body)] : []);
-  Object.assign(req, {url, method, headers: {host: 'localhost:5173', ...(body && {
+  const requestHeaders = {host: 'localhost:5173', ...(body && {
     'content-type': form === undefined ? 'application/json' : 'application/x-www-form-urlencoded',
     'content-length': String(Buffer.byteLength(body)),
-  }), ...headers}});
+  }), ...headers};
+  const headersDistinct = Object.fromEntries(Object.entries(requestHeaders).map(([name, value]) => [name, [value]]));
+  Object.assign(req, {url, method, headers: requestHeaders, headersDistinct: {...headersDistinct, ...duplicateHeaders},
+    socket: {localAddress: '127.0.0.1', remoteAddress: '127.0.0.1', localPort: 5173, ...socket}});
   return new Promise((resolve, reject) => {
     const res = new EventEmitter();
     const chunks = [];
@@ -48,20 +52,53 @@ function dispatch(mock, url, {method = 'GET', data, form, headers = {}, streamin
 }
 
 function client(mock = createMock()) {
-  const get = (url, opts) => dispatch(mock, url, opts);
-  const post = (url, data, headers) => dispatch(mock, url, {method: 'POST', data, headers});
-  const patch = (url, data) => dispatch(mock, url, {method: 'PATCH', data});
+  const get = (url, {headers, ...opts} = {}) => dispatch(mock, url, {...opts, headers: {referer: origin + '/', ...headers}});
+  const post = (url, data, headers) => dispatch(mock, url, {method: 'POST', data, headers: {origin, ...headers}});
+  const patch = (url, data) => dispatch(mock, url, {method: 'PATCH', data, headers: {origin}});
   return {get, post, patch};
 }
 
-test('authentication rejects cross-origin and expired requests, and mock never falls through API paths', async () => {
+test('local-trusted mock requires a direct loopback request with a matching Origin or initiating GET page', async () => {
+  const mock = createMock();
+  const request = (url, options) => dispatch(mock, url, options);
+  assert.equal((await request('/api/runtime/capabilities')).json().authentication.mode, 'local_trusted');
+  assert.equal((await request('/auth/login')).status, 404);
+  assert.equal((await request('/auth/login', {method: 'POST', form: 'password=roadwatch-mock-only',
+    headers: {origin}})).status, 403);
+  assert.equal((await request(swarm)).status, 403);
+  assert.equal((await request(swarm, {headers: {referer: 'http://external.example/'}})).status, 403);
+  assert.equal((await request(swarm, {headers: {referer: origin + '/swarm.html', 'sec-fetch-site': 'same-origin'}})).status, 200);
+  assert.equal((await request(swarm, {headers: {origin}})).status, 200);
+  const post = (headers, options) => request(swarm, {method: 'POST', data: {incident_id: seedEventId}, headers, ...options});
+  for (const headers of [
+    {}, {referer: origin + '/swarm.html'}, {origin: 'null'}, {origin: ''},
+    {origin: 'http://external.example'}, {origin, 'sec-fetch-site': 'same-site'},
+    {origin, forwarded: 'for=127.0.0.1'}, {origin, 'x-forwarded-for': '127.0.0.1'},
+    {origin, 'x-real-ip': '127.0.0.1'}, {origin, via: 'loopback-proxy'},
+    {host: 'localhost:5174', origin: 'http://localhost:5174'},
+  ]) assert.equal((await post(headers)).status, 403, JSON.stringify(headers));
+  assert.equal((await post({origin}, {socket: {localAddress: '192.0.2.1'}})).status, 403);
+  assert.equal((await post({origin}, {socket: {remoteAddress: '192.0.2.1'}})).status, 403);
+  assert.equal((await post({origin}, {duplicateHeaders: {origin: [origin, origin]}})).status, 403);
+  assert.equal((await post({origin}, {duplicateHeaders: {host: ['localhost:5173', 'localhost:5173']}})).status, 403);
+  assert.equal((await post({origin})).status, 201);
+  assert.equal((await request(camera + '/status')).status, 200);
+  assert.equal((await request(camera + '/frame')).status, 403);
+  assert.equal((await request(camera + '/capture', {method: 'POST', headers: {'x-roadwatch-capture': '1'}})).status, 403);
+});
+
+test('session mock rejects missing and cross-origin writes and expires issued cookies', async () => {
   let time = Date.UTC(2026, 1, 1);
-  const {get, post} = client(createMock({requireSession: true, now: () => time, sessionSeconds: 2}));
+  const mock = createMock({requireSession: true, now: () => time, sessionSeconds: 2});
+  const get = (url, options) => dispatch(mock, url, options);
+  const post = (url, data, headers) => dispatch(mock, url, {method: 'POST', data, headers});
   assert.deepEqual(await get('/index.html'), {next: true});
   assert.equal((await get('/api/unrecognized')).status, 404);
+  assert.equal((await get('/api/runtime/capabilities')).json().authentication.mode, 'session');
   assert.equal((await get(swarm)).status, 403);
   assert.equal((await get('/auth/login?next=missions')).status, 200);
   const form = 'password=roadwatch-mock-only';
+  assert.equal((await get('/auth/login', {method: 'POST', form})).status, 403);
   const request = (loginOrigin, url = '/auth/login?next=missions') => get(url, {
     method: 'POST', form, headers: {origin: loginOrigin},
   });
@@ -75,8 +112,12 @@ test('authentication rejects cross-origin and expired requests, and mock never f
   assert.equal((await post(swarm, {incident_id: seedEventId}, {cookie})).status, 403);
   assert.equal((await post(swarm, {incident_id: seedEventId}, {cookie, origin: 'http://external.example'})).status, 403);
   assert.equal((await post(swarm, {incident_id: seedEventId}, {cookie, origin})).status, 201);
+  assert.equal((await get(camera + '/frame', {headers: {cookie}})).status, 200);
+  assert.equal((await dispatch(createMock({requireSession: true, now: () => time}), swarm, {headers: {cookie}})).status, 403);
   time += 2000;
   assert.equal((await get(swarm, {headers: {cookie}})).status, 403);
+  assert.equal((await post(swarm, {incident_id: seedEventId}, {cookie, origin})).status, 403);
+  assert.equal((await get(camera + '/stream', {headers: {cookie}})).status, 403);
 });
 
 test('camera frames, original images, idempotent reports, feeds, and chart revisions', async () => {
@@ -222,7 +263,7 @@ test('spatial binary, knowledge inspection and conflict, and scripted retry', as
   const doc = (await get('/api/knowledge/documents/' + key)).json();
   assert(doc.chunks[0].text.includes('<b>'));
   assert.equal((await post('/api/knowledge/documents/' + key + '/review', {digest: 'stale', action: 'approve', reason: '模拟'})).status, 409);
-  assert.equal((await post('/api/knowledge/documents/' + key + '/review', {digest: doc.digest, action: 'approve', reason: '模拟'})).status, 200);
+  assert.equal((await post('/api/knowledge/documents/' + key + '/review', {digest: doc.digest, action: 'approve', reason: '模拟'})).status, 409);
   assert.equal((await post('/api/knowledge/documents/' + key + '/conflict', {digest: doc.digest,
     other: 'ENG-MOCK-DRAIN@1', reason: '模拟冲突'})).status, 200);
   assert.equal((await post('/api/knowledge/search', {query: '机电柜'})).json().outcome, 'conflict');
@@ -230,4 +271,49 @@ test('spatial binary, knowledge inspection and conflict, and scripted retry', as
   assert.equal(failed.status, 'failed');
   const retried = await post(swarm + '/' + failed.session_id + '/retry', {});
   assert.equal(retried.json().status, 'waiting_evidence');
+  const path = swarm + '/' + failed.session_id + '/actions';
+  const review = (await post(path, action(retried.json(), 'request_review'))).json();
+  assert.deepEqual(review.pending_action.actions, ['reassess', 'record_review']);
+  const reassessed = (await post(path, action(review, 'reassess'))).json();
+  assert.equal(reassessed.status, 'needs_review');
+  assert.equal(reassessed.work_order, null);
+  const messages = (await get(swarm + '/' + failed.session_id + '/messages')).json();
+  const result = messages.find(m => m.kind === 'knowledge_result').payload;
+  assert.equal(result.outcome, 'conflict');
+  assert.deepEqual(result.excerpts, []);
 });
+
+for (const gate of ['approve', 'accept']) {
+  test('new conflicts block ' + gate + ' without consuming the decision', async () => {
+    const {get, post, patch} = client();
+    const base = '/api/knowledge/documents/';
+    const pending = (await get('/api/knowledge/documents')).json().documents.filter(d => d.status === 'pending_review');
+    for (const [i, doc] of pending.entries()) {
+      assert.equal((await post(base + doc.revision + '/review', {digest: doc.digest,
+        action: i ? 'reject' : 'approve', reason: '审核'})).status, 200);
+    }
+    const found = (await post('/api/knowledge/search', {query: '巡检'})).json();
+    assert(found.results.length > 0);
+    assert(found.results.every(hit => hit.release === 'released' &&
+      !pending.some(d => d.document_id === hit.document_id)));
+    let session = (await post(swarm, {incident_id: seedEventId})).json();
+    const url = swarm + '/' + session.session_id + '/actions';
+    for (const name of gate === 'approve' ? ['supply_photo'] : ['supply_photo', 'approve', 'acknowledge', 'feedback']) {
+      const refs = [];
+      if (['supply_photo', 'feedback'].includes(name)) {
+        const {evidence_id} = (await post(camera + '/capture', undefined, {'x-roadwatch-capture': '1'})).json();
+        await patch('/api/evidence/' + evidence_id, {mission_id: 'M-04', inspection_point_id: 'P04'});
+        refs.push(evidence_id);
+      }
+      session = (await post(url, action(session, name, refs))).json();
+    }
+    assert.deepEqual(session.work_order.plan.knowledge_refs, found.results.map(hit => hit.id));
+    const hit = found.results[0];
+    assert.equal((await post(base + hit.document_id + '@' + hit.version + '/conflict',
+      {digest: hit.revision_digest, other: pending[0].revision, reason: '冲突'})).status, 200);
+    assert.equal((await post(url, action(session, gate))).status, 409);
+    const referred = (await post(url, action(session, 'request_review'))).json();
+    assert.equal(referred.work_order_version, session.work_order_version + 1);
+    assert.equal(referred.work_order.status, 'needs_review');
+  });
+}

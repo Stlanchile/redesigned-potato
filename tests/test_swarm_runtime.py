@@ -1,8 +1,10 @@
 import multiprocessing
+import sqlite3
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 from agent_runtime.runtime import Runtime, Conflict
@@ -85,6 +87,33 @@ def start_process(root, queue):
 
 
 class Durable(unittest.TestCase):
+    def test_failed_recovery_closes_runtime_and_allows_same_process_restart(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        initial = runtime(root)
+        with initial.db(True) as db:
+            db.execute("INSERT INTO sessions (id, incident, status) VALUES ('queued', 'fixture', 'queued')")
+        initial.close()
+
+        arguments = (root / 'swarm', initial.evidence, initial.rag, model)
+        failed = Runtime.__new__(Runtime)
+        startup_error = RuntimeError('recovery scheduling failed')
+        with patch.object(Runtime, 'schedule', side_effect=startup_error) as schedule:
+            with self.assertRaises(RuntimeError) as failure:
+                failed.__init__(*arguments, settings=initial.settings)
+            self.assertIs(failure.exception, startup_error)
+            schedule.assert_called_once_with('queued')
+        with self.assertRaises(RuntimeError):
+            failed.pool.submit(lambda: None)
+        with self.assertRaises(sqlite3.ProgrammingError):
+            failed.conn.execute('SELECT 1')
+        self.assertTrue(failed.owner.closed)
+
+        with patch.object(Runtime, 'schedule') as schedule:
+            restarted = Runtime(*arguments, settings=initial.settings)
+            self.addCleanup(restarted.close)
+            schedule.assert_called_once_with('queued')
+        self.assertFalse(restarted.closed)
+
     def test_process_resume_to_verified_report(self):
         with tempfile.TemporaryDirectory() as root:
             ctx = multiprocessing.get_context('spawn')

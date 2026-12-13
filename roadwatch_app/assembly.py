@@ -1,4 +1,5 @@
 import threading
+from contextlib import ExitStack
 from http.server import ThreadingHTTPServer
 
 from evidence_store import EvidenceStore
@@ -38,8 +39,11 @@ class RoadWatchServer(ThreadingHTTPServer):
                 self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store,
                                      settings=s, robot=self.robot)
             self.robot.start()
-        except BaseException:
-            self.server_close()
+        except BaseException as error:
+            try:
+                self.server_close()
+            except BaseException as cleanup_error:
+                error.add_note(f'Server cleanup failed: {cleanup_error!r}')
             raise
 
     @property
@@ -61,8 +65,9 @@ class RoadWatchServer(ThreadingHTTPServer):
             return self.rag_store
 
     def server_close(self):
-        if getattr(self, 'swarm', None):
-            self.swarm.close()
-        if hasattr(self, 'robot'):
-            self.robot.close()
-        super().server_close()
+        with ExitStack() as resources:
+            resources.callback(super().server_close)
+            if hasattr(self, 'robot'):
+                resources.callback(self.robot.close)
+            if self.swarm is not None:
+                resources.callback(self.swarm.close)

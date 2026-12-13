@@ -59,10 +59,21 @@ class CheckSelectorTests(unittest.TestCase):
         self.assertEqual(len(checks), 3)
         self.assertTrue(all(command[0] == sys.executable for command in checks))
         self.assertIn('test_knowledge_web', checks[0])
+        self.assertIn('test_architecture', checks[0])
+
+    def test_each_integrated_browser_suite_selects_integrated_browser_checks(self):
+        suites = ('development', 'missions', 'robot_camera', 'swarm', 'swarm_live')
+        for suite in suites:
+            with self.subTest(suite=suite):
+                modules = check.select_paths([f'tests/{suite}_browser.cjs'])
+                checks = check.commands(modules, changed=True)
+                self.assertIn(['scripts/test-electron.sh'], checks)
 
     def test_backend_change_and_integration_include_shared_contracts(self):
         modules = check.select_paths(['agent_runtime/runtime.py'])
-        for checks in (check.commands(modules, changed=True), check.commands(None, changed=False)):
+        module_checks = check.commands(modules, changed=True)
+        self.assertIn('test_architecture', module_checks[0])
+        for checks in (module_checks, check.commands(None, changed=False)):
             self.assertIn(['npm', '--prefix', 'frontend', 'run', 'test:contracts'], checks)
             self.assertIn(['scripts/test-electron.sh'], checks)
 

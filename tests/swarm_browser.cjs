@@ -426,6 +426,7 @@ async function checkSpatialMap(site) {
   await page.click(overview);
   await page.click('[aria-label="地图全屏"]');
   await settle(() => page.js("document.fullscreenElement?.dataset.level"), value => value === 'network', 'map fullscreen');
+  await settle(() => page.js(`!!document.fullscreenElement?.querySelector('[aria-label="退出地图全屏"]')`), Boolean, 'map exit control');
   await photo('map-fullscreen');
   await page.click('[aria-label="退出地图全屏"]');
   await settle(() => page.js('document.fullscreenElement === null'), Boolean, 'exit fullscreen');

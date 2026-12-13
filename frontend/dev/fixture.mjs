@@ -1,6 +1,7 @@
 // Test-only loopback hosts. The mock branch never starts a Python process.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -18,7 +19,8 @@ export async function fixture(mock, browser = false) {
   try {
     if (!mock) {
       child = spawn(process.env.PYTHON || root + '.venv/bin/python', ['tests/swarm_live_fixture.py', '--session'],
-        {cwd:root, env:{PYTHONPATH:root, PATH:process.env.PATH}, stdio:['ignore','pipe','inherit']});
+        {cwd:root, env:{PYTHONPATH:root, PYTHONDONTWRITEBYTECODE:'1', PATH:process.env.PATH, TMPDIR:tmpdir()},
+          stdio:['ignore','pipe','inherit']});
       stopped = once(child,'exit');
       const lines = createInterface({input:child.stdout});
       const [line] = await Promise.race([once(lines,'line'), stopped.then(() => { throw Error('Fixture exited'); })]);

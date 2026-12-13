@@ -5,12 +5,13 @@ from graphlib import TopologicalSorter
 from importlib.util import resolve_name
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import threading
 import unittest
 from unittest.mock import patch
 
 from http_support import json_request, running
 from roadwatch_config import load
-from robot_gateway import RobotConfig
+from robot_gateway import RobotConfig, RobotGateway
 from server import RoadWatchServer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,12 +72,47 @@ class Architecture(unittest.TestCase):
     def test_failed_start_closes_bound_listener_and_gateway(self):
         folder = Path(self.enterContext(TemporaryDirectory()))
         server = RoadWatchServer.__new__(RoadWatchServer)
-        with patch('roadwatch_app.assembly.RobotGateway') as gateway:
-            gateway.return_value.start.side_effect = RuntimeError('startup failed')
-            with self.assertRaisesRegex(RuntimeError, 'startup failed'):
+        startup_error = RuntimeError('startup failed')
+        with (patch('roadwatch_app.assembly.RobotGateway') as gateway,
+              patch('roadwatch_app.assembly.live_problem', return_value=''),
+              patch('agent_runtime.runtime.Runtime') as runtime):
+            gateway.return_value.start.side_effect = startup_error
+            gateway.return_value.close.side_effect = OSError('gateway cleanup failed')
+            runtime.return_value.close.side_effect = OSError('runtime cleanup failed')
+            with self.assertRaises(RuntimeError) as failure:
                 server.__init__(('127.0.0.1', 0), RobotConfig(), settings=load(folder, {}))
+            self.assertIs(failure.exception, startup_error)
+            runtime.return_value.close.assert_called_once()
             gateway.return_value.close.assert_called_once()
             self.assertEqual(server.socket.fileno(), -1)
+
+    def test_partial_gateway_start_joins_worker_and_allows_port_reuse(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        settings = load(folder, {})
+        server = RoadWatchServer.__new__(RoadWatchServer)
+        startup_error = RuntimeError('second worker could not start')
+        start = threading.Thread.start
+        started = []
+
+        def start_one(thread):
+            if started:
+                raise startup_error
+            start(thread)
+            started.append(thread)
+
+        def wait_until_stopped(gateway):
+            gateway._stopped.wait()
+
+        with (patch.object(threading.Thread, 'start', start_one),
+              patch.object(RobotGateway, '_poll_status', wait_until_stopped)):
+            with self.assertRaises(RuntimeError) as failure:
+                server.__init__(('127.0.0.1', 0), RobotConfig(enabled=True), settings=settings)
+        self.assertIs(failure.exception, startup_error)
+        self.assertEqual(len(started), 1)
+        self.assertFalse(started[0].is_alive())
+        self.assertEqual(server.socket.fileno(), -1)
+        with RoadWatchServer(server.server_address, RobotConfig(), settings=settings) as restarted:
+            self.assertEqual(restarted.server_address, server.server_address)
 
     def test_concurrent_dashboard_instances(self):
         folder = Path(self.enterContext(TemporaryDirectory()))

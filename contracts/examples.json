@@ -772,5 +772,181 @@
       "error": "版本、审核状态或完整性已变化，请刷新",
       "code": "review_conflict"
     }
+  },
+  {
+    "name": "mission incident order projects version and status",
+    "schema": "MissionIncidentOrder",
+    "valid": true,
+    "value": {
+      "order_id": "WO-EVT-API-000000000001",
+      "status": "rejected",
+      "version": 2,
+      "accepted": false,
+      "future_field": "additive"
+    }
+  },
+  {
+    "name": "mission incident order requires a positive version",
+    "schema": "MissionIncidentOrder",
+    "valid": false,
+    "value": {
+      "order_id": "WO-EVT-API-000000000001",
+      "status": "rejected",
+      "version": 0,
+      "accepted": false
+    }
+  },
+  {
+    "name": "mission incident report conveys the persisted report id",
+    "schema": "MissionIncidentReport",
+    "valid": true,
+    "value": {
+      "report_id": "RPT-SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "mission incident report requires its report id",
+    "schema": "MissionIncidentReport",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "name": "historical node start without a call id",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.started",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "sense"
+      }
+    }
+  },
+  {
+    "name": "historical node terminal without a result envelope",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.failed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "rag"
+      }
+    }
+  },
+  {
+    "name": "historical node terminal synthesized by modern recovery",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.failed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "submit_lesson",
+        "outcome": "failed",
+        "reason": "interrupted",
+        "duration_ms": 10,
+        "summary": "Interrupted on restart."
+      }
+    }
+  },
+  {
+    "name": "modern tool start requires a call id",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.started",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "evidence.load"
+      }
+    }
+  },
+  {
+    "name": "modern interrupted attempt closes without result data",
+    "schema": "SseEvent",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.failed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "evidence.load",
+        "call_id": "interrupted-test",
+        "outcome": "failed",
+        "reason": "interrupted",
+        "duration_ms": 10,
+        "summary": "Interrupted on restart."
+      }
+    }
+  },
+  {
+    "name": "modern tool terminal requires a call id",
+    "schema": "SseEvent",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "session_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "incident_id": "EVT-API-000000000001",
+      "sequence": 12,
+      "event_id": "SWARM-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/12",
+      "timestamp": "2026-01-01T00:00:12.000Z",
+      "type": "tool.failed",
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "payload": {
+        "tool": "evidence.load",
+        "outcome": "failed",
+        "reason": "interrupted",
+        "duration_ms": 10,
+        "summary": "Interrupted on restart."
+      }
+    }
   }
 ]

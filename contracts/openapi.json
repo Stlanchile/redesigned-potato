@@ -6809,6 +6809,90 @@
           "links"
         ]
       },
+      "MissionIncidentOrder": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "pattern": "^WO-EVT-API-[A-F0-9]{12}$"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "$ref": "#/components/schemas/Timestamp"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "approve",
+                    "reject",
+                    "acknowledge",
+                    "feedback",
+                    "return_for_followup",
+                    "accept",
+                    "request_review",
+                    "supply_photo",
+                    "reassess",
+                    "record_review"
+                  ]
+                },
+                "evidence_refs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvidenceId"
+                  }
+                }
+              },
+              "required": [
+                "at",
+                "action",
+                "evidence_refs"
+              ]
+            }
+          }
+        },
+        "required": [
+          "order_id",
+          "status",
+          "version",
+          "accepted"
+        ]
+      },
+      "MissionIncidentReport": {
+        "type": "object",
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "pattern": "^RPT-SWARM-[a-f0-9]{32}$"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "report_id"
+        ]
+      },
       "MissionIncident": {
         "type": "object",
         "properties": {
@@ -6843,7 +6927,7 @@
           "order": {
             "anyOf": [
               {
-                "type": "object"
+                "$ref": "#/components/schemas/MissionIncidentOrder"
               },
               {
                 "type": "null"
@@ -6853,7 +6937,7 @@
           "report": {
             "anyOf": [
               {
-                "type": "object"
+                "$ref": "#/components/schemas/MissionIncidentReport"
               },
               {
                 "type": "null"
@@ -8912,6 +8996,18 @@
           "steps"
         ]
       },
+      "WorkOrderStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "approved",
+          "acknowledged",
+          "awaiting_acceptance",
+          "resolved",
+          "rejected",
+          "needs_review"
+        ]
+      },
       "SwarmWorkOrder": {
         "type": "object",
         "properties": {
@@ -8925,16 +9021,7 @@
             "$ref": "#/components/schemas/AgentPlan"
           },
           "status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "approved",
-              "acknowledged",
-              "awaiting_acceptance",
-              "resolved",
-              "rejected",
-              "needs_review"
-            ]
+            "$ref": "#/components/schemas/WorkOrderStatus"
           },
           "receipts": {
             "type": "array",
@@ -10280,143 +10367,118 @@
         "required": [
           "tool"
         ],
-        "description": "Historical logs can lack call_id. Current registry attempts pair by call_id."
-      },
-      "ToolResult": {
-        "oneOf": [
+        "description": "Current registry attempts require call_id. Pre-registry journal events used the node names sense, rag and submit_lesson.",
+        "anyOf": [
           {
-            "type": "object",
+            "required": [
+              "call_id"
+            ]
+          },
+          {
             "properties": {
               "tool": {
-                "type": "string",
                 "enum": [
                   "sense",
                   "rag",
                   "submit_lesson"
                 ]
               }
-            },
-            "required": [
-              "tool"
-            ],
-            "not": {
-              "type": "object",
-              "properties": {
-                "outcome": {}
+            }
+          }
+        ]
+      },
+      "ToolResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "empty",
+              "unsupported",
+              "unavailable",
+              "stale",
+              "failed",
+              "invalid_arguments",
+              "denied",
+              "conflict",
+              "invalid_quality"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "summary": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
               },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ToolStarted"
+          },
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "call_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              ]
+            },
+            "then": {
               "required": [
-                "outcome"
+                "outcome",
+                "summary"
               ]
             }
           },
           {
-            "type": "object",
-            "properties": {
-              "tool": {
-                "type": "string"
+            "if": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "pattern": "^sensor\\."
+                }
               },
-              "call_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "agent": {
-                "type": "string"
-              },
-              "requested_by": {
-                "type": "string",
-                "enum": [
-                  "operator",
-                  "sense",
-                  "analysis",
-                  "handle",
-                  "summarize",
-                  "rag"
-                ]
-              },
-              "message_id": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "mock_robot",
-                  "real_robot"
-                ]
-              },
-              "arguments": {
-                "type": "object"
-              },
-              "outcome": {
-                "type": "string",
-                "enum": [
-                  "success",
-                  "empty",
-                  "unsupported",
-                  "unavailable",
-                  "stale",
-                  "failed",
-                  "invalid_arguments",
-                  "denied",
-                  "conflict",
-                  "invalid_quality"
-                ]
-              },
-              "duration_ms": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "summary": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "data": {
-                "type": "object"
-              },
-              "location": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
+              "required": [
+                "tool"
+              ]
             },
-            "required": [
-              "tool",
-              "outcome",
-              "summary"
-            ],
-            "allOf": [
-              {
-                "if": {
-                  "type": "object",
-                  "properties": {
-                    "tool": {
-                      "type": "string",
-                      "pattern": "^sensor\\."
-                    }
-                  },
-                  "required": [
-                    "tool"
-                  ]
-                },
-                "then": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/SensorToolData"
-                    }
-                  }
+            "then": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SensorToolData"
                 }
               }
-            ],
-            "description": "Recovered interrupted calls can omit data. Historical events can omit registry attribution fields."
+            }
           }
-        ]
+        ],
+        "description": "Current registry terminals require call_id, outcome and summary. Older journals can contain only the tool name, including historical calls closed after recovery."
       },
       "ModelStarted": {
         "anyOf": [

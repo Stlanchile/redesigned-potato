@@ -23,6 +23,8 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix frontend ci -
 
 按 [V0.9.3 基线说明](baseline-v0.9.3.md)准备锁定的 Python、Node 和 Electron 依赖。新工作树的纯前端模式只需 Node 依赖。运行历史恢复或组合检查时，使用有完整 Git 历史的本地验证克隆。共享分支、源码快照、浅克隆以及缺少历史提交的导出包无法提供完整恢复验证。验证克隆须包含待验证代码和基线历史。
 
+前后端共用空间目录 `roadwatch_spatial/catalog.json`、合成证据 `assets/demo-evidence/` 和 `roadwatch_evaluation/fixtures/grate.jpg`，以及根目录看板和 `assets/` 下的脚本、样式。修改这些输入时需要验证两端。模拟知识库中的待审核资料与已发布资料分开，审核通过后仍需核验和发布才能用于检索。模拟接口不提供核验和发布操作。
+
 ## 启动与隔离
 
 为每个工作树分配不同的端口。以下端口仅为示例。
@@ -43,7 +45,7 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix frontend ci -
 
 启动器检测端口冲突，并在任一服务退出时关闭同次启动的其他服务。它通过独立环境启动进程，工作树数据位于 `data/development/`，其中包含证据、知识库、操作日志、检查点、开发密码、用户目录和浏览器配置。可将合成空间记录放在 `data/development/spatial/recording.json`。评测报告位于当前工作树的 `artifacts/evaluations/`。保持各工作树的这些路径独立，禁止链接到其他目录或复制现场数据。开发启动默认关闭 Live Swarm、机器人、传感器和外部传输。需要验证这些交互时使用合成 HTTP 和浏览器测试夹具。
 
-若需手动启动 Vite 代理，在干净的环境中为 `npm --prefix frontend run dev` 显式设置 `ROADWATCH_SERVER_URL`，指向该任务自己的会话认证后端。`local_trusted` 应直接访问 Python 端口。独立后端验证在未生成 `frontend/dist` 的新工作树中执行。
+若需手动启动 Vite 代理，在干净的环境中为 `npm --prefix frontend run dev` 显式设置 `ROADWATCH_SERVER_URL`，指向该任务自己的会话认证后端。启动时 Vite 会读取回环后端的 `/api/runtime/capabilities`，仅接受声明 `session` 的服务。`local_trusted` 应直接访问 Python 端口。独立后端验证在未生成 `frontend/dist` 的新工作树中执行。
 
 ## 运行验证
 

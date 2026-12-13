@@ -90,9 +90,28 @@ export async function readJson(req, limit) {
 
 export function sameOrigin(req) {
   const {origin, host, 'sec-fetch-site': site} = req.headers;
-  if (site && site !== 'same-origin') return false;
-  if (!origin) return true;
-  return /^http:\/\/[^/\s?#@]+$/i.test(origin) && origin.slice(7).toLowerCase() === host?.toLowerCase();
+  if (site !== undefined && site !== 'same-origin') return false;
+  if (origin === undefined) return true;
+  return /^http:\/\/[^/\s?#@]+$/i.test(origin) && URL.canParse(origin) &&
+    origin.slice(7).toLowerCase() === host?.toLowerCase();
+}
+
+export function validOrigin(req) {
+  const {host, origin} = req.headersDistinct;
+  return host?.length === 1 && origin?.length === 1 && sameOrigin(req);
+}
+
+export function directLoopback(req) {
+  const {localAddress, remoteAddress, localPort} = req.socket;
+  const {host, referer} = req.headers;
+  if (localAddress !== '127.0.0.1' || remoteAddress !== '127.0.0.1' ||
+      req.headersDistinct.host?.length !== 1 ||
+      !['localhost', '127.0.0.1'].some(name => host === name + ':' + localPort || (localPort === 80 && host === name)) ||
+      Object.keys(req.headers).some(name => /^(forwarded|x-forwarded|x-real-ip|via)/.test(name))) return false;
+  if (validOrigin(req)) return true;
+  // Same-origin browser GETs usually identify the initiating page via Referer.
+  return req.method === 'GET' && URL.canParse(referer) &&
+    /^http:\/\/([^/?#]+)(?:[/?#]|$)/i.exec(referer)?.[1] === host;
 }
 
 export function interval(res, step, delay) {

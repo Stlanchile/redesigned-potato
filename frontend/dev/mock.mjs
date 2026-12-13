@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {check, integer, readBody, RequestError, sameOrigin, send} from './mock-http.mjs';
+import {check, directLoopback, integer, readBody, RequestError, sameOrigin, send, validOrigin} from './mock-http.mjs';
 import {makeEvidence} from './mock-evidence.mjs';
 import {makeKnowledge} from './mock-knowledge.mjs';
 import {makeMissions} from './mock-missions.mjs';
@@ -37,8 +37,8 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
 
   const authorized = req => {
     if (!sameOrigin(req)) return false;
-    if (!requireSession) return true;
-    if (req.method !== 'GET' && !req.headers.origin) return false;
+    if (!requireSession) return directLoopback(req);
+    if (req.method !== 'GET' && !validOrigin(req)) return false;
     const key = req.headers.cookie?.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(cookieName + '='));
     return (tokens.get(key?.slice(cookieName.length + 1)) ?? 0) > now();
   };
@@ -49,8 +49,9 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
     const hasAuthorization = () => authorized(req);
     if (path === '/auth/login') {
       const mission = url.search === '?next=missions';
-      if (get) return send(res, 200, loginPage(path + (mission ? '?next=missions' : '')), 'text/html; charset=utf-8');
-      check(req.method === 'POST' && sameOrigin(req) && req.headers.origin, '当前操作需要认证', 403);
+      if (get && requireSession) return send(res, 200, loginPage(path + (mission ? '?next=missions' : '')), 'text/html; charset=utf-8');
+      if (get) throw new RequestError(404, 'not found');
+      check(requireSession && req.method === 'POST' && validOrigin(req), '当前操作需要认证', 403);
       const body = await readBody(req, 4096, 400);
       check(new URLSearchParams(body).get('password') === password, '登录失败', 403);
       for (const [key, expiry] of tokens) if (expiry <= now()) tokens.delete(key);

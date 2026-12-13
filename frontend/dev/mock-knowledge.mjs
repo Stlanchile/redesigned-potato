@@ -4,13 +4,16 @@ const revisionPattern = /^ENG-[A-Za-z0-9_-]{1,80}@[1-9][0-9]{0,9}$/;
 const lessonPattern = /^EXP-[a-f0-9]{32}$/;
 const operator = '部署授权操作席';
 const start = '2026-01-01T00:00:00.000Z';
-const examples = [
-  ['ENG-MOCK-CAMERA', 1, '演练 · 机电柜观察指引', 'inspection', '确认指示灯状态，记录原图和观测时刻。'],
+const pending = [
+  ['ENG-UI', 1, '演练 · 图像核对', 'inspection', '核对原图和记录时刻。'],
+  ['ENG-UI', 2, '演练 · 图像复核', 'inspection', '核对演练原图和关联点位。'],
+];
+const released = [
   ['ENG-MOCK-CAMERA', 2, '演练 · 相机、机电和隧道巡检', 'inspection', '在安全位置拍摄机电柜、照明和告警标识；对照观察时间登记。原文 <b>不可执行</b>。'],
   ['ENG-MOCK-DRAIN', 1, '演练 · 排水观察指引', 'maintenance', '巡检排水沟和盖板，登记积水、阻塞与渗水情况。'],
 ];
 
-function document([document_id, version, title, category, body]) {
+function document([document_id, version, title, category, body], status) {
   const revision = document_id + '@' + version;
   const source_sha256 = digest(body);
   const scope = {all: true};
@@ -18,7 +21,7 @@ function document([document_id, version, title, category, body]) {
     document_id, version, title, category, revision, source_sha256, scope,
     digest: digest(revision + body), source: 'RoadWatch 合成资料', identifier: revision, authority: '演练',
     publisher: 'RoadWatch', edition: '合成版 ' + version, effective_from: null, effective_until: null,
-    fixture: true, role: 'guidance', status: 'pending_review', conflict: false,
+    fixture: true, role: 'guidance', status, conflict: false,
     extraction: {method: 'text', format: 'text', incomplete_pages: []},
     chunk: {id: revision + '#1', revision, position: 0, page: null, section: '演练要求',
       start_offset: 0, end_offset: body.length, text: body, sha256: source_sha256},
@@ -26,14 +29,21 @@ function document([document_id, version, title, category, body]) {
 }
 
 export function makeKnowledge(makeId, stamp) {
-  const docs = examples.map(document);
-  const history = docs.map(doc => ({revision: doc.revision, digest: doc.digest,
-    action: 'submit', actor: operator, at: start, reason: '合成审核资料'}));
+  const docs = [...pending.map(row => document(row, 'pending_review')),
+    ...released.map(row => document(row, 'released'))];
+  const history = docs.flatMap(doc => (doc.status === 'released' ?
+    ['submit', 'approve', 'verify', 'release'] : ['submit']).map(action => ({
+    revision: doc.revision, digest: doc.digest, action, actor: operator, at: start, reason: '合成审核资料'})));
   const conflicts = [];
   const lessons = new Map();
 
-  function citations() {
-    const excerpts = docs.filter(doc => doc.version === 2 || doc.document_id === 'ENG-MOCK-DRAIN').map(doc => {
+  function citations(phrase = '巡检') {
+    const matching = docs.filter(doc => doc.status === 'released' && (
+      doc.document_id === 'ENG-MOCK-CAMERA' ? /(配电|机电|相机|照明|指示|柜|灯|camera|lighting|electr|隧道|巡检|演练)/u :
+        /(排水|盖板|积水|水沟|渗|drain|water|隧道|巡检|演练)/u
+    ).test(phrase));
+    if (matching.some(doc => doc.conflict)) return {outcome: 'conflict', excerpts: [], matches: []};
+    const excerpts = matching.map(doc => {
       const {document_id, version, title, category, source, identifier, authority, publisher, edition,
         scope, digest: revision_digest, fixture, role, chunk, effective_from, effective_until} = doc;
       return {document_id, version: String(version), title, category, source, identifier, authority, publisher, edition,
@@ -41,7 +51,7 @@ export function makeKnowledge(makeId, stamp) {
         section: chunk.section, page: chunk.page, start_offset: chunk.start_offset, end_offset: chunk.end_offset,
         sha256: chunk.sha256, source_sha256: doc.source_sha256, review: 'demonstration', release: 'released'};
     });
-    return {excerpts, matches: excerpts.map(({id}, i) => ({id, rank: i + 1, method: 'fts5', applicability: '演练匹配'}))};
+    return {outcome: excerpts.length ? 'matched' : 'no_match', excerpts, matches: excerpts.map(({id}, i) => ({id, rank: i + 1, method: 'fts5', applicability: '演练匹配'}))};
   }
 
   function addLesson({incident_id, work_order_id, title, body, evidence_refs, knowledge_refs}) {
@@ -85,14 +95,8 @@ export function makeKnowledge(makeId, stamp) {
     if (resource === 'search' && !key) {
       fields(body, ['query']);
       const phrase = text(body.query, 600).toLowerCase();
-      const {excerpts, matches} = citations();
-      const groups = [/(机电|相机|照明|指示|柜|灯|camera|lighting|electr|隧道|巡检|演练)/u,
-        /(排水|盖板|积水|水沟|渗|drain|water|隧道|巡检|演练)/u];
-      const matching = excerpts.filter((item, i) => groups[i].test(phrase));
-      const conflicted = matching.some(item => docs.find(doc => doc.document_id === item.document_id && String(doc.version) === item.version)?.conflict);
-      const results = conflicted ? [] : matching;
-      return send(res, 200, {results, matches: matches.filter(match => results.some(item => item.id === match.id)),
-        outcome: conflicted ? 'conflict' : results.length ? 'matched' : 'no_match'});
+      const {excerpts: results, matches, outcome} = citations(phrase);
+      return send(res, 200, {results, matches, outcome});
     }
     const stale = '版本、审核状态或完整性已变化，请刷新';
     if (resource === 'lessons' && operation === 'review') {

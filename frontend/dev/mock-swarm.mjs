@@ -92,21 +92,27 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     s.work_order = {...s.work_order, status,
       receipts: receipt ? [...s.work_order.receipts, receipt] : s.work_order.receipts};
     s.work_order_version = s.work_order.receipts.length + 1;
-    message(s, 'handle', 'summarize', 'work_order', '合成工单 · ' + s.work_order.order_id, s.work_order);
+    message(s, 'handle', status === 'resolved' ? 'summarize' : 'operator', 'work_order', '合成工单 · ' + s.work_order.order_id, s.work_order);
     emit(s, s.work_order_version === 1 ? 'workorder.created' : 'workorder.updated', s.work_order);
   }
 
   function draft(s) {
     emit(s, 'agent.started', {agent: 'analysis'});
-    const {excerpts, matches} = knowledge.citations();
+    const {excerpts, matches, outcome} = knowledge.citations();
     s.citations = excerpts;
     s.knowledgeRefs = excerpts.map(item => item.id);
-    tool(s, 'knowledge.search', 'analysis', 'success', '已检索演练资料', {
+    tool(s, 'knowledge.search', 'analysis', excerpts.length ? 'success' : 'unavailable', '已检索演练资料', {
       knowledge_refs: excerpts.map(({id, version, fixture}) => ({id, version, fixture})),
     });
-    const knowledgeResult = {contract: '2', outcome: 'matched', excerpts, matches};
-    message(s, 'rag', 'analysis', 'knowledge_result', '已记录合成引用版本。', knowledgeResult);
-    emit(s, 'knowledge.retrieved', knowledgeResult);
+    const knowledgeResult = {contract: '2', outcome, excerpts, matches};
+    const detail = excerpts.length ? '已记录合成引用版本。' : '缺少有效依据或资料冲突，请人工复核。';
+    message(s, 'rag', 'analysis', 'knowledge_result', detail, knowledgeResult);
+    emit(s, excerpts.length ? 'knowledge.retrieved' : 'knowledge.unavailable', {...knowledgeResult, detail});
+    if (!excerpts.length) {
+      message(s, 'analysis', 'operator', 'needs_review', detail, {gaps: [outcome], evidence_refs: []});
+      emit(s, 'agent.completed', {agent: 'analysis'});
+      return waitFor(s, 'needs_review', ['reassess', 'record_review'], detail);
+    }
     const plan = {
       gaps: [], findings: ['模拟异常需人工核对'], severity: 'medium',
       evidence_refs: [s.original.evidence_id, ...s.sensorRefs], knowledge_refs: s.knowledgeRefs,
@@ -160,6 +166,12 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
       evidence_refs.every(ref => typeof ref === 'string') && new Set(evidence_refs).size === evidence_refs.length &&
       evidence_refs.length <= 8 && !!evidence_refs.length === ['feedback', 'supply_photo'].includes(action),
     '操作、说明或证据编号无效');
+    if (action === 'approve' || action === 'accept') {
+      const {excerpts} = knowledge.citations();
+      check(s.citations.every(ref => excerpts.some(current =>
+        current.id === ref.id && current.revision_digest === ref.revision_digest)),
+      '引用依据已失效或存在冲突，请转人工复核', 409);
+    }
     const photos = evidence_refs.map(ref => evidence.records.get(ref));
     check(photos.every(record => record && !record.event_id && !evidence.locked.has(record.evidence_id) &&
       !!record.managed === !!s.mission_binding && record.mission_id === s.original.mission_id &&
@@ -180,20 +192,27 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
       return draft(s);
     }
     if (action === 'reassess') return draft(s);
-    if (action === 'record_review') return finish(s, note);
-    if (['request_review', 'reject'].includes(action)) {
-      message(s, 'analysis', 'operator', 'needs_review', '请人工登记复核结论。', {
-        gaps: ['需要人工复核'], evidence_refs: [s.original.evidence_id], knowledge_refs: s.knowledgeRefs,
-      });
-      return waitFor(s, 'needs_review', ['record_review', 'reassess'], '需人工复核');
+    if (action === 'record_review') {
+      message(s, 'operator', 'operator', 'review_record', note, {});
+      s.status = 'completed';
+      return emit(s, 'session.completed', {});
+    }
+    if (!s.work_order) {
+      message(s, 'operator', 'operator', 'needs_review', note, {});
+      return waitFor(s, 'needs_review', ['reassess', 'record_review'], note);
+    }
+    message(s, 'operator', 'handle', 'work_update', note, update);
+    if (action === 'request_review' || action === 'reject') {
+      updateOrder(s, action === 'reject' ? 'rejected' : 'needs_review', update);
+      return waitFor(s, 'needs_review', ['record_review'], '登记人工复核结论并结束本次会话');
     }
     if (action === 'approve') {
       updateOrder(s, 'approved', update);
-      return waitFor(s, 'waiting_human', ['acknowledge'], '等待人工签收', true);
+      return waitFor(s, 'waiting_human', ['acknowledge', 'request_review'], '等待人工签收', true);
     }
     if (action === 'acknowledge' || action === 'return_for_followup') {
       updateOrder(s, 'acknowledged', update);
-      return waitFor(s, 'waiting_human', ['feedback'], '等待现场回执和新抓拍', true);
+      return waitFor(s, 'waiting_human', ['feedback', 'request_review'], '等待现场回执和新抓拍', true);
     }
     if (action === 'feedback') {
       s.feedbackRefs.push(...evidence_refs);

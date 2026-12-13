@@ -33,6 +33,10 @@ function list(value = []) {
   return value;
 }
 
+function newestObservation(a, b) {
+  return b.observed_at.localeCompare(a.observed_at) || b.recorded_at.localeCompare(a.recorded_at);
+}
+
 export function makeMissions(evidence, makeId, stamp) {
   const missions = new Map();
   const followUps = new Map();
@@ -154,8 +158,9 @@ export function makeMissions(evidence, makeId, stamp) {
       if (observation.result !== 'abnormal' || observation.superseded_by) continue;
       const incident = before.incidents.find(i => i.observation_id === observation.observation_id);
       addFollowUp(mission, observation.target_id, 'abnormal', at, observation.observation_id, incident?.event_id);
-      if (incident?.order && !incident.order.accepted) addFollowUp(mission, observation.target_id,
-        'maintenance', at, observation.observation_id, incident.event_id, incident.order.order_id);
+    }
+    for (const {target_id, observation_id, event_id, order} of before.incidents) {
+      if (order && !order.accepted) addFollowUp(mission, target_id, 'maintenance', at, observation_id, event_id, order.order_id);
     }
     const snapshot = structuredClone({...detail(mission), revision: mission.revision + 1, missed_targets,
       reason, generated_at: at, follow_ups: allFollowUps(mission.mission_id).filter(item => !item.reviewed_at)});
@@ -169,27 +174,32 @@ export function makeMissions(evidence, makeId, stamp) {
     getTarget(mission.mode, target_id);
     const size = 50;
     const start = queryNumber(offset ?? null, 0, 0, 2 ** 31 - 1, '分页参数无效');
-    const current = mission.observations.findLast(o => o.target_id === target_id && !o.superseded_by &&
-      (!observation_id || o.observation_id === observation_id));
-    check(!observation_id || current, '观察不属于此目标或已更正');
+    const current = mission.observations.filter(o => o.target_id === target_id && !o.superseded_by &&
+      (observation_id === undefined || o.observation_id === observation_id)).sort(newestObservation)[0];
+    check(observation_id === undefined || current, '观察不属于此目标或已更正');
     const reference_time = current?.observed_at ?? new Date().toISOString();
     const prior = [...missions.values()].filter(item => item !== mission && item.mode === mission.mode)
-      .flatMap(item => item.observations.filter(o => o.target_id === target_id && !o.superseded_by &&
-        o.observed_at <= reference_time && o.recorded_at <= (current?.recorded_at ?? reference_time)).map(o => ({
-        ...o, title: item.title, evidence: item.photos.filter(photo => photo.observation_id === o.observation_id &&
-          photo.purpose === 'observation').map(photoInfo),
-      }))).sort((a, b) => b.observed_at.localeCompare(a.observed_at));
-    const sameCategory = prior.filter(item => item.category === current?.category &&
+      .flatMap(item => {
+        const corrected = new Set(item.observations.filter(o => o.supersedes && o.recorded_at <= reference_time)
+          .map(o => o.supersedes));
+        return item.observations.filter(o => o.target_id === target_id && o.provenance === mission.mode &&
+          o.observed_at <= reference_time && o.recorded_at <= reference_time && !corrected.has(o.observation_id))
+          .map(o => ({...o, title: item.title, superseded_by: null}));
+      }).sort(newestObservation);
+    const sameCategory = prior.filter(item => item.result === 'abnormal' && item.category === current?.category &&
       Date.parse(reference_time) - Date.parse(item.observed_at) <= 30 * 86400_000);
     const recurrence = current?.category && current.category !== 'other' ? {
       recurring: sameCategory.length > 0, category: current.category, occurrences: sameCategory.length + 1,
       distinct_missions: new Set(sameCategory.map(o => o.mission_id)).size + 1, days: 30,
       dates: [...new Set([...sameCategory.map(o => o.observed_at.slice(0, 10)), reference_time.slice(0, 10)])].sort(),
     } : null;
-    const observations = prior.slice(start, start + size);
+    const observations = prior.slice(start, start + size).map(o => ({
+      ...o, evidence: missions.get(o.mission_id).photos.filter(photo => photo.observation_id === o.observation_id &&
+        photo.purpose === 'observation').map(photoInfo),
+    }));
     const result = {target_id, observation_id: current?.observation_id ?? null, reference_time, observations,
       recurrence, has_more: prior.length > start + size, historical: true};
-    if (current_evidence_id || previous_evidence_id) {
+    if (current_evidence_id !== undefined || previous_evidence_id !== undefined) {
       const left = current && mission.photos.find(photo => photo.evidence_id === current_evidence_id &&
         photo.observation_id === current.observation_id && photo.purpose === 'observation');
       const right = observations.flatMap(o => o.evidence).find(photo => photo.evidence_id === previous_evidence_id);

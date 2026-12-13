@@ -267,7 +267,8 @@ class RobotGateway:
             self._changed.notify_all()
         deadline = time.monotonic() + self.config.connect_timeout
         for thread in self._threads:
-            thread.join(max(0, deadline - time.monotonic()))
+            if thread.ident is not None:
+                thread.join(max(0, deadline - time.monotonic()))
 
     @contextmanager
     def _request(self, path, mime):
