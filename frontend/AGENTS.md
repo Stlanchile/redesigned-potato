@@ -1,0 +1,3 @@
+Own React, dashboard consumers, Vite and synthetic services. Keep mock mode independent of the Python backend and visibly simulated. Preserve session proxy checks, evidence proportions and narrow layouts.
+
+Use the locked Node dependencies and set ELECTRON_ARCHIVE as described in docs/development.md. From the repository root run `python3.11 -m scripts.check --module frontend` for isolated presentation changes. This uses only the Python standard library. For Vite, API, session, camera, shared fixtures and browser consumers, install both dependency sets and run `.venv/bin/python -m scripts.check --all`.

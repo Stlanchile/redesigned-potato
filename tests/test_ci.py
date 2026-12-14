@@ -1,0 +1,235 @@
+"""Offline integration infrastructure regression checks."""
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from unittest.mock import patch
+
+from scripts import check, ci_report, verification
+
+
+class Infrastructure(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.report = self.root / 'report.json'
+
+    def test_python_runner_records_real_skips_and_empty_discovery(self):
+        skipped = """import unittest
+class Sample(unittest.TestCase):
+    @unittest.skip("skip")
+    def test_skip(self): pass
+"""
+        for content, expected in (('', 0), (skipped, 1)):
+            (self.root / 'test_sample.py').write_text(content)
+            subprocess.run(check.PYTHON + ['scripts.python_tests', 'discover', '-s', str(self.root)],
+                           env=dict(RW_CHECK_DIR=str(self.root)), check=True, capture_output=True)
+            counts = json.loads((self.root / 'python.json').read_text())
+            self.assertEqual(counts['skipped'], expected)
+            with self.assertRaises(ValueError):
+                verification.test_count(counts, 'python', 1)
+
+    def test_shared_and_renamed_inputs(self):
+        for path in ('frontend/vite.config.js', 'tests/live_session.test.mjs',
+                     'frontend/src/swarm/hooks/useLiveSession.js', 'frontend/src/swarm/hooks/useRobotCamera.js',
+                     'frontend/src/swarm/LiveWorkspace.jsx', 'frontend/src/swarm/components/CameraViewport.jsx',
+                     'frontend/src/swarm/components/Citations.jsx', 'frontend/src/swarm/adapters/metric.js',
+                     'frontend/src/swarm/components/MissionControl.jsx', 'assets/app.js', 'index.html', 'swarm.html', 'roadwatch_spatial/catalog.json',
+                     'frontend/dev/site.mjs', 'frontend/package.json', 'frontend/package-lock.json',
+                     'tests/mock-api.test.mjs', 'tests/contracts.test.mjs', 'tests/unknown.test.mjs',
+                     'roadwatch_evaluation/fixtures/grate.jpg', 'frontend/unknown'):
+            with self.subTest(path=path):
+                self.assertIsNone(check.select_paths([path, 'frontend/src/swarm/swarm.css']))
+
+    def test_group_independence_and_complete_union(self):
+        combined = check.commands(None, changed=False)
+        self.assertEqual(combined.count(check.BUILD), 1)
+        self.assertEqual(combined.count(check.MOCK), 1)
+        self.assertIn(check.BROWSER, combined)  # development suite includes the mock journey
+        self.assertIn(check.CONTRACTS, combined)
+        self.assertTrue(all(c[0] == check.sys.executable for c in check.GROUPS['backend']))
+        self.assertIn(check.BROWSER + ['mock'], check.GROUPS['frontend'])
+        self.assertNotIn(check.CONTRACTS, check.GROUPS['frontend'])
+
+    def test_failed_cancelled_missing_and_incomplete(self):
+        for code, status in ((-11, 'failed'), (-9, 'failed'), (139, 'failed'), (1, 'failed'), (-15, 'cancelled'), (130, 'cancelled')):
+            with patch.object(check.subprocess, 'call', return_value=code):
+                self.assertNotEqual(check.run(check.GROUPS['frontend'], False, self.report), 0)
+            result = json.loads(self.report.read_text())
+            self.assertEqual(result['status'], status)
+            self.assertEqual([c['status'] for c in result['checks']], [status, 'not_run', 'not_run'])
+        self.assertNotEqual(check.run([['/nonexistent/roadwatch']], False, self.report), 0)
+        with patch.object(check, 'check_checkout', side_effect=ValueError('setup')):
+            self.assertNotEqual(check.run([check.MOCK], False, self.report), 0)
+        self.assertEqual(json.loads(self.report.read_text())['checks'][0]['status'], 'not_run')
+
+    def test_malformed_reports_fail_closed(self):
+        checks = check.GROUPS['frontend']
+        valid = dict(revision='a'*64, dirty=False, status='passed', build_digest='b'*64,
+                     checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
+                             for c in checks])
+        valid['checks'][0]['completion'] = dict(mock=48, node=dict(
+            tests=24, passed=24, skipped=0, cancelled=0, todo=0, failed=0))
+        valid['checks'][1]['completion'] = {}
+        valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
+        check.validate(valid, checks, 'a'*64, False)
+        for changes in (dict(revision='c'*64), dict(dirty=True), dict(status='cancelled'),
+                        dict(build_digest='b'*64+'\nother=value'), dict(checks=valid['checks'][:-1])):
+            with self.assertRaises(ValueError):
+                check.validate(valid | changes, checks, 'a'*64, False)
+        for changes in (dict(completion={}), dict(status='not_run'), dict(exit_code=1), dict(seconds=-1)):
+            bad = deepcopy(valid)
+            bad['checks'][0].update(changes)
+            with self.assertRaises(ValueError):
+                check.validate(bad, checks, 'a'*64, False)
+
+    def test_history_requires_full_reachable_candidate(self):
+        self.assertEqual(len(verification.RECOVERY), 6)
+        for answers in (['sha1'], ['sha256', 'true'], ['sha256', 'false', 'b'*64],
+                        ['sha256', 'false', 'a'*64, '', subprocess.CalledProcessError(1, 'git')]):
+            with patch.object(verification, 'git', side_effect=answers):
+                with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                    verification.history('a'*64)
+
+    def test_lock_integrity(self):
+        (self.root / 'requirements-swarm.txt').write_text('test==1\n')
+        lock = self.root / 'requirements-swarm-linux-cp311.txt'
+        for wheel in ('test==1', 'test==1 --hash=sha256:abcd', 'test==2 --hash=sha256:'+'a'*64):
+            lock.write_text(wheel)
+            with self.assertRaises(ValueError):
+                verification.dependencies(self.root)
+
+    def test_digest_covers_names_and_bytes(self):
+        entry = self.root / 'swarm.html'
+        entry.write_bytes(b'html')
+        asset = self.root / 'asset'
+        asset.write_bytes(b'one')
+        digest = verification.build_digest(self.root)
+        asset.write_bytes(b'two')
+        self.assertNotEqual(digest, verification.build_digest(self.root))
+        asset.write_bytes(b'one')
+        asset.rename(self.root / 'renamed')
+        self.assertNotEqual(digest, verification.build_digest(self.root))
+
+    def test_actual_aggregate_script(self):
+        workflow = (check.ROOT / '.github/workflows/roadwatch.yml').read_text()
+        script = textwrap.dedent(workflow.rsplit('run: |\n', 1)[1])
+        env = dict(BACKEND='success', FRONTEND='success', INTEGRATION='success',
+                   GITHUB_SHA='c'*64, BACKEND_REV='c'*64, FRONTEND_REV='c'*64, INTEGRATION_REV='c'*64,
+                   FIRST='a'*64, SECOND='a'*64, GITHUB_STEP_SUMMARY=str(self.root / 'summary'))
+        for change in ({}, dict(BACKEND_REV=''), dict(FRONTEND_REV='a'*64), dict(INTEGRATION_REV=''),
+                       dict(GITHUB_SHA=''), dict(BACKEND='failure'), dict(FRONTEND='cancelled'), dict(INTEGRATION='skipped'),
+                       dict(FIRST=''), dict(SECOND='b'*64), dict(FIRST='bad', SECOND='bad')):
+            result = subprocess.run(['bash', '-ec', script], env=env | change)
+            self.assertEqual(result.returncode == 0, not change)
+
+    def test_evaluation_requires_complete_current_offline_cases_and_citations(self):
+        from roadwatch_evaluation.common import dataset, dataset_hash
+
+        data = dataset('knowledge')
+        rows = [dict(suite='knowledge', case_id=c['case_id'], passed=True, status='executed', trial=1)
+                for c in data['cases']]
+        rows[0].update(citations_checked=79, invalid_citations=0)
+        profile = dict(provider='injected', embedding_provider='injected', results=rows)
+        run = dict(profiles=[profile], status='finished', mode='Mock-validated', revision='a'*64,
+                   dirty=True, dataset_hashes={'knowledge': dataset_hash(data)},
+                   dataset_versions={'knowledge': data['version']})
+        folder = self.root / 'evaluation'
+        folder.mkdir()
+
+        def verify():
+            (folder / 'run-manifest.json').write_text(json.dumps(run))
+            verification.evaluation(self.root, 'knowledge', 'a'*64, True)
+
+        verify()
+        for change in (dict(dirty=False), dict(revision='b'*64), dict(status='interrupted'),
+                       dict(dataset_hashes={})):
+            with patch.dict(run, change), self.assertRaises(ValueError):
+                verify()
+        for change in (dict(citations_checked=78), dict(invalid_citations=1), dict(passed=False),
+                       dict(case_id=rows[1]['case_id']), dict(status='not_tested')):
+            with patch.dict(rows[0], change), self.assertRaises(ValueError):
+                verify()
+        rows.pop()
+        with self.assertRaises(ValueError):
+            verify()
+
+    def test_dry_and_empty_selections_cannot_reuse_success(self):
+        self.report.write_text('{"status":"passed"}')
+        with self.assertRaises(ValueError):
+            check.run([check.MOCK], True, self.report)
+        with self.assertRaises(ValueError):
+            check.run([check.MOCK], True, expected='a'*64)
+        self.assertEqual(json.loads(self.report.read_text())['status'], 'not_run')
+        for expected in (None, 'b'*64):
+            self.report.write_text('{"status":"passed"}')
+            self.assertEqual(check.run([], False, self.report, expected), int(expected is not None))
+            self.assertEqual(json.loads(self.report.read_text())['status'], 'not_run')
+
+    def test_mandatory_counts(self):
+        for command, language, counts in (
+            (check.GROUPS['backend'][3], 'python', dict(total=222, executed=222, skipped=0, failures=0,
+                                                        expected_failures=0, unexpected_successes=0)),
+            (check.MOCK, 'node', dict(tests=24, passed=24, skipped=0, cancelled=0, failed=0, todo=0)),
+        ):
+            evidence = {language: counts, 'mock': 48}
+            check.validate_completion(command, evidence)
+            for key in counts:
+                with patch.dict(counts, {key: 1}), self.assertRaises(ValueError):
+                    check.validate_completion(command, evidence)
+            with self.assertRaises(ValueError):
+                check.validate_completion(command, {language: dict.fromkeys(counts, 0), 'mock': 48})
+
+    def test_absent_completion_despite_zero_exit(self):
+        with patch.object(check.subprocess, 'call', return_value=0):
+            for command in (check.MOCK, check.CONTRACTS, check.GROUPS['backend'][3]):
+                self.assertEqual(check.run([command], False, self.report), 1)
+        for command, partial in ((check.BROWSER, dict(browser=['tests/development_browser.cjs'])),
+                                 (check.GROUPS['backend'][-1], dict(recovery=list(verification.RECOVERY.values())[:-1])),
+                                 (check.CONTRACTS, dict(proxy=47)), (check.evaluate('all'), dict(cases=195, citations=79, invalid=0))):
+            with self.assertRaises(ValueError):
+                check.validate_completion(command, partial)
+
+    def test_nonwriting_build_cannot_reuse_dist(self):
+        dist = self.root / 'frontend/dist'
+        dist.mkdir(parents=True)
+        (dist / 'swarm.html').write_text('old')
+        with patch.object(check, 'ROOT', self.root), patch.object(check.subprocess, 'call', return_value=0):
+            self.assertEqual(check.run([check.BUILD], False, self.report), 1)
+        result = json.loads(self.report.read_text())
+        self.assertIsNone(result['build_digest'])
+        self.assertEqual(result['checks'][0]['exit_code'], 0)
+        self.assertEqual((dist / 'swarm.html').read_text(), 'old')
+
+    def test_backend_exports_only_validated_revision(self):
+        revision = 'a'*64
+        rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
+                for c in check.GROUPS['backend']]
+        rows[3]['completion'] = dict(python=dict(total=222, executed=222, skipped=0, failures=0,
+                                                 expected_failures=0, unexpected_successes=0))
+        rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
+        rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))
+        output = self.root / 'out'
+        with patch.dict(os.environ, GITHUB_SHA=revision, GITHUB_OUTPUT=str(output),
+                        GITHUB_STEP_SUMMARY=str(self.root / 'summary')):
+            for dirty in (True, False):
+                self.report.write_text(json.dumps(dict(revision=revision, dirty=dirty, checks=rows, status='passed')))
+                if dirty:
+                    with self.assertRaises(ValueError):
+                        ci_report.publish('backend', self.report)
+                    self.assertFalse(output.exists())
+                else:
+                    ci_report.publish('backend', self.report)
+        self.assertEqual(output.read_text(), f'revision={revision}\n')
+
+    def test_reproduction_collects_independent_failures(self):
+        result = subprocess.run(['bash', 'scripts/reproduce.sh'], cwd=check.ROOT, capture_output=True,
+                                text=True, env=dict(SOURCE=str(self.root / 'absent'), REV='a'*64, TMPDIR=str(self.root)))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Failed groups: backend frontend integration', result.stderr)
+        self.assertEqual(len(list(self.root.glob('*/*.log'))), 3)

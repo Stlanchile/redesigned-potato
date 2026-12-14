@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { exercise } from './interactions.mjs';
 import { fixture } from './fixture.mjs';
@@ -107,3 +107,7 @@ try {
   assert.deepEqual(inventory.filter(row=>!seen.has(row.operationId)),[]);
   console.log((mock?'Mock':'Python via session proxy')+' passed '+seen.size+' operations, '+schemas.length+' schemas, '+examples.length+' examples');
 } finally { await host.close(); }
+if (process.env.RW_CHECK_DIR) {
+  const provider = mock ? 'mock' : 'proxy';
+  writeFileSync(process.env.RW_CHECK_DIR + '/' + provider + '.json', JSON.stringify(seen.size));
+}

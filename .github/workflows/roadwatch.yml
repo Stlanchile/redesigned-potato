@@ -1,0 +1,109 @@
+name: RoadWatch
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions: {}
+concurrency:
+  group: roadwatch-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: RoadWatch / Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {contents: read}
+    env:
+      GROUP: backend
+    outputs:
+      revision: ${{ steps.verify.outputs.revision }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11.16'
+      - &verify
+        name: Prepare locked dependencies and verify
+        id: verify
+        shell: bash
+        run: |
+          source scripts/ci-setup.sh "$GROUP"
+          report="$RUNNER_TEMP/$GROUP.json"
+          "$PYTHON" -m scripts.check --group "$GROUP" --expected-revision "$GITHUB_SHA" --report "$report"
+          "$PYTHON" -m scripts.ci_report "$GROUP" "$report"
+      - &failure
+        if: failure()
+        run: echo "Verification failed for $GROUP. Inspect setup and check logs." >> "$GITHUB_STEP_SUMMARY"
+
+  frontend:
+    name: RoadWatch / Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: read}
+    env:
+      GROUP: frontend
+    outputs:
+      revision: ${{ steps.verify.outputs.revision }}
+      digest: ${{ steps.verify.outputs.digest }}
+    steps:
+      - *checkout
+      - *python
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.2.0'
+          package-manager-cache: false
+      - *verify
+      - *failure
+
+  integration:
+    name: RoadWatch / Integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions: {contents: read}
+    env:
+      GROUP: integration
+    outputs:
+      revision: ${{ steps.verify.outputs.revision }}
+      digest: ${{ steps.verify.outputs.digest }}
+    steps:
+      - *checkout
+      - *python
+      - *node
+      - *verify
+      - *failure
+
+  gate:
+    name: RoadWatch / Integration Gate
+    if: always()
+    needs: [backend, frontend, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require three successes and identical production builds
+        shell: bash
+        env:
+          BACKEND: ${{ needs.backend.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+          BACKEND_REV: ${{ needs.backend.outputs.revision }}
+          FRONTEND_REV: ${{ needs.frontend.outputs.revision }}
+          INTEGRATION_REV: ${{ needs.integration.outputs.revision }}
+          FIRST: ${{ needs.frontend.outputs.digest }}
+          SECOND: ${{ needs.integration.outputs.digest }}
+        run: |
+          echo "Backend $BACKEND, frontend $FRONTEND, integration $INTEGRATION" >> "$GITHUB_STEP_SUMMARY"
+          [[ $BACKEND == success && $FRONTEND == success && $INTEGRATION == success ]] || exit 1
+          [[ $GITHUB_SHA =~ ^[0-9a-f]{64}$ && $BACKEND_REV == "$GITHUB_SHA" &&
+             $FRONTEND_REV == "$GITHUB_SHA" && $INTEGRATION_REV == "$GITHUB_SHA" ]] || exit 1
+          [[ $FIRST =~ ^[0-9a-f]{64}$ && $FIRST == "$SECOND" ]] || exit 1
+          echo "Matching build SHA-256 $FIRST" >> "$GITHUB_STEP_SUMMARY"

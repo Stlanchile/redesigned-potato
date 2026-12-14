@@ -1,13 +1,19 @@
 """Run focused or combined offline RoadWatch checks from the current worktree."""
 
 import argparse
+import json
 import os
+import re
+import signal
+import time
+import uuid
 from pathlib import Path
 import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from .verification import RECOVERY, build_digest, evaluation, git, history, identity, test_count
 from .isolated_dev import ROOT, check_checkout, clean_env, local_path
 
 MODULES = ('frontend', 'agent', 'evidence', 'spatial', 'knowledge', 'missions')
@@ -26,7 +32,8 @@ PYTHON_TESTS = {
     'missions': ('test_missions',),
 }
 OWNERS = {
-    'frontend': ('frontend/', 'assets/', 'index.html', 'swarm.html'),
+    'frontend': ('frontend/src/components/liquid-glass/', 'frontend/src/swarm/styles/', 'frontend/src/swarm/swarm.css',
+                 'frontend/src/swarm/components/map/tunnel-map.css'),
     'agent': ('agent_runtime/', 'incident_agents/', 'roadwatch_evaluation/tools.py',
               'roadwatch_evaluation/runner.py'),
     'evidence': ('evidence_store.py', 'evidence_schema.sql', 'robot_gateway.py'),
@@ -52,19 +59,13 @@ EVALUATIONS = {
 
 
 def owner(path):
-    if path in INTEGRATED_BROWSER_SUITES:
+    if path in INTEGRATED_BROWSER_SUITES or path == 'roadwatch_spatial/catalog.json':
         return None
     tests = Path(path)
     if path.startswith('tests/') and tests.parent == Path('tests'):
         for module, names in PYTHON_TESTS.items():
             if tests.suffix == '.py' and tests.stem in names:
                 return module
-        if tests.name.endswith(('.mjs', '_browser.cjs')):
-            return 'frontend'
-    if path in {'frontend/dev/contracts.mjs', 'frontend/dev/fixture.mjs', 'frontend/dev/interactions.mjs'}:
-        return None
-    if path == 'assets/demo-evidence' or path.startswith('assets/demo-evidence/'):
-        return None
     for module, rules in OWNERS.items():
         if any(path.startswith(rule) if rule.endswith('/') else path == rule for rule in rules):
             return module
@@ -84,11 +85,6 @@ def select_paths(paths):
     return tuple(module for module in MODULES if module in selected)
 
 
-def git(*args):
-    return subprocess.check_output(['git', *args], cwd=ROOT,
-                                   stderr=subprocess.DEVNULL).decode(errors='surrogateescape')
-
-
 def changed_paths(base):
     try:
         if git('rev-parse', '--is-shallow-repository').strip() != 'false':
@@ -105,66 +101,215 @@ def changed_paths(base):
     return {path for change in changes for path in change.split('\0') if path}
 
 
+PYTHON = [sys.executable, '-m']
+NPM = ['npm', '--prefix', 'frontend', 'run']
+BUILD = NPM + ['build']
+MOCK = NPM + ['test:mock']
+RECOVER = [sys.executable, 'tests/spatial_recovery.py']
+MOCK_CONTRACTS = NPM + ['test:mock-contracts']
+CONTRACTS = NPM + ['test:contracts']
+BROWSER = ['scripts/test-electron.sh']
+
+
+def evaluate(suite):
+    return PYTHON + ['roadwatch_evaluation', 'run', '--suite', suite]
+
+
+GROUPS = {
+    'backend': [
+        PYTHON + ['scripts.verification'], PYTHON + ['pip', 'check'],
+        PYTHON + ['roadwatch_config', 'check'],
+        PYTHON + ['scripts.python_tests', 'discover', '-s', 'tests', '-v'],
+        evaluate('all'), RECOVER,
+    ],
+    'frontend': [MOCK, BUILD, BROWSER + ['mock']],
+    'integration': [MOCK_CONTRACTS, CONTRACTS, BUILD, BROWSER],
+}
+
+
 def commands(selected, *, changed):
-    python = [sys.executable]
-    npm = ['npm', '--prefix', 'frontend', 'run']
     if selected is None:
-        return [
-            python + ['-m', 'pip', 'check'],
-            python + ['-m', 'roadwatch_config', 'check'],
-            python + ['-m', 'unittest', 'discover', '-s', 'tests', '-v'],
-            python + ['-m', 'roadwatch_evaluation', 'run', '--suite', 'all'],
-            python + ['tests/spatial_recovery.py'],
-            npm + ['test:mock'],
-            npm + ['test:contracts'],
-            npm + ['build'],
-            ['scripts/test-electron.sh'],
-        ]
+        return GROUPS['backend'] + [MOCK, CONTRACTS, BUILD, BROWSER]
     checks = []
     tests = [name for module in selected for name in PYTHON_TESTS.get(module, ())]
     if tests:
-        checks.append(python + ['-m', 'unittest', '-v', 'test_architecture', *tests])
+        checks.append(PYTHON + ['scripts.python_tests', '-v', 'test_architecture', *tests])
     for module in selected:
-        for suite in EVALUATIONS.get(module, ()):
-            checks.append(python + ['-m', 'roadwatch_evaluation', 'run', '--suite', suite])
+        checks.extend(evaluate(suite) for suite in EVALUATIONS.get(module, ()))
     if 'frontend' in selected:
-        checks.extend([npm + ['test:mock'], npm + ['build']])
-        if changed and tests:
-            checks.extend([npm + ['test:contracts'], ['scripts/test-electron.sh']])
-        else:
-            checks.append(['scripts/test-electron.sh', 'mock'])
+        checks.extend([MOCK, BUILD, CONTRACTS, BROWSER] if changed and tests else GROUPS['frontend'])
     return checks
 
 
-def run(checks, dry_run):
-    evaluation = local_path(ROOT, 'artifacts', 'evaluations')
-    checks = [check + ['--output', str(evaluation)]
-              if check[1:3] == ['-m', 'roadwatch_evaluation'] else check
-              for check in checks]
+def label(command):
+    return shlex.join(['python', *command[1:]] if command[0] == sys.executable else command)
+
+
+def completion(command, folder):
+    def read(name):
+        return json.loads((folder / name).read_text())
+
+    evidence = {}
+    if command[1:3] == ['-m', 'scripts.python_tests']:
+        evidence['python'] = read('python.json')
+    if command == MOCK:
+        evidence['node'] = read('node.json')
+    if command in (MOCK, MOCK_CONTRACTS):
+        evidence['mock'] = read('mock.json')
+    if command == CONTRACTS:
+        evidence['proxy'] = read('proxy.json')
+    if command == RECOVER:
+        evidence['recovery'] = (folder / 'recovery').read_text().splitlines()
+    if command[0] == BROWSER[0]:
+        evidence['browser'] = (folder / 'browser').read_text().splitlines()
+    return evidence
+
+
+def validate_completion(command, evidence):
+    if command[1:3] == ['-m', 'scripts.python_tests']:
+        test_count(evidence.get('python', {}), 'python', 222 if 'discover' in command else 1)
+    if command == MOCK:
+        test_count(evidence.get('node', {}), 'node', 24)
+    if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
+        key = 'proxy' if command == CONTRACTS else 'mock'
+        if type(evidence.get(key)) is not int or evidence[key] != 48:
+            raise ValueError('Incomplete HTTP contracts')
+    if command == RECOVER and evidence.get('recovery') != list(RECOVERY.values()):
+        raise ValueError('Incomplete recovery')
+    if command[0] == BROWSER[0]:
+        suites = ['development'] if 'mock' in command else [
+            'swarm', 'swarm_live', 'robot_camera', 'missions', 'development']
+        if evidence.get('browser') != [f'tests/{name}_browser.cjs' for name in suites]:
+            raise ValueError('Incomplete Electron suites')
+    if command[1:3] == ['-m', 'roadwatch_evaluation']:
+        minimum = 196 if command[-1] == 'all' else 1
+        if (any(type(evidence.get(k)) is not int for k in ('cases', 'citations', 'invalid'))
+                or evidence['cases'] < minimum or evidence['invalid'] != 0
+                or (command[-1] in ('all', 'knowledge') and evidence['citations'] < 79)):
+            raise ValueError('Incomplete evaluation evidence')
+
+
+def validate(report, checks, revision, dirty):
+    rows = report['checks']
+    if (report['revision'] != revision or report['dirty'] is not dirty
+            or report['status'] != 'passed' or not checks
+            or [row['command'] for row in rows] != list(map(label, checks))
+            or any(row["status"] != "passed" or not isinstance(row.get("completion"), dict)
+                   or type(row['exit_code']) is not int
+                   or row['exit_code'] != 0 or type(row['seconds']) not in (float, int)
+                   or not 0 <= row['seconds'] < float('inf') for row in rows)):
+        raise ValueError('Incomplete verification report')
+    for command, row in zip(checks, rows):
+        validate_completion(command, row.get('completion', {}))
+    if BUILD in checks:
+        if not re.fullmatch('[a-f0-9]{64}', report['build_digest']):
+            raise ValueError('Missing build digest')
+
+
+def build(env, row):
+    # Vite must produce a complete new output before replacing the last build.
+    dist = local_path(ROOT, 'frontend', 'dist')
+    with TemporaryDirectory(dir=dist.parent) as staging:
+        output = Path(staging) / 'dist'
+        row['exit_code'] = subprocess.call(BUILD + ['--', '--outDir', str(output)], cwd=ROOT, env=env)
+        if row['exit_code']:
+            return None
+        digest = build_digest(output)
+        previous = Path(staging) / 'previous'
+        if dist.exists():
+            dist.rename(previous)
+        try:
+            output.rename(dist)
+        except OSError:
+            if previous.exists():
+                previous.rename(dist)
+            raise
+        return digest
+
+
+def run(checks, dry_run, path=None, expected=None):
+    if dry_run and (path or expected is not None):
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(dict(status='not_run', checks=[])) + '\n')
+        raise ValueError('--dry-run cannot be combined with --report or --expected-revision')
     if dry_run:
         for check in checks:
             print(shlex.join(check))
         return 0
+    rows = [dict(command=label(c), status='not_run', seconds=0, exit_code=None) for c in checks]
+    report = dict(revision=None, dirty=None, checks=rows, status='failed', build_digest=None)
+    try:
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(report))
+        check_checkout(ROOT)
+        revision, dirty = identity()
+        report.update(revision=revision, dirty=dirty)
+        if not checks:
+            report['status'] = 'not_run'
+            print('No changed paths')
+            return int(expected is not None)
+        if expected is not None and dirty:
+            raise ValueError('Expected a clean candidate')
+        if expected is not None or RECOVER in checks:
+            history(revision if expected is None else expected)
+        with TemporaryDirectory(prefix='roadwatch-check-') as folder:
+            env = clean_env(Path(folder))
+            env.update(PYTHON=sys.executable, PYTHONPATH=os.pathsep.join((str(ROOT), str(ROOT / 'tests'))))
+            if electron := os.environ.get('ELECTRON_ARCHIVE'):
+                env['ELECTRON_ARCHIVE'] = str(Path(electron).resolve())
+            for index, (row, command) in enumerate(zip(rows, checks)):
+                start = time.monotonic()
+                row['status'] = 'failed'
+                try:
+                    if command[0] == BROWSER[0] and 'ELECTRON_ARCHIVE' not in env:
+                        raise ValueError('Set ELECTRON_ARCHIVE to the pre-fetched Electron zip')
+                    evidence = Path(folder) / str(index)
+                    evidence.mkdir()
+                    env['RW_CHECK_DIR'] = str(evidence)
+                    invocation = command
+                    is_evaluation = command[1:3] == ['-m', 'roadwatch_evaluation']
+                    if is_evaluation:
+                        suite = command[-1]
+                        output = local_path(ROOT, 'artifacts', 'evaluations', uuid.uuid4().hex)
+                        invocation = command + ['--output', str(output)]
+                    print(f'\n$ {shlex.join(invocation)}', flush=True)
+                    if command == BUILD:
+                        report['build_digest'] = build(env, row)
+                    else:
+                        row['exit_code'] = subprocess.call(invocation, cwd=ROOT, env=env)
+                    code = row['exit_code']
+                    if code in (-signal.SIGINT, -signal.SIGTERM, 130, 143):
+                        raise KeyboardInterrupt
+                    if code:
+                        return 1
+                    row['completion'] = (evaluation(output, suite, revision, dirty) if is_evaluation
+                                         else completion(command, evidence))
+                    validate_completion(command, row['completion'])
+                    row['status'] = 'passed'
+                except KeyboardInterrupt:
+                    row['status'] = 'cancelled'
+                    raise
+                finally:
+                    row['seconds'] = round(time.monotonic() - start, 3)
+        report['status'] = 'passed'
+        validate(report, checks, *identity())
+        return 0
+    except KeyboardInterrupt:
+        report['status'] = 'cancelled'
+        return 130
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+        report['status'] = 'failed'
+        print(error, file=sys.stderr)
+        return 1
+    finally:
+        if path:
+            path.write_text(json.dumps(report, indent=2) + '\n')
 
-    check_checkout(ROOT)
-    with TemporaryDirectory(prefix='roadwatch-check-') as folder:
-        env = clean_env(Path(folder))
-        env.update(PYTHON=sys.executable, PYTHONPATH=os.pathsep.join((str(ROOT), str(ROOT / 'tests'))))
-        if electron := os.environ.get('ELECTRON_ARCHIVE'):
-            env['ELECTRON_ARCHIVE'] = str(Path(electron).resolve())
-        failed = []
-        for check in checks:
-            print(f'\n$ {shlex.join(check)}', flush=True)
-            try:
-                status = subprocess.call(check, cwd=ROOT, env=env)
-            except OSError as error:
-                print(error, file=sys.stderr)
-                status = 127
-            if status:
-                failed.append((check, status))
-        for check, status in failed:
-            print(f'Failed ({status}): {shlex.join(check)}', file=sys.stderr)
-        return int(bool(failed))
+
+def cancel(signum, frame):
+    raise KeyboardInterrupt
 
 
 def main():
@@ -173,6 +318,9 @@ def main():
     selection.add_argument('--module', action='append', choices=MODULES)
     selection.add_argument('--changed', nargs='?', const='main', metavar='BASE')
     selection.add_argument('--all', action='store_true')
+    selection.add_argument('--group', choices=GROUPS)
+    parser.add_argument('--report', type=Path)
+    parser.add_argument('--expected-revision')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     selected = None
@@ -182,14 +330,11 @@ def main():
         paths = changed_paths(args.changed)
         if paths is not None:
             selected = select_paths(paths)
-    if selected == ():
-        print('No changed paths')
-        return 0
-    print('Checks for ' + ('all modules and integration' if selected is None
-                           else ', '.join(selected)), flush=True)
+    checks = GROUPS[args.group] if args.group else commands(selected, changed=bool(args.changed))
+    signal.signal(signal.SIGTERM, cancel)
     try:
-        return run(commands(selected, changed=bool(args.changed)), args.dry_run)
-    except (OSError, ValueError) as error:
+        return run(checks, args.dry_run, args.report, args.expected_revision)
+    except ValueError as error:
         parser.error(str(error))
 
 

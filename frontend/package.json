@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "dev:mock": "vite --mode mock",
-    "test:mock": "node --test ../tests/*.test.mjs && node dev/contracts.mjs --mock",
+    "test:mock": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./dev/test-reporter.mjs --test-reporter-destination=stderr ../tests/*.test.mjs && node dev/contracts.mjs --mock",
+    "test:mock-contracts": "node dev/contracts.mjs --mock",
     "test:contracts": "node dev/contracts.mjs"
   },
   "dependencies": {

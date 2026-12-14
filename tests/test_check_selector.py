@@ -31,11 +31,11 @@ class CheckSelectorTests(unittest.TestCase):
             self.assertIsNone(check.changed_paths('main'))
 
     def test_multiple_modules_and_transitive_dependents(self):
-        paths = ['frontend/src/main.jsx', 'robot_gateway.py', 'roadwatch_rag/store.py']
+        paths = ['frontend/src/swarm/swarm.css', 'robot_gateway.py', 'roadwatch_rag/store.py']
         self.assertEqual(check.select_paths(paths), check.MODULES)
         self.assertEqual(check.select_paths(['roadwatch_missions/service.py']),
                          ('frontend', 'agent', 'spatial', 'knowledge', 'missions'))
-        self.assertEqual(check.select_paths(['tests/test_spatial_runtime.py', 'frontend/src/main.jsx']),
+        self.assertEqual(check.select_paths(['tests/test_spatial_runtime.py', 'frontend/src/swarm/swarm.css']),
                          ('frontend', 'agent', 'spatial', 'knowledge', 'missions'))
 
     def test_shared_or_unknown_paths_select_combined_checks(self):
@@ -43,11 +43,11 @@ class CheckSelectorTests(unittest.TestCase):
                      'roadwatch_config/auth.py', 'requirements-swarm.txt', 'assets/demo-evidence/tile.jpg',
                      'tests/browser_support.cjs', 'scripts/check.py', 'new-package/sample.py'):
             with self.subTest(path=path):
-                self.assertIsNone(check.select_paths(['frontend/vite.config.js', path]))
+                self.assertIsNone(check.select_paths(['frontend/src/swarm/swarm.css', path]))
 
     def test_empty_and_frontend_only_changes(self):
         self.assertEqual(check.select_paths([]), ())
-        modules = check.select_paths(['frontend/vite.config.js', 'tests/live_session.test.mjs'])
+        modules = check.select_paths(['frontend/src/swarm/swarm.css', 'frontend/src/components/liquid-glass/engine.ts'])
         self.assertEqual(modules, ('frontend',))
         checks = check.commands(modules, changed=True)
         self.assertTrue(all(command[0] in ('npm', 'node', 'scripts/test-electron.sh') for command in checks))

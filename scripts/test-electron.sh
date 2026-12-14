@@ -15,6 +15,9 @@ fi
 export PYTHON="${PYTHON:-$PWD/.venv/bin/python}"
 run_suite() {
     xvfb-run -a -s '-screen 0 2200x1300x24' "$tmp/electron" --disable-gpu "$@"
+    if [[ -n ${RW_CHECK_DIR:-} ]]; then
+        echo "$1" >> "$RW_CHECK_DIR/browser"
+    fi
 }
 if [[ ${1:-} == offline ]]; then
     run_suite tests/swarm_browser.cjs --offline-only

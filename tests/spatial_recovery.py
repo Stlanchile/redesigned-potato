@@ -1,6 +1,7 @@
 """Run separately in a full Git checkout. All legacy snapshots use temporary stores."""
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -324,7 +325,7 @@ def check(version, commit):
             'git', 'archive', commit, 'agent_runtime', 'incident_agents', 'roadwatch_config',
             'roadwatch_rag', 'tests', 'assets/demo-evidence', 'config', 'robot_gateway.py',
             'evidence_store.py', 'evidence_schema.sql', 'server.py',
-            *(['roadwatch_evaluation'] if commit == '3dd1524' or version == 'V0.9.3' else []),
+            *(['roadwatch_evaluation'] if version == 'V0.9.1' or version == 'V0.9.3' else []),
             *(['roadwatch_missions'] if version == 'V0.9.3' else []),
             *(['roadwatch_spatial'] if version >= 'V0.9.0' else []),
             *(['roadwatch_sensors'] if version >= 'V0.9.1' else []),
@@ -334,11 +335,11 @@ def check(version, commit):
         if version == 'V0.9.3':
             check_mission_session(source, data)
             return
-        if commit == '3dd1524':
+        if version == 'V0.9.1':
             check_pinned_retrieval(source, Path(tmp) / 'pinned')
             check_baseline(source, Path(tmp))
             check_field_citation(source, Path(tmp) / 'field')
-        if commit == '2b655d8':
+        if version == 'V0.9.2':
             for oversized in (False, True):
                 check_interrupted_lesson(source, Path(tmp) / str(oversized), oversized)
         sid, prior, events = json.loads(subprocess.check_output(
@@ -378,9 +379,10 @@ def check(version, commit):
 
 
 if __name__ == '__main__':
-    check('V0.8.3', 'ff11901')
-    check('V0.8.4', '4038227')
-    check('V0.9.0', '15e1223')
-    check('V0.9.1', '3dd1524')
-    check('V0.9.2', '2b655d8')
-    check('V0.9.3', '1152ae127f82de785b3e94a97e0bb9ee8d4a8c75e898dcfd8b9db9e570e1fde9')
+    sys.path.insert(0, str(ROOT))
+    from scripts.verification import RECOVERY
+    for version, commit in RECOVERY.items():
+        check(version, commit)
+        if folder := os.environ.get('RW_CHECK_DIR'):
+            with (Path(folder) / 'recovery').open('a') as completed:
+                print(commit, file=completed)

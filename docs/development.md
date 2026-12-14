@@ -1,15 +1,28 @@
-# RoadWatch V0.9.4 开发与验证
+# RoadWatch V0.9.5 开发与验证
 
 ## 创建独立工作树
 
-`main` 是集成主干。`refactor/architecture-v0.9.4` 是本里程碑的临时集成分支。开始任务前确认约定的集成提交，再从该提交创建短期任务分支。
+从团队确认的 main 完整提交创建短期任务分支。例如，前端任务可以使用以下命令。
 
 ```bash
-git rev-parse refactor/architecture-v0.9.4
-git worktree add -b task/<task-name> ../roadwatch-<task-name> <agreed-commit>
+base=$(git rev-parse main)
+git worktree add -b task/frontend/dashboard ../roadwatch-dashboard "$base"
+cd ../roadwatch-dashboard
 ```
 
-将示例中的占位符替换为任务名和已确认的提交。每个工作树只有一位写入者。同步集成分支前保存本任务的提交，检查集成分支的更新，解决冲突后再次验证。在合入里程碑分支前运行组合检查。共享 API 契约由集成负责人协调，涉及接口变更的任务应同时更新契约、Python 提供端和前端消费者验证。
+记录基线提交、唯一写入者、负责路径、预留端口和依赖的共享契约。工作树共享 Git 引用和仓库配置，仓库级操作由集成负责人协调。合入前检查 main 新提交，同步并解决冲突，重跑受影响检查和组合验证。不要长期保留模块分支或重写历史。提交、发布、合并和发行须分别获得明确授权，沿用 X.509/GPGSM 签名。
+
+| 任务 | 范围 | scripts.check 参数 |
+|---|---|---|
+| 前端交互 | 独立样式与通用展示组件 | `--module frontend` |
+| Agent 与模型质量 | 运行时、图、Agent Core、工具、离线评测 | `--module agent` |
+| 设备网关 | 现有适配器、证据、能力边界 | `--module evidence` |
+| 机器人与空间 | 空间快照、传感器绑定、合成数据 | `--module spatial` |
+| 知识工程 | 检索、治理、引用、传输授权 | `--module knowledge` |
+| 任务运营 | 生命周期、证据关联、历史 | `--module missions` |
+| 集成与基础设施 | 装配、代理、认证、API 消费者、相机、契约、CI、共享工具 | `--all` |
+
+共享接口变更先协调，由指定负责人维护模式、示例和覆盖清单。Python 提供端、模拟端和消费者一起通过验证。保持架构依赖方向、事务、检查点标识、认证和证据来源。模型和向量传输分别授权。本版未增加设备控制。
 
 每棵工作树单独创建 `.venv`、`frontend/node_modules` 和 `frontend/dist`。使用新工作树，从环境中移除已有的部署配置和凭据。工作树及其 `frontend/` 目录只保留版本库中的 `.env*.example` 文件。
 
@@ -18,10 +31,10 @@ mkdir -p data/development/home
 env -i PATH="$PATH" HOME="$PWD/data/development/home" python3.11 -m venv .venv
 env -i PATH="$PATH" HOME="$PWD/data/development/home" \
   .venv/bin/python -m pip install --require-hashes -r requirements-swarm-linux-cp311.txt
-env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix frontend ci --no-audit
+env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix frontend ci --ignore-scripts --no-audit
 ```
 
-按 [V0.9.3 基线说明](baseline-v0.9.3.md)准备锁定的 Python、Node 和 Electron 依赖。新工作树的纯前端模式只需 Node 依赖。运行历史恢复或组合检查时，使用有完整 Git 历史的本地验证克隆。共享分支、源码快照、浅克隆以及缺少历史提交的导出包无法提供完整恢复验证。验证克隆须包含待验证代码和基线历史。
+按 [V0.9.3 基线说明](baseline-v0.9.3.md)准备锁定的 Python、Node 和 Electron 依赖。独立前端检查只需 Python 3.11 标准库、Node 依赖和 Electron，无需创建虚拟环境或安装后端包。运行历史恢复或组合检查时，使用有完整 Git 历史的本地验证克隆。共享分支、源码快照、浅克隆以及缺少历史提交的导出包无法提供完整恢复验证。验证克隆须包含待验证代码和基线历史。
 
 前后端共用空间目录 `roadwatch_spatial/catalog.json`、合成证据 `assets/demo-evidence/` 和 `roadwatch_evaluation/fixtures/grate.jpg`，以及根目录看板和 `assets/` 下的脚本、样式。修改这些输入时需要验证两端。模拟知识库中的待审核资料与已发布资料分开，审核通过后仍需核验和发布才能用于检索。模拟接口不提供核验和发布操作。
 
@@ -51,16 +64,32 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix frontend ci -
 
 ```bash
 ELECTRON_ARCHIVE=/path/to/electron-v45.7.0-linux-x64.zip \
-  .venv/bin/python -m scripts.check --module frontend
+  python3.11 -m scripts.check --module frontend
 .venv/bin/python -m scripts.check --module agent --module knowledge
-.venv/bin/python -m scripts.check --changed refactor/architecture-v0.9.4 --dry-run
+.venv/bin/python -m scripts.check --changed main --dry-run
 ELECTRON_ARCHIVE=/path/to/electron-v45.7.0-linux-x64.zip \
   .venv/bin/python -m scripts.check --all
 ```
 
 - `--module` 可重复指定。模块为 `frontend`、`agent`、`evidence`、`spatial`、`knowledge` 和 `missions`。后端模块检查使用 Python。前端模块检查涵盖 Node 回归、模拟契约、模拟浏览器及构建。
-- `--changed [BASE]` 默认以 `main` 为基线，覆盖分支提交、暂存改动、未暂存改动和未忽略的未跟踪文件。检查受影响模块及其依赖方。共享基础设施、API 契约、未知路径或无法确定的基线触发组合检查。
-- `--all` 检查已安装 Python 依赖、配置、全部 Python 测试、离线评测、历史恢复、Node、模拟契约、Python HTTP 契约、生产构建和 Electron 套件。提前从官方发行版取得 Electron 压缩包并通过 `ELECTRON_ARCHIVE` 指定路径，可离线运行浏览器检查。Electron 脚本校验压缩包 SHA-256。
-- `--dry-run` 展示所选命令。自动化 HTTP 测试使用临时数据和回环端口，浏览器测试为每次运行创建独立配置。设备网关是未来的适配器边界，本里程碑未实现。
+- `--changed [BASE]` 默认以 `main` 为基线，覆盖分支提交、暂存改动、未暂存改动和未忽略的未跟踪文件。检查受影响模块及其依赖方。Vite 代理、共享 API、会话、相机、共享基础设施、契约、未知路径或无法确定的基线触发组合检查。
+- `--all` 检查已安装 Python 依赖、配置、全部 Python 测试、离线评测、历史恢复、Node、模拟契约、Python HTTP 契约、生产构建和 Electron 套件。运行含浏览器的检查前须从官方发行版取得 Electron 压缩包并通过 `ELECTRON_ARCHIVE` 指定路径。Electron 脚本校验压缩包 SHA-256。
+- `--dry-run` 展示所选命令，不能与 `--report` 或 `--expected-revision` 同用。无变更时报告记为 `not_run`，指定预期提交时空选择返回失败。自动化 HTTP 测试使用临时数据和回环端口，浏览器测试为每次运行创建独立配置。
 
 合入前在相同提交上记录 Python 模块、契约、模拟浏览器、集成浏览器、离线评测和历史恢复结果。真实设备、商业模型供应商、专业资料核验、外部数据传输和生产权限需要单独验证。
+
+## 集成门禁与本地复验
+
+[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和五套 Electron 测试。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
+
+`--report PATH` 输出 JSON，包含提交、工作树状态、命令、耗时（秒）、退出码、结果、执行计数、完成记录和构建摘要。报告放在工作树外。检查失败时停止，后续步骤标记为 `not_run`，SIGINT 和 SIGTERM 标记为 `cancelled`，崩溃标记为 `failed`。空套件、跳过、取消或未完整执行的回归都不能通过。只有所有必需步骤均为 `passed` 才能通过。普通本地检查允许未提交修改，评测清单保留实际 dirty 值。`--expected-revision` 要求完整 SHA-256 历史、干净工作树和指定提交。PR 使用事件合并提交。三个作业必须分别从验证后的报告导出同一预期提交，前端与集成的全新构建摘要必须一致。
+
+托管检查失败时保留运行链接和失败日志。使用干净的 Linux x86_64 环境，准备支持 SHA-256 的 Git、CPython 3.11.16、Node 26.2.0、curl、OpenSSL、unzip、Xvfb、xauth 和支持沙箱的 Electron 系统库。使用无部署凭据的 shell。将 SOURCE 设为包含候选提交和完整历史的仓库地址或本地仓库路径，REV 设为待复验的 64 位提交 ID。若 PR 合并提交仅在临时引用上，先在来源克隆中获取该引用并保留为本地分支。
+
+```bash
+SOURCE="$SOURCE" REV="$REV" bash scripts/reproduce.sh
+```
+
+脚本打印临时证据目录，为每组创建独立的完整克隆，在指定提交上分离 HEAD。每组单独执行 `source scripts/ci-setup.sh "$group"` 和 `"$PYTHON" -m scripts.check --group "$group" --expected-revision "$REV" --report "$evidence/$group.json"`。每组保留日志，准备失败时可能没有报告。某组失败仍执行其余组，最后列出所有失败组并返回非零状态。三个报告均通过后再比较构建摘要。组合验收另用第四个干净克隆，按 integration 准备依赖，改用 `--all` 并将报告写到克隆外。
+
+准备脚本按组安装哈希锁定的二进制轮包，校验 npm 12.0.1 的 SHA-512，执行锁文件安装并校验 Electron 45.7.0。测试阶段使用隔离环境和回环服务。构建摘要按路径排序，逐一写入相对路径和文件内容，两者均以八字节大端长度开头。记录三份报告、版本、提交和摘要，禁止上传数据库、原始评测、浏览器目录和可执行产物。托管复验仍须验证 SHA-256 检出、PR 合并提交、Electron 沙箱及历史恢复。
