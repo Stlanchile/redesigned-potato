@@ -543,7 +543,9 @@ async function checkMock() {
   assert.equal((await read()).camera, 'mock');
   await page.click('[aria-label="画面全屏"]');
   await settle(() => page.js('document.fullscreenElement?.className'), name => name?.includes('rw-camera'), 'camera fullscreen');
+  await settle(() => page.js(`!!document.fullscreenElement?.querySelector('[aria-label="退出画面全屏"]')`), Boolean, 'camera exit control');
   await page.click('[aria-label="退出画面全屏"]');
+  await settle(() => page.js('document.fullscreenElement === null'), Boolean, 'exit camera fullscreen');
 
   await stop(bridge.child);
   view = await settle(read, view => view.cameraState === 'offline' && !view.stream, 'offline camera');
