@@ -1,0 +1,200 @@
+import {canonical, check, fields, integer, interval, query, readJson, send} from './mock-http.mjs';
+import {catalog} from './mock-spatial.mjs';
+
+const operator = '部署授权操作席';
+const asset = 'P04-SENSOR';
+const values = ['off','amber','green'];
+const capability = {action:'set_indicator', parameters:{indicator:values}, expectation:'indicator', requires_authorization:true};
+const scope = {registration_revision:1, asset_id:asset, catalog_version:catalog.version, capability};
+const choices = new Map([
+  ['submit',['proposed','pending_authorization']], ['authorize',['pending_authorization','authorized']],
+  ['reject',['pending_authorization','rejected']], ['dispatch',['authorized','dispatched']],
+]);
+const valid = id => typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(id);
+const iso = ms => new Date(ms).toISOString();
+const conflict = (ok, code) => check(ok,code,409,code);
+const found = item => check(item,'not_found',404,'not_found');
+const number = (value, min=0, max=Number.MAX_SAFE_INTEGER) => {
+  check(/^[0-9]{1,16}$/.test(value) && integer(Number(value),min,max));
+  return Number(value);
+};
+
+export function makeDevices(evidence, missions, makeId, now) {
+  const devices = new Map(), operations = new Map(), journals = new Map(), receipts = new Map();
+  let seed;
+  for (const scenario of ['success','refusal','timeout','ambiguous','mismatch','unavailable']) {
+    const device_id = 'sim-'+scenario;
+    devices.set(device_id, {...scope, device_id, provenance:'simulation', revision:1,
+      available:scenario!=='unavailable', hold:false, outstanding:null, desired:null, reported:null});
+  }
+
+  function context(incident) {
+    const photo = evidence.records.get(evidence.eventsById.get(incident)?.evidence_id);
+    conflict(photo?.event_id === incident && photo.status === 'reported' && photo.source_type === 'mock_robot'
+      && photo.inspection_point_id === asset && evidence.intact(photo),'invalid_evidence');
+    const mission = photo.managed ? missions.binding(incident,true) : null;
+    if (photo.managed) conflict(mission?.mode === 'exercise' && mission.mission_id === photo.mission_id &&
+      mission.target_id === asset && mission.catalog_version === catalog.version,'invalid_evidence');
+    return {evidence_id:photo.evidence_id, sha256:photo.sha256, source_type:photo.source_type, mission};
+  }
+
+  function record(op,state,at,actor='simulator',action_id=null) {
+    const {operation_id,proposal:{device_id,incident_id}} = op;
+    const sequence = ++op.revision;
+    journals.get(operation_id).push({operation_id, sequence, event_id:operation_id+'/'+sequence, at,
+      actor, previous:op.state ?? null, state, action_id, command_id:op.command?.command_id ?? null,
+      provenance:'simulation', device_id, incident_id});
+    op.state = state;
+  }
+
+  function finish(op,state,at) {
+    const device = devices.get(op.proposal.device_id);
+    device.revision++;
+    device.outstanding = null;
+    device.hold = ['unknown','timed_out'].includes(state);
+    if (op.readback) device.reported = op.readback.state;
+    record(op,state,at);
+  }
+
+  function sweep(at) {
+    for (const op of operations.values()) {
+      if (['proposed','pending_authorization','authorized'].includes(op.state) && at >= op.proposal.expires_at)
+        record(op,'expired',at,'clock');
+      if (op.state === 'acknowledged' && at >= op.command.deadline) finish(op,'timed_out',at);
+    }
+  }
+
+  function simulate(op,at) {
+    const {device_id,command_id,desired} = op.command;
+    if (device_id === 'sim-ambiguous') return finish(op,'unknown',at);
+    op.acknowledgment = {command_id,accepted:device_id!=='sim-refusal',at};
+    if (!op.acknowledgment.accepted) return finish(op,'failed',at);
+    record(op,'acknowledged',at);
+    if (device_id === 'sim-timeout') return;
+    const indicator = device_id === 'sim-mismatch' ? values[(values.indexOf(desired.indicator)+1)%3] : desired.indicator;
+    const observed = {indicator};
+    op.readback = {command_id,device_id,source:'simulation',quality:'good',observed_at:at,state:observed};
+    record(op,'readback_received',at);
+    const match = indicator === desired.indicator;
+    const result = match ? 'verified' : 'verification_failed';
+    op.verification = {expected:desired,observed,result,reason:match?'match':'mismatch',readback:op.readback};
+    finish(op,result,at);
+  }
+
+  // No await between checking a receipt, consuming approval and recording an intent.
+  function mutate(id,body) {
+    const ms = now(), at = iso(ms);
+    sweep(at);
+    const {action_id, expected_revision, action} = body;
+    fields(body,['action_id','expected_revision',...(id?['action']:['device_id','incident_id','capability','parameters'])]);
+    check(valid(action_id) && integer(expected_revision,1));
+    if (id) check(choices.has(action));
+    else {
+      fields(body.parameters,['indicator']);
+      check(valid(body.device_id) && valid(body.incident_id) && body.capability === capability.action &&
+        values.includes(body.parameters.indicator));
+    }
+    const request = canonical([id,body]);
+    const prior = receipts.get(action_id);
+    if (prior) {
+      conflict(request===prior.request,'action_conflict');
+      return prior.response;
+    }
+    let op, state;
+    if (!id) {
+      const {device_id,incident_id,parameters} = body;
+      const device = devices.get(device_id);
+      found(device);
+      conflict(device.available && !device.hold && !device.outstanding && device.revision===expected_revision,'device_conflict');
+      const proposal = {device_id,incident_id,parameters,expected_revision,capability:body.capability,
+        scope,context:context(incident_id),expires_at:iso(ms+300000)};
+      id = makeId('DOP');
+      op = {operation_id:id,proposal,revision:0,provenance:'simulation'};
+      operations.set(id,op);
+      journals.set(id,[]);
+      state = 'proposed';
+    } else {
+      op = operations.get(id);
+      found(op);
+      const [before,next] = choices.get(action);
+      state = next;
+      conflict(op.state!=='expired','expired');
+      conflict(op.revision===expected_revision,'revision_conflict');
+      conflict(op.state===before,'invalid_transition');
+      const {proposal} = op;
+      if (action==='authorize' || action==='reject') {
+        op.authorization = {authorization_id:makeId('AUTH'),actor:operator,decision:state,operation_id:id,
+          revision:op.revision,proposal,at,expires_at:proposal.expires_at,consumed_by:null};
+      }
+      if (action==='dispatch') {
+        const device = devices.get(proposal.device_id), auth = op.authorization;
+        conflict(device.available && !device.hold && !device.outstanding &&
+          device.revision===proposal.expected_revision,'device_conflict');
+        conflict(auth.operation_id===id && auth.decision==='authorized' && !auth.consumed_by &&
+          auth.at<=at && at<auth.expires_at && auth.revision+1===op.revision && auth.proposal===proposal &&
+          proposal.scope===scope && device.registration_revision===scope.registration_revision &&
+          proposal.capability===device.capability.action && values.includes(proposal.parameters.indicator) &&
+          canonical(context(proposal.incident_id))===canonical(proposal.context),'scope_conflict');
+        const command_id = makeId('CMD');
+        auth.consumed_by = device.outstanding = command_id;
+        device.revision++;
+        device.desired = proposal.parameters;
+        op.command = {command_id,operation_id:id,authorization_id:auth.authorization_id,device_id:device.device_id,
+          desired:device.desired,dispatched_at:at,deadline:iso(Math.min(ms+30000,Date.parse(auth.expires_at)))};
+      }
+    }
+    record(op,state,at,operator,action_id);
+    const response = structuredClone(op);
+    receipts.set(action_id,{request,response});
+    if (state==='dispatched') simulate(op,at);
+    return response;
+  }
+
+  return async function handle(req,res,url,authorized) {
+    const get = req.method==='GET';
+    sweep(iso(now()));
+    if (url.pathname==='/api/devices') {
+      check(get && !url.search);
+      seed ??= evidence.report(evidence.capture(),{inspection_point_id:asset,category:'other',
+        description:'模拟指示灯演练',risk_level:'low'}).id;
+      return send(res,200,{incident_id:seed,devices:[...devices.values()]});
+    }
+    const route = /^\/api\/device-operations(?:\/(DOP-[a-f0-9]{32})(?:\/(actions|stream))?)?$/.exec(url.pathname);
+    found(route);
+    const [,id,resource] = route;
+    if (!get) {
+      check(req.method==='POST' && !url.search && (!id || resource==='actions') && !req.headers['transfer-encoding']);
+      const data = await readJson(req,16384);
+      check(authorized(),'unauthorized',403,'unauthorized');
+      return send(res,id?200:201,mutate(id,data));
+    }
+    if (!id) {
+      const {limit='25',...filters} = query(url,['device_id','incident_id','limit']);
+      check(Object.values(filters).every(valid));
+      const rows = [...operations.values()].reverse().filter(op=>
+        Object.entries(filters).every(([k,v])=>op.proposal[k]===v));
+      return send(res,200,{operations:rows.slice(0,number(limit,1,100))});
+    }
+    const op = operations.get(id);
+    found(op);
+    const events = journals.get(id);
+    if (resource==='stream') {
+      const {after='0'} = query(url,['after']);
+      let cursor = number(req.headers['last-event-id'] ?? after);
+      res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store'});
+      const step = () => {
+        if (!authorized()) return res.end();
+        sweep(iso(now()));
+        for (const event of events.slice(cursor)) {
+          cursor = event.sequence;
+          res.write('id: '+cursor+'\ndata: '+JSON.stringify(event)+'\n\n');
+        }
+        res.write(': heartbeat\n\n');
+      };
+      step();
+      return interval(res,step,500);
+    }
+    check(!resource && !url.search);
+    send(res,200,{...op,events});
+  };
+}

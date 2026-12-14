@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from roadwatch_config import ROOT, check_storage, live_problem, load
 from robot_gateway import RobotConfig
@@ -131,6 +131,15 @@ class Authorization(unittest.TestCase):
             self.assertEqual(status, 403)
             self.assertEqual(len(data), int(headers['Content-Length']))
             self.assertIn('error', json.loads(data))
+
+    def test_denial_discards_fragments_with_a_shared_byte_limit(self):
+        from roadwatch_app.transport import Handler
+        for size, limit in [(32768, 32768), (1000000, 65536)]:
+            handler = Mock(headers={'Content-Length': str(size)})
+            handler.rfile.read1.side_effect = [b'x'*2000, b'y'*(limit-2000)]
+            Handler.reject_write(handler)
+            self.assertEqual(handler.rfile.read1.call_args_list, [call(limit), call(limit-2000)])
+            self.assertTrue(handler.close_connection)
 
     def test_public_allowlist_and_files(self):
         server = self.server(

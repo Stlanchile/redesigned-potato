@@ -33,7 +33,7 @@ function toolAttempts() {
   };
 }
 
-export async function readSse(response, {sessionId, after, until, validate}) {
+export async function readSse(response, {sessionId, after, until, validate, device=false}) {
   let cursor = after, incident, finished;
   const audit = until && toolAttempts();
   const reader = response.body.getReader();
@@ -56,7 +56,7 @@ export async function readSse(response, {sessionId, after, until, validate}) {
         assert(frame,'Malformed SSE frame');
         const [,id,json] = frame;
         const event = JSON.parse(json);
-        assert.equal(event.session_id,sessionId);
+        assert.equal(device ? event.operation_id : event.session_id,sessionId);
         incident ??= event.incident_id;
         assert.equal(event.incident_id,incident);
         assert.equal(event.sequence,Number(id));
@@ -117,6 +117,8 @@ export async function exercise(url, validate) {
     if (mime==='text/event-stream') {
       const target = new URL(path,url);
       const after = Number(headers.get('Last-Event-ID') || target.searchParams.get('after') || 0);
+      if (path.startsWith("/api/device-operations/")) return readSse(response, {
+        sessionId:target.pathname.split("/").at(-2), after, validate:validateValue, device:true});
       const until = streamUntil ?? (path.endsWith('?after=0') && after===0 ? 'session.completed' : undefined);
       if (until) assert.equal(after,0,'Tool attempt checks require the complete SSE journal');
       return readSse(response, {sessionId:target.pathname.split('/').at(-2), after, until, validate:validateValue});

@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {check, directLoopback, integer, readBody, RequestError, sameOrigin, send, validOrigin} from './mock-http.mjs';
+import {makeDevices} from './mock-devices.mjs';
 import {makeEvidence} from './mock-evidence.mjs';
 import {makeKnowledge} from './mock-knowledge.mjs';
 import {makeMissions} from './mock-missions.mjs';
@@ -31,6 +32,7 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
   const evidence = makeEvidence(makeId, stamp);
   const knowledge = makeKnowledge(makeId, stamp);
   const missions = makeMissions(evidence, makeId, stamp);
+  const devices = makeDevices(evidence, missions, makeId, now);
   const swarm = makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession});
   const replay = spatial();
   missions.setSessionLookup(swarm.getSession);
@@ -70,6 +72,10 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
       check(hasAuthorization(), '维护知识需要操作席认证', 403);
       return knowledge.handle(req, res, url);
     }
+    if (path === '/api/devices' || /^\/api\/device-operations(\/|$)/.test(path)) {
+      check(hasAuthorization(), 'unauthorized', 403, 'unauthorized');
+      return devices(req, res, url, hasAuthorization);
+    }
     if (path === '/api/missions' || path.startsWith('/api/missions/')) {
       check(hasAuthorization(), '当前操作需要认证', 403);
       return missions.handle(req, res, url);
@@ -92,6 +98,9 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
     route(req, res, url).catch(error => {
       if (res.headersSent || res.destroyed) return res.destroy();
       if (!(error instanceof RequestError)) return next(error);
+      if (url.pathname === '/api/devices' || url.pathname.startsWith('/api/device-operations')) {
+        error.code ??= ({413:'body_size',415:'media_type'})[error.status] ?? 'invalid_request';
+      }
       send(res, error.status, {error: error.message, ...(error.code && {code: error.code})});
     });
   };

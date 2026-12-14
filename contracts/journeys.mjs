@@ -11,6 +11,7 @@ const sessions = '/api/swarm/sessions';
 export async function journeys(call) {
   const get = (path, status=200, headers, options) => call('GET', path, undefined, status, headers, options);
   const post = (path, body, status=200, headers) => call('POST', path, body, status, headers);
+  await get("/api/devices",403);
   const capabilities = await get('/api/runtime/capabilities');
   assert.equal(capabilities.authentication.mode,'session');
   assert.equal(capabilities.swarm.live_enabled,true);
@@ -192,4 +193,80 @@ export async function journeys(call) {
   assert.deepEqual(conflict.matches,[]);
   const {results} = await post(knowledge+'/search',{query:'核对图像'});
   assert(!results.some(hit=>pending.some(item=>item.revision===hit.document_id+'@'+hit.version)));
+  await deviceJourney(get,post,accepted.id);
+}
+
+async function deviceJourney(get,post,wrongIncident) {
+  const base = '/api/device-operations';
+  const {incident_id,devices} = await get('/api/devices');
+  assert.equal(devices.length,6);
+  await get(base+'?limit=101',400);
+  await get(base+'?actor=me',400);
+  const proposal = {action_id:'create',incident_id,device_id:'sim-success',expected_revision:1,
+    capability:'set_indicator',parameters:{indicator:'amber'}};
+  assert.equal((await post(base,{...proposal,incident_id:wrongIncident},409)).code,'invalid_evidence');
+  const target_id = 'P04-SENSOR';
+  const mission = await post(missions,{title:'模拟设备',mode:'exercise',targets:[{target_id,requirement:'核对'}],
+    action_id:'device-plan',expected_revision:0},201);
+  const root = missions+'/'+mission.mission_id;
+  await post(root+'/actions',{action:'activate',action_id:'device-start',expected_revision:1});
+  const {evidence_id} = await post(root+'/captures',{target_id,action_id:'device-photo',expected_revision:2},201,capture);
+  const {observation_id} = await post(root+'/observations',{target_id,action_id:'device-note',expected_revision:3,
+    observed_at:new Date().toISOString(),result:'abnormal',category:'other',note:'异常',evidence_ids:[evidence_id]},201);
+  const {event_id} = await post(root+'/incidents',{action_id:'device-report',expected_revision:4,
+    observation_id,evidence_id,risk_level:'low'},201);
+  const managed = await post(base,{...proposal,incident_id:event_id,action_id:'managed'},201);
+  assert.equal(managed.proposal.context.mission.observation_id,observation_id);
+  const actions = base+'/'+managed.operation_id+'/actions';
+  await post(actions,{action:'submit',action_id:'managed-submit',expected_revision:1});
+  await post(actions,{action:'authorize',action_id:'managed-approve',expected_revision:2});
+  await post(root+'/observations',{target_id,action_id:'device-correct',expected_revision:5,
+    observed_at:new Date().toISOString(),result:'normal',note:'更正',supersedes:observation_id},201);
+  const blocked = await post(actions,{action:'dispatch',action_id:'managed-dispatch',expected_revision:3},409);
+  assert.equal(blocked.code,'invalid_evidence');
+  const declined = await post(base,{...proposal,action_id:'decline'},201);
+  const decision = base+'/'+declined.operation_id+'/actions';
+  await post(decision,{action:'submit',action_id:'decline-submit',expected_revision:1});
+  await post(decision,{action:'reject',action_id:'decline-reject',expected_revision:2});
+  await post(decision,{action:'dispatch',action_id:'decline-send',expected_revision:3},409);
+  await post(base,{...proposal,parameters:{indicator:'red'}},400);
+  for (const key of ['actor','destination','verification','acknowledgment','reported','work_order_id'])
+    await post(base,{...proposal,[key]:'forged'},400);
+  for (const device of devices) {
+    const {device_id} = device;
+    const body = {...proposal,device_id,action_id:'new-'+device_id};
+    if (device_id==='sim-unavailable') {
+      await post(base,body,409);
+      continue;
+    }
+    const created = await post(base,body,201);
+    assert.deepEqual(await post(base,body,201),created);
+    await post(base,{...body,parameters:{indicator:'off'}},409);
+    const path = base+'/'+created.operation_id;
+    const act = (action,expected_revision,status=200) => post(path+'/actions',
+      {action,expected_revision,action_id:device_id+'-'+action},status);
+    await act('dispatch',1,409);
+    await act('submit',1);
+    await act('authorize',1,409);
+    const approval = await act('authorize',2);
+    assert.deepEqual(approval.authorization.proposal,created.proposal);
+    const receipt = await act('dispatch',3);
+    assert.equal(receipt.state,'dispatched');
+    assert.deepEqual(await act('dispatch',3),receipt);
+    const detail = await get(path);
+    assert.equal(detail.authorization.consumed_by,receipt.command.command_id);
+    assert.equal(detail.state,({'sim-success':'verified','sim-refusal':'failed','sim-timeout':'acknowledged',
+      'sim-ambiguous':'unknown','sim-mismatch':'verification_failed'})[device_id]);
+    const history = await get(base+'?incident_id='+incident_id+'&device_id='+device_id+'&limit=1');
+    assert.equal(history.operations[0].operation_id,created.operation_id);
+    if (device_id==='sim-success') {
+      assert.deepEqual(detail.events.map(e=>e.state),['proposed','pending_authorization','authorized','dispatched',
+        'acknowledged','readback_received','verified']);
+      assert.deepEqual(await get(path+'/stream'),detail.events[0]);
+      assert.deepEqual(await get(path+'/stream?after=0',200,{'Last-Event-ID':'4'}),detail.events[4]);
+      await get(path+'/stream?after=-1',400);
+      await get(path+'/stream',403,{cookie:'rw_session=expired'});
+      await post(base,{...body,action_id:'stale'},409);
+    }
+  }
 }

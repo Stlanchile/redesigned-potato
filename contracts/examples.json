@@ -948,5 +948,56 @@
         "summary": "Interrupted on restart."
       }
     }
+  },
+  {
+    "name": "bounded indicator",
+    "schema": "DeviceProposalRequest",
+    "value": {
+      "device_id": "sim-success",
+      "incident_id": "EVT-API-D00000000001",
+      "action_id": "create",
+      "expected_revision": 1,
+      "capability": "set_indicator",
+      "parameters": {
+        "indicator": "green"
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "no destination",
+    "schema": "DeviceProposalRequest",
+    "value": {
+      "device_id": "sim-success",
+      "incident_id": "EVT-API-D00000000001",
+      "action_id": "create",
+      "expected_revision": 1,
+      "capability": "set_indicator",
+      "parameters": {
+        "indicator": "green"
+      },
+      "destination": "external"
+    },
+    "valid": false
+  },
+  {
+    "name": "explicit dispatch",
+    "schema": "DeviceActionRequest",
+    "value": {
+      "action_id": "send",
+      "action": "dispatch",
+      "expected_revision": 3
+    },
+    "valid": true
+  },
+  {
+    "name": "no receipt injection",
+    "schema": "DeviceActionRequest",
+    "value": {
+      "action_id": "ack",
+      "expected_revision": 4,
+      "action": "acknowledge"
+    },
+    "valid": false
   }
 ]

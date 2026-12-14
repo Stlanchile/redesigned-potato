@@ -50,9 +50,9 @@ for(const [path,item] of Object.entries(spec.paths)) {
   }
 }
 routes.sort((a,b)=>a.path.includes('{')-b.path.includes('{'));
-assert.equal(routes.length,48);
-assert.equal(inventory.length,48);
-assert.equal(new Set(routes.map(x=>x.operation.operationId)).size,48);
+assert.equal(routes.length,54);
+assert.equal(inventory.length,54);
+assert.equal(new Set(routes.map(x=>x.operation.operationId)).size,54);
 const examples = read('examples');
 assert(examples.some(e=>e.valid) && examples.some(e=>!e.valid));
 for(const {name,schema,value,valid} of examples) check({$ref:'#/components/schemas/'+schema},value,name,valid);

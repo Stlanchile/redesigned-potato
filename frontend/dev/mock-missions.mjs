@@ -57,11 +57,12 @@ export function makeMissions(evidence, makeId, stamp) {
       event_id, reported_at, image_url, attached_to: evidence.locked.has(photo.evidence_id) ? photo.feedback_for : null};
   }
 
-  function binding(eventId) {
+  function binding(eventId, currentOnly = false) {
     for (const mission of missions.values()) {
       const record = mission.incidents.find(item => item.event_id === eventId);
       if (!record) continue;
       const observation = mission.observations.find(o => o.observation_id === record.observation_id);
+      if (currentOnly && observation.superseded_by) return null;
       return {mission_id: mission.mission_id, mode: mission.mode, catalog_version,
         target_id: observation.target_id, observation_id: observation.observation_id,
         observed_at: observation.observed_at, category: observation.category, evidence_id: record.evidence_id};

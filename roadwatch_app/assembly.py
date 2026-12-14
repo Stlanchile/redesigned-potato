@@ -4,6 +4,7 @@ from http.server import ThreadingHTTPServer
 
 from evidence_store import EvidenceStore
 from roadwatch_config import auth, check_storage, load
+from roadwatch_devices.service import Operations
 from roadwatch_missions.service import Missions
 from roadwatch_rag import IndexNotReady, RagError, RagStore
 from robot_gateway import RobotGateway
@@ -14,11 +15,14 @@ from .transport import Handler
 
 
 class RoadWatchServer(ThreadingHTTPServer):
-    def __init__(self, address, robot_config, evidence_root=None, rag_store=None, settings=None):
+    def __init__(self, address, robot_config, evidence_root=None, rag_store=None, settings=None, *, simulate_devices=False):
         self.settings = settings or load(overrides={'server.host': address[0], 'server.port': address[1]})
         s = self.settings
         if s['security.mode'] == 'local_trusted' and address[0] not in ('localhost', '127.0.0.1'):
             raise ValueError('local_trusted requires loopback binding')
+        if simulate_devices and (s.profile != 'development' or address[0] not in ('127.0.0.1', 'localhost')):
+            raise ValueError('Device simulation requires loopback development')
+        self.devices = None
         self.dashboard = Dashboard()
         self.sessions = auth.Sessions(s)
         self.protect_writes = s['security.mode'] != 'token' or bool(s['security.operator_token'])
@@ -33,6 +37,8 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.swarm = None
         super().__init__(address, Handler)
         try:
+            if simulate_devices:
+                self.devices = Operations(self.evidence.root / 'devices.sqlite3', self.evidence)
             self.robot = RobotGateway(robot_config)
             if not self.live_error:
                 from agent_runtime.runtime import Runtime
@@ -67,6 +73,8 @@ class RoadWatchServer(ThreadingHTTPServer):
     def server_close(self):
         with ExitStack() as resources:
             resources.callback(super().server_close)
+            if self.devices is not None:
+                resources.callback(self.devices.closed.set)
             if hasattr(self, 'robot'):
                 resources.callback(self.robot.close)
             if self.swarm is not None:

@@ -1,9 +1,11 @@
 import json
 import socket
+import time
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
 
 from roadwatch_config import auth
+from roadwatch_devices import api as devices
 from roadwatch_missions import api as missions
 from roadwatch_rag import api as knowledge
 from roadwatch_spatial import spatial_response
@@ -38,7 +40,13 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
         self.end_headers()
         self.wfile.write(content)
 
+    def device_route(self):
+        path = urlsplit(self.path).path
+        return path in ('/api/devices', '/api/device-operations') or path.startswith('/api/device-operations/')
+
     def send_json(self, status, data):
+        if status >= 400 and self.device_route() and 'code' not in data:
+            data = dict(data, code={403: 'unauthorized', 413: 'body_size', 415: 'media_type'}.get(status, 'invalid_request'))
         self.send_bytes(status, json.dumps(data, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
 
     def do_GET(self):
@@ -68,6 +76,9 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
             self.serve_static(url)
 
     def feature_route(self, path):
+        if self.device_route():
+            devices.serve(self, self.server.devices)
+            return True
         if path == '/api/missions' or path.startswith('/api/missions/'):
             missions.serve(self, self.server.missions)
         elif path.startswith('/api/knowledge/'):
@@ -103,13 +114,21 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
         self.close_connection = True
         self.send_json(403, {'error': '当前操作需要认证'})
         # Finish the response before closing a socket with unread request data.
-        # Discard at most one bounded block, without parsing or waiting for the full upload.
+        # A short read can leave another fragment queued and reset the response.
         try:
             self.connection.shutdown(socket.SHUT_WR)
-            if self.headers.get('Content-Length'):
-                self.connection.settimeout(0.1)
-                self.rfile.read1(65536)
-        except OSError:
+            remaining = min(65536, int(self.headers.get('Content-Length', '0')))
+            deadline = time.monotonic() + 0.1
+            while remaining > 0:
+                timeout = deadline - time.monotonic()
+                if timeout <= 0:
+                    break
+                self.connection.settimeout(timeout)
+                fragment = self.rfile.read1(remaining)
+                if not fragment:
+                    break
+                remaining -= len(fragment)
+        except (OSError, ValueError):
             pass
 
     def do_POST(self):

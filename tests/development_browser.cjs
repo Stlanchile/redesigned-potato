@@ -112,6 +112,27 @@ async function run(mock) {
     }
     await click('查看验收报告');
     await wait("document.querySelector('.rw-message details[open] pre')?.textContent.length");
+    const outcome = await js(`(async () => {
+      const {devices} = await import('/src/devices.js');
+      const {incident_id,devices:[device]} = await devices.discover();
+      const proposal = await devices.propose({action_id:'browser-create',incident_id,device_id:device.device_id,
+        expected_revision:device.revision,capability:'set_indicator',parameters:{indicator:'green'}});
+      const id = proposal.operation_id;
+      const next = after => new Promise((resolve,reject) => {
+        const timer = setTimeout(()=>{close();reject(Error('device stream timeout'))},5000);
+        const close = devices.subscribe(id,event=>{close();clearTimeout(timer);resolve(event.state)},after);
+      });
+      const first = await next(0);
+      let revision = proposal.revision;
+      for (const action of ['submit','authorize','dispatch']) {
+        revision = (await devices.act(id,{action,action_id:'browser-'+action,expected_revision:revision})).revision;
+      }
+      const second = await next(1);
+      const detail = await devices.get(id);
+      const history = await devices.history({incident_id,limit:1});
+      return [first,second,detail.state,history.operations[0].operation_id===id];
+    })()`);
+    assert.deepEqual(outcome,['proposed','pending_authorization','verified',true]);
     const ids = await js("[...document.querySelectorAll('.rw-message-item')].map(el=>el.id)");
     assert(ids.length>3);
     assert.equal(new Set(ids).size,ids.length);

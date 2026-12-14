@@ -317,3 +317,27 @@ for (const gate of ['approve', 'accept']) {
     assert.equal(referred.work_order.status, 'needs_review');
   });
 }
+
+test('device approvals expire and uncertain indicators remain held independently', async () => {
+  let now = Date.now();
+  const {get,post} = client(createMock({now:()=>now}));
+  const base = '/api/device-operations';
+  const {incident_id} = (await get('/api/devices')).json();
+  const propose = (device_id,action_id,expected_revision=1) => post(base,{action_id,expected_revision,
+    incident_id,device_id,capability:'set_indicator',parameters:{indicator:'green'}});
+  const timeout = (await propose('sim-timeout','new')).json();
+  const pending = (await propose('sim-success','pending')).json();
+  const path = base+'/'+timeout.operation_id;
+  for (const [i,action] of ['submit','authorize','dispatch'].entries()) {
+    const result = await post(path+'/actions',{action,expected_revision:i+1,action_id:action});
+    assert.equal(result.status,200);
+  }
+  assert.equal((await get(path)).json().state,'acknowledged');
+  assert.equal((await propose('sim-timeout','busy',2)).status,409);
+  now+=30000;
+  assert.equal((await get(path)).json().state,'timed_out');
+  assert.equal((await propose('sim-timeout','held',3)).status,409);
+  now+=270000;
+  assert.equal((await get(base+'/'+pending.operation_id)).json().state,'expired');
+  assert.equal((await propose('sim-success','available')).status,201);
+});

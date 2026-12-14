@@ -99,7 +99,8 @@ def run():
                 rag.transition('ENG-MOCK-DRAIN@1', step, 'test', '演练资料')
         # Inject the model as the listener constructs and takes ownership of the runtime.
         with patch('agent_runtime.runtime.Runtime', partial(Runtime, models=live_model)):
-            app = RoadWatchServer(('127.0.0.1', 0), config, rag_store=rag, settings=settings)
+            app = RoadWatchServer(('127.0.0.1', 0), config, rag_store=rag, settings=settings,
+                                  simulate_devices='--session' in sys.argv)
         with running(app) as server:
             rt = server.swarm
             assert rt is not None, server.live_error

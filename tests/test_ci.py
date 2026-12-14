@@ -73,8 +73,8 @@ class Sample(unittest.TestCase):
         valid = dict(revision='a'*64, dirty=False, status='passed', build_digest='b'*64,
                      checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
                              for c in checks])
-        valid['checks'][0]['completion'] = dict(mock=48, node=dict(
-            tests=24, passed=24, skipped=0, cancelled=0, todo=0, failed=0))
+        valid['checks'][0]['completion'] = dict(mock=54, node=dict(
+            tests=25, passed=25, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
         check.validate(valid, checks, 'a'*64, False)
@@ -173,17 +173,17 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=224, executed=224, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=234, executed=234, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
-            (check.MOCK, 'node', dict(tests=24, passed=24, skipped=0, cancelled=0, failed=0, todo=0)),
+            (check.MOCK, 'node', dict(tests=25, passed=25, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
-            evidence = {language: counts, 'mock': 48}
+            evidence = {language: counts, 'mock': 54}
             check.validate_completion(command, evidence)
             for key in counts:
                 with patch.dict(counts, {key: 1}), self.assertRaises(ValueError):
                     check.validate_completion(command, evidence)
             with self.assertRaises(ValueError):
-                check.validate_completion(command, {language: dict.fromkeys(counts, 0), 'mock': 48})
+                check.validate_completion(command, {language: dict.fromkeys(counts, 0), 'mock': 54})
 
     def test_absent_completion_despite_zero_exit(self):
         with patch.object(check.subprocess, 'call', return_value=0):
@@ -191,7 +191,8 @@ class Sample(unittest.TestCase):
                 self.assertEqual(check.run([command], False, self.report), 1)
         for command, partial in ((check.BROWSER, dict(browser=['tests/development_browser.cjs'])),
                                  (check.GROUPS['backend'][-1], dict(recovery=list(verification.RECOVERY.values())[:-1])),
-                                 (check.CONTRACTS, dict(proxy=47)), (check.evaluate('all'), dict(cases=195, citations=79, invalid=0))):
+                                 (check.MOCK_CONTRACTS, dict(mock=53)), (check.CONTRACTS, dict(proxy=53)),
+                                 (check.evaluate('all'), dict(cases=195, citations=79, invalid=0))):
             with self.assertRaises(ValueError):
                 check.validate_completion(command, partial)
 
@@ -210,7 +211,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=224, executed=224, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=234, executed=234, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))

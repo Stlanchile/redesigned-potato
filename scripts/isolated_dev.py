@@ -169,8 +169,12 @@ def run(args, state):
                 raise ValueError('Create this worktree’s .venv and install the locked Python dependencies')
             port = args.backend_port if args.command == 'dev' else args.port
             mode = args.auth if args.command == 'backend' else 'session'
-            backend = start(stack, [str(python), 'server.py', '--port', str(port)],
-                            backend_env(ROOT, state, env, mode),
+            command = [str(python), 'server.py', '--port', str(port)]
+            settings = backend_env(ROOT, state, env, mode)
+            if args.simulate_devices:
+                command.append('--simulate-devices')
+                settings['ROADWATCH_EVIDENCE_DATA_DIR'] = str(local_path(state, 'device-exercise'))
+            backend = start(stack, command, settings,
                             stdout=subprocess.PIPE if args.command == 'dev' else None)
             children.append(backend)
             if args.command == 'dev':
@@ -198,6 +202,8 @@ def main():
     for command in ('mock', 'dev', 'backend', 'browser'):
         scope = commands.add_parser(command)
         scope.add_argument('--port', type=port_number, required=True)
+        if command in ('dev', 'backend'):
+            scope.add_argument('--simulate-devices', action='store_true')
         if command == 'dev':
             scope.add_argument('--backend-port', type=port_number, required=True)
         if command == 'backend':

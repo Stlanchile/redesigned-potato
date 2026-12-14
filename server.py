@@ -17,7 +17,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', default=None)
     parser.add_argument('--port', type=int, default=None)
+    parser.add_argument('--simulate-devices', action='store_true')
     args = parser.parse_args()
+    simulate = vars(args).pop('simulate_devices')
     try:
         settings = load(overrides={'server.' + k: v for k,v in vars(args).items() if v is not None})
         args.host, args.port = settings['server.host'], settings['server.port']
@@ -29,7 +31,7 @@ if __name__ == '__main__':
         print('WARNING: demo server has no authentication or TLS. Use an isolated trusted LAN only.')
     if settings.conflicts:
         logging.info('Configuration overrides: %s', ', '.join(settings.conflicts))
-    server = RoadWatchServer((args.host, args.port), robot_config, settings=settings)
+    server = RoadWatchServer((args.host, args.port), robot_config, settings=settings, simulate_devices=simulate)
     logging.info('profile=%s auth=%s live=%s', settings.profile, settings['security.mode'], server.live_error or 'enabled')
     signal.signal(signal.SIGTERM, stop_on_sigterm)
     print(f'RoadWatch Demo: http://{args.host}:{server.server_port}/', flush=True)

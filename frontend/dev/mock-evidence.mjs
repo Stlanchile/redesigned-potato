@@ -231,5 +231,5 @@ export function makeEvidence(makeId, stamp) {
     }, 500);
   }
 
-  return {records, eventsById, locked, capture, report, handle, serveRobot};
+  return {intact: record => record.sha256 === digest(image), records, eventsById, locked, capture, report, handle, serveRobot};
 }

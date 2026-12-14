@@ -338,5 +338,47 @@
     "path": "/api/knowledge/documents/{revision}/conflict",
     "family": "Knowledge",
     "level": "consumer"
+  },
+  {
+    "operationId": "listDevices",
+    "method": "GET",
+    "path": "/api/devices",
+    "family": "Simulated device operations",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listDeviceOperations",
+    "method": "GET",
+    "path": "/api/device-operations",
+    "family": "Simulated device operations",
+    "level": "consumer"
+  },
+  {
+    "operationId": "proposeDeviceOperation",
+    "method": "POST",
+    "path": "/api/device-operations",
+    "family": "Simulated device operations",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getDeviceOperation",
+    "method": "GET",
+    "path": "/api/device-operations/{id}",
+    "family": "Simulated device operations",
+    "level": "consumer"
+  },
+  {
+    "operationId": "actOnDeviceOperation",
+    "method": "POST",
+    "path": "/api/device-operations/{id}/actions",
+    "family": "Simulated device operations",
+    "level": "consumer"
+  },
+  {
+    "operationId": "streamDeviceOperation",
+    "method": "GET",
+    "path": "/api/device-operations/{id}/stream",
+    "family": "Simulated device operations",
+    "level": "consumer"
   }
 ]
