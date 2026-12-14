@@ -167,9 +167,9 @@ def completion(command, folder):
 
 def validate_completion(command, evidence):
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 234 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 241 if 'discover' in command else 1)
     if command == MOCK:
-        test_count(evidence.get('node', {}), 'node', 25)
+        test_count(evidence.get('node', {}), 'node', 27)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
         key = 'proxy' if command == CONTRACTS else 'mock'
         if type(evidence.get(key)) is not int or evidence[key] != 54:

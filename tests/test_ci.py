@@ -74,7 +74,7 @@ class Sample(unittest.TestCase):
                      checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
                              for c in checks])
         valid['checks'][0]['completion'] = dict(mock=54, node=dict(
-            tests=25, passed=25, skipped=0, cancelled=0, todo=0, failed=0))
+            tests=27, passed=27, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
         check.validate(valid, checks, 'a'*64, False)
@@ -173,9 +173,9 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=234, executed=234, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=241, executed=241, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
-            (check.MOCK, 'node', dict(tests=25, passed=25, skipped=0, cancelled=0, failed=0, todo=0)),
+            (check.MOCK, 'node', dict(tests=27, passed=27, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
             evidence = {language: counts, 'mock': 54}
             check.validate_completion(command, evidence)
@@ -211,7 +211,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=234, executed=234, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=241, executed=241, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))

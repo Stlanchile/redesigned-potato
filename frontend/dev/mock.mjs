@@ -14,6 +14,21 @@ const loginPage = action => `<!doctype html><html lang="zh"><meta charset="utf-8
 <label>模拟操作席密码 <input name="password" type="password" required autocomplete="current-password"></label>
 <button>登录</button><p>开发模拟密码为 roadwatch-mock-only。</p></form></html>`;
 
+// Close rejected device writes after at most 64 KiB or 100 ms of draining.
+function rejectDeviceBody(req, res) {
+  if (req.method !== 'POST' || req.readableEnded || !req.socket.destroy) return;
+  res.shouldKeepAlive = false;
+  const socket = req.socket;
+  const stop = () => socket.destroy();
+  const timer = setTimeout(stop, 100);
+  let remaining = 65536;
+  req.on('data', chunk => {
+    remaining -= chunk.length;
+    if (remaining <= 0) stop();
+  });
+  req.once('close', () => clearTimeout(timer));
+}
+
 export function createMock({requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
   if (!integer(sessionSeconds, 1)) throw new TypeError('sessionSeconds must be a positive integer');
   const counters = new Map();
@@ -99,6 +114,7 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
       if (res.headersSent || res.destroyed) return res.destroy();
       if (!(error instanceof RequestError)) return next(error);
       if (url.pathname === '/api/devices' || url.pathname.startsWith('/api/device-operations')) {
+        rejectDeviceBody(req, res);
         error.code ??= ({413:'body_size',415:'media_type'})[error.status] ?? 'invalid_request';
       }
       send(res, error.status, {error: error.message, ...(error.code && {code: error.code})});

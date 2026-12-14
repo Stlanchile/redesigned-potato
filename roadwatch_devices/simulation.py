@@ -46,19 +46,27 @@ class Simulator:
                          quality='good', observed_at=clock(), state=dict(indicator=value))
 
 
+def correlated(at, start, now):
+    # timestamp validates the date and UTC suffix, the wire format requires milliseconds.
+    if not isinstance(at, str) or len(at) != 24 or not at.isascii():
+        return False
+    try:
+        return timestamp(start) <= timestamp(at) <= timestamp(now)
+    except (ValueError, OverflowError, OSError):
+        return False
+
+
 class IndicatorVerifier:
     def verify(self, command, reading, now):
+        if not isinstance(reading, dict):
+            reading = {}
         state = reading.get('state')
-        try:
-            observed = timestamp(reading.get('observed_at'))
-            fresh = timestamp(command['dispatched_at']) <= observed <= timestamp(now) < timestamp(command['deadline'])
-        except (ValueError, OverflowError, OSError):
-            fresh = False
+        fresh = now < command['deadline'] and correlated(reading.get('observed_at'), command['dispatched_at'], now)
         valid = (fresh and reading.get('command_id') == command['command_id']
                  and reading.get('device_id') == command['device_id']
                  and reading.get('quality') == 'good' and reading.get('source') == 'simulation'
                  and isinstance(state, dict) and state.keys() == {'indicator'} and state['indicator'] in VALUES)
         result = 'unknown' if not valid else 'verified' if state == command['desired'] else 'verification_failed'
-        return dict(expected=command['desired'], observed=state, result=result,
+        return dict(expected=command['desired'], observed=state if valid else None, result=result,
                     reason={'unknown': 'insufficient', 'verified': 'match', 'verification_failed': 'mismatch'}[result],
-                    readback=reading)
+                    readback=reading if valid else None)

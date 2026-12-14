@@ -12402,6 +12402,7 @@
               "submit",
               "authorize",
               "reject",
+              "revoke",
               "dispatch"
             ]
           }
@@ -12936,7 +12937,14 @@
             "type": "string"
           },
           "readback": {
-            "$ref": "#/components/schemas/DeviceReadback"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceReadback"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -12945,7 +12953,34 @@
           "result",
           "reason",
           "readback"
-        ]
+        ],
+        "if": {
+          "properties": {
+            "result": {
+              "const": "unknown"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "observed": {
+              "type": "null"
+            },
+            "readback": {
+              "type": "null"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "observed": {
+              "type": "object"
+            },
+            "readback": {
+              "type": "object"
+            }
+          }
+        }
       },
       "DeviceEvent": {
         "type": "object",
@@ -12985,7 +13020,8 @@
                   "unknown",
                   "readback_received",
                   "verified",
-                  "verification_failed"
+                  "verification_failed",
+                  "revoked"
                 ]
               },
               {
@@ -13007,7 +13043,8 @@
               "unknown",
               "readback_received",
               "verified",
-              "verification_failed"
+              "verification_failed",
+              "revoked"
             ]
           },
           "action_id": {
@@ -13085,7 +13122,8 @@
               "unknown",
               "readback_received",
               "verified",
-              "verification_failed"
+              "verification_failed",
+              "revoked"
             ]
           },
           "proposal": {
@@ -13124,7 +13162,8 @@
                 "state": {
                   "enum": [
                     "rejected",
-                    "authorized"
+                    "authorized",
+                    "revoked"
                   ]
                 }
               }

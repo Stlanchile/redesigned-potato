@@ -10,13 +10,14 @@ import threading
 from roadwatch_missions.store import OPERATOR, canonical, identifier
 from roadwatch_time import utc_now
 from .context import resolve, seed
-from .simulation import Adapter, Verifier, registry, Simulator, IndicatorVerifier, VALUES
+from .simulation import Adapter, Verifier, registry, Simulator, IndicatorVerifier, VALUES, correlated
 
 PENDING = ('proposed', 'pending_authorization', 'authorized')
 ACTIVE = ('dispatched', 'acknowledged', 'readback_received')
 TRANSITIONS = {'submit': ('proposed', 'pending_authorization'),
                'authorize': ('pending_authorization', 'authorized'),
                'reject': ('pending_authorization', 'rejected'),
+               'revoke': ('authorized', 'revoked'),
                'dispatch': ('authorized', 'dispatched')}
 
 
@@ -38,8 +39,9 @@ def valid_id(value):
 def validate(data, creating):
     keys = {'device_id', 'incident_id', 'capability', 'parameters'} if creating else {'action'}
     require(isinstance(data, dict) and data.keys() == keys | {'action_id', 'expected_revision'})
-    require(valid_id(data['action_id']) and type(data['expected_revision']) is int
-            and 0 < data['expected_revision'] <= 9007199254740991)
+    revision = data['expected_revision']
+    require(valid_id(data['action_id']) and type(revision) in (int, float)
+            and 0 < revision <= 9007199254740991 and int(revision) == revision)
     if creating:
         params = data['parameters']
         require(valid_id(data['device_id']) and valid_id(data['incident_id'])
@@ -120,15 +122,19 @@ class Operations:
             IN ('proposed','pending_authorization','authorized','dispatched','acknowledged','readback_received')""")
         for row in rows.fetchall():
             op = json.loads(row[0])
-            if op['state'] in PENDING:
-                if now >= op['proposal']['expires_at']:
-                    record(db, op, 'expired', now, 'clock')
-            elif restart or now >= op['command']['deadline']:
-                finish(db, op, 'unknown' if restart else 'timed_out', now)
+            self.advance(db, op, now, restart)
+
+    @staticmethod
+    def advance(db, op, now, restart=False):
+        if op['state'] in PENDING and now >= op['proposal']['expires_at']:
+            record(db, op, 'expired', now, 'clock')
+        elif op['state'] in ACTIVE and (restart or now >= op['command']['deadline']):
+            finish(db, op, 'unknown' if restart else 'timed_out', now)
 
     def read(self, oid=None, *, devices=False, after=None, limit=25, **filters):
         with self.transaction() as db:
-            self.sweep(db)
+            if not oid:
+                self.sweep(db)
             if devices:
                 if self.incident is None:
                     self.incident = seed(self.evidence)
@@ -136,6 +142,7 @@ class Operations:
                     json.loads(r[0]) for r in db.execute('SELECT body FROM devices ORDER BY rowid')])
             if oid:
                 op = load(db, 'operations', oid)
+                self.advance(db, op, self.clock())
                 events = [json.loads(r[0]) for r in db.execute(
                     'SELECT body FROM events WHERE id=? AND seq>? ORDER BY seq', (oid, after or 0))]
                 return events if after is not None else dict(op, events=events)
@@ -147,6 +154,7 @@ class Operations:
 
     def mutate(self, oid, data):
         validate(data, oid is None)
+        data = dict(data, expected_revision=int(data['expected_revision']))
         request = canonical([oid, data])
         aid = data['action_id']
         with self.transaction() as db:
@@ -222,21 +230,29 @@ class Operations:
             now = self.clock()
             if op['state'] != 'dispatched':
                 return
+            # Keep adapter diagnostics separate from public operations and receipts.
+            try:
+                raw = json.dumps(dict(ack=ack, reading=reading), allow_nan=False)
+            except (ValueError, TypeError, RecursionError):
+                raw = json.dumps(dict(error='non_json_response'))
+            db.execute('INSERT INTO observations VALUES (?,?)', (command['command_id'], raw))
             if now >= command['deadline']:
                 return finish(db, op, 'timed_out', now)
             if (not isinstance(ack, dict) or ack.get('command_id') != command['command_id']
-                    or type(ack.get('accepted')) is not bool):
+                    or type(ack.get('accepted')) is not bool
+                    or not correlated(ack.get('at'), command['dispatched_at'], now)):
                 return finish(db, op, 'unknown', now)
-            op['acknowledgment'] = ack
+            op['acknowledgment'] = {k: ack[k] for k in ('at', 'accepted', 'command_id')}
             if not ack['accepted']:
                 return finish(db, op, 'failed', now)
             record(db, op, 'acknowledged', now)
             if reading is None:
                 return
-            if not isinstance(reading, dict):
-                return finish(db, op, 'unknown', now)
-            op['readback'] = reading
-            save(db, 'observations', command['command_id'], reading)
-            record(db, op, 'readback_received', now)
+            if isinstance(reading, dict):
+                reading = {k: reading.get(k) for k in
+                           ('command_id', 'device_id', 'quality', 'source', 'observed_at', 'state')}
             op['verification'] = self.verifier.verify(command, reading, now)
+            if op['verification']['result'] != 'unknown':
+                op['readback'] = reading
+                record(db, op, 'readback_received', now)
             finish(db, op, op['verification']['result'], now)

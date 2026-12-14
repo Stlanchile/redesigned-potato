@@ -16,12 +16,13 @@ def number(value, minimum=0, maximum=9007199254740991):
 
 def stream(handler, service, oid, cursor):
     events = service.read(oid, after=cursor)
-    handler.send_response(200)
-    handler.send_header('Content-Type', 'text/event-stream')
-    handler.send_header('Cache-Control', 'no-store')
-    handler.end_headers()
-    heartbeat = time.monotonic()
     try:
+        handler.connection.settimeout(12)
+        handler.send_response(200)
+        handler.send_header('Content-Type', 'text/event-stream')
+        handler.send_header('Cache-Control', 'no-store')
+        handler.end_headers()
+        heartbeat = time.monotonic()
         while not service.closed.is_set() and handler.operator_authorized():
             for event in events:
                 cursor = event['sequence']
@@ -66,8 +67,18 @@ def serve(handler, service):
             require(handler.operator_authorized(), 'unauthorized', 403)
             handler.send_json(200 if oid else 201, service.mutate(oid, data))
     except Problem as error:
-        handler.send_json(error.status, dict(error=error.code, code=error.code))
+        status, code = error.status, error.code
     except (ValueError, RecursionError):
-        handler.send_json(400, dict(error='invalid_request', code='invalid_request'))
+        status, code = 400, 'invalid_request'
+    except ConnectionError:
+        return
     except (OSError, sqlite3.Error):
-        handler.send_json(503, dict(error='storage_unavailable', code='storage_unavailable'))
+        status, code = 503, 'storage_unavailable'
+    else:
+        return
+    unread = handler.command == 'POST' and not getattr(handler, 'body_read', False)
+    respond = handler.reject_write if unread else handler.send_json
+    try:
+        respond(status, dict(error=code, code=code))
+    except ConnectionError:
+        return

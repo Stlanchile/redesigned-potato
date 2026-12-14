@@ -29,13 +29,15 @@ a current exercise observation and mission binding. Point-level P04 is insuffici
    expected_revision from the device, capability set_indicator and parameters containing
    only indicator (off, amber or green). A successful creation returns 201.
 3. POST /api/device-operations/{id}/actions separately for submit, then authorize or reject.
-   Dispatch requires another explicit POST with action dispatch. Each action requires a
+   Once authorized, choose either revoke or dispatch in a separate POST. Each action requires a
    fresh action_id and the latest operation expected_revision. Successful actions return 200.
 4. GET /api/device-operations/{id} for current records and ordered events. GET
    /api/device-operations accepts optional incident_id and device_id filters and a limit
    from 1 to 100 (default 25), newest creation first.
 
-Exact canonical retries, including after restart in Python, return the original receipt.
+Revisions are positive safe integers. Equivalent JSON numbers such as 1, 1.0 and 1e0
+share one canonical revision. Exact canonical retries return the original receipt,
+including after restart in Python.
 Dispatch receipts show dispatched even when the current detail already shows verified.
 A reused ID with different valid input returns 409 action_conflict. Other conflicts include
 revision_conflict, device_conflict, scope_conflict, invalid_transition, expired and
@@ -48,7 +50,9 @@ Invalid requests, unauthorized access, unknown IDs and disabled simulation retur
 Each transition increments the operation revision and appends one event.
 Proposed operations move to pending_authorization on submit. Rejection is terminal.
 Authorization pins one immutable proposal and expires with it, five minutes after
-creation. Any of those three pre-dispatch states can expire. Dispatch consumes the
+creation. Revocation is terminal. It preserves the original authorization and records
+the operator and action ID in the journal. Only one of revoke and dispatch can win.
+Proposed, pending and authorized operations can expire. Dispatch consumes the
 authorization, advances the device revision and reserves the indicator. Completion
 advances the device revision again. Only a valid readback updates reported state.
 
@@ -63,13 +67,20 @@ advances the device revision again. Only a valid readback updates reported state
 
 The command deadline is the earlier of authorization expiry and 30 seconds from
 dispatch. Deadlines are evaluated on access, including stream polling. Missing
-acknowledgment or interrupted execution can leave an unknown outcome. A stale,
+or invalid acknowledgment timestamps, uncorrelated replies and interrupted execution
+can leave an unknown outcome. Timestamps use UTC with three fractional digits and
+must fall between dispatch and processing, before the deadline. A stale,
 uncorrelated or poor-quality observation also leads to unknown. Timeout and unknown
 hold only that device across Python restarts. There is no release or outcome-setting API.
+
+Python keeps raw adapter replies in private diagnostics. For insufficient readback,
+verification returns unknown with null observed and readback fields. The operation
+omits the invalid readback. Verification never resolves incidents, missions or orders.
 
 GET /api/device-operations/{id}/stream replays DeviceEvent records after a nonnegative
 integer cursor, then follows the journal. Last-Event-ID overrides the after query
 parameter. Both default to zero when absent. Each frame has a numerical id matching
 sequence, followed by one JSON data line. Sequences start at 1 and event_id is
 operation_id/sequence. Ignore heartbeat comments. Reconnect after the last processed
-sequence. Renew authentication if the stream closes because the seat expired.
+sequence. The browser client closes on malformed data or transport errors and calls
+onError with an Error. Renew authentication if the stream closes because the seat expired.

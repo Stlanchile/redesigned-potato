@@ -71,6 +71,7 @@ export async function readBody(req, limit, status = 413) {
     check(received <= limit, 'request body too large', status);
     chunks.push(chunk);
   }
+  check(received === size, 'incomplete request body');
   return Buffer.concat(chunks).toString('utf8');
 }
 

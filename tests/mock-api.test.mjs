@@ -341,3 +341,43 @@ test('device approvals expire and uncertain indicators remain held independently
   assert.equal((await get(base+'/'+pending.operation_id)).json().state,'expired');
   assert.equal((await propose('sim-success','available')).status,201);
 });
+
+test('device writes reject short bodies and canonicalize equivalent revisions', async () => {
+  const mock = createMock();
+  const {get,post} = client(mock);
+  const path = '/api/device-operations';
+  const {incident_id} = (await get('/api/devices')).json();
+  const body = {action_id:'wire',incident_id,device_id:'sim-success',expected_revision:1,
+    capability:'set_indicator',parameters:{indicator:'amber'}};
+  const short = await post(path,body,{'content-length':'999'});
+  assert.equal(short.status,400);
+  assert.equal(short.json().code,'invalid_request');
+  assert.deepEqual((await get(path)).json().operations,[]);
+  const receipt = await post(path,body);
+  assert.equal(receipt.status,201);
+  const retry = await dispatch(mock,path,{method:'POST',headers:{origin,'content-type':'application/json'},
+    form:JSON.stringify(body).replace('"expected_revision":1','"expected_revision":1e0')});
+  assert.deepEqual(retry.json(),receipt.json());
+});
+
+test('device client closes on malformed events and reports Error objects', async t => {
+  const {devices} = await import('../frontend/src/devices.js');
+  const id = 'DOP-'+'a'.repeat(32);
+  let source;
+  const original = globalThis.EventSource;
+  t.after(()=>{globalThis.EventSource=original;});
+  globalThis.EventSource = class {
+    constructor() { source=this; }
+    close() { this.closed=true; }
+  };
+  for (const data of ['{','null',JSON.stringify({operation_id:id,sequence:1,
+    event_id:id+'/1',provenance:'simulation',state:'bogus'}),undefined]) {
+    const errors = [];
+    devices.subscribe(id,()=>assert.fail('unexpected event'),0,error=>errors.push(error));
+    if (data===undefined) source.onerror({});
+    else source.onmessage({data,lastEventId:'1'});
+    assert.equal(source.closed,true);
+    assert.equal(errors.length,1);
+    assert(errors[0] instanceof Error);
+  }
+});

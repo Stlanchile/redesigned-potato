@@ -123,6 +123,14 @@ async function run(mock) {
         const close = devices.subscribe(id,event=>{close();clearTimeout(timer);resolve(event.state)},after);
       });
       const first = await next(0);
+      const live = new Promise((resolve,reject) => {
+        const states = [];
+        const timer = setTimeout(()=>{close();reject(Error('device progression timeout'))},5000);
+        const close = devices.subscribe(id,event=>{
+          states.push(event.state);
+          if (event.state==='verified') {close();clearTimeout(timer);resolve(states)}
+        },1,reject);
+      });
       let revision = proposal.revision;
       for (const action of ['submit','authorize','dispatch']) {
         revision = (await devices.act(id,{action,action_id:'browser-'+action,expected_revision:revision})).revision;
@@ -130,9 +138,10 @@ async function run(mock) {
       const second = await next(1);
       const detail = await devices.get(id);
       const history = await devices.history({incident_id,limit:1});
-      return [first,second,detail.state,history.operations[0].operation_id===id];
+      return [first,second,detail.state,history.operations[0].operation_id===id,await live];
     })()`);
-    assert.deepEqual(outcome,['proposed','pending_authorization','verified',true]);
+    assert.deepEqual(outcome,['proposed','pending_authorization','verified',true,
+      ['pending_authorization','authorized','dispatched','acknowledged','readback_received','verified']]);
     const ids = await js("[...document.querySelectorAll('.rw-message-item')].map(el=>el.id)");
     assert(ids.length>3);
     assert.equal(new Set(ids).size,ids.length);

@@ -1,4 +1,8 @@
 const base = '/api/device-operations';
+const states = new Set(['proposed','pending_authorization','authorized','rejected','revoked','expired',
+  'dispatched','acknowledged','failed','readback_received','verified','verification_failed','unknown','timed_out']);
+const validId = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(value);
+
 function path(id) {
   if (!/^DOP-[a-f0-9]{32}$/.test(id)) throw new TypeError('Invalid operation ID');
   return base+'/'+id;
@@ -24,14 +28,27 @@ export const devices = {
   subscribe(id, onEvent, after=0, onError=()=>{}) {
     if (!Number.isSafeInteger(after) || after<0) throw new TypeError('Invalid cursor');
     const stream = new EventSource(path(id)+'/stream?after='+after);
-    stream.onerror = onError;
+    const fail = message => {
+      stream.close();
+      onError(new Error(message));
+    };
+    stream.onerror = () => fail('Device stream disconnected');
     stream.onmessage = message => {
-      const event = JSON.parse(message.data);
-      if (event.operation_id!==id || event.sequence!==after+1 || message.lastEventId!==String(event.sequence)
-          || event.event_id!==id+'/'+event.sequence || event.provenance!=='simulation') {
-        stream.close();
-        return onError(new Error('Invalid device event'));
+      let event;
+      try {
+        event = JSON.parse(message.data);
+      } catch {
+        return fail('Invalid device event');
       }
+      if (event?.operation_id!==id || !Number.isSafeInteger(event.sequence) || event.sequence!==after+1
+          || message.lastEventId!==String(event.sequence) || event.event_id!==id+'/'+event.sequence
+          || event.provenance!=='simulation' || !states.has(event.state)
+          || !(event.previous===null || states.has(event.previous))
+          || !validId(event.incident_id) || !validId(event.device_id) || typeof event.actor!=='string'
+          || !(event.action_id===null || validId(event.action_id))
+          || !(event.command_id===null || validId(event.command_id))
+          || typeof event.at!=='string' || !Number.isFinite(Date.parse(event.at))
+          || new Date(event.at).toISOString()!==event.at) return fail('Invalid device event');
       after = event.sequence;
       onEvent(event);
     };

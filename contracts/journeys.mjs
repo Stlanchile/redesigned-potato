@@ -224,6 +224,24 @@ async function deviceJourney(get,post,wrongIncident) {
     observed_at:new Date().toISOString(),result:'normal',note:'更正',supersedes:observation_id},201);
   const blocked = await post(actions,{action:'dispatch',action_id:'managed-dispatch',expected_revision:3},409);
   assert.equal(blocked.code,'invalid_evidence');
+  const pending = await post(base,{...proposal,action_id:'withdraw'},201);
+  const path = base+'/'+pending.operation_id;
+  const act = (action,expected_revision,status=200,action_id='withdraw-'+action) =>
+    post(path+'/actions',{action,expected_revision,action_id},status);
+  await act('submit',1);
+  const approval = await act('authorize',2);
+  assert.equal((await act('revoke',2,409)).code,'revision_conflict');
+  const revoked = await act('revoke',3);
+  assert.equal(revoked.state,'revoked');
+  assert.deepEqual(revoked.authorization,approval.authorization);
+  assert.deepEqual(await act('revoke',3),revoked);
+  assert.equal((await act('dispatch',3,409,'withdraw-revoke')).code,'action_conflict');
+  assert.equal((await act('dispatch',4,409)).code,'invalid_transition');
+  const event = (await get(path)).events.at(-1);
+  assert.equal(event.action_id,'withdraw-revoke');
+  assert.equal(event.actor,approval.authorization.actor);
+  assert.equal(event.command_id,null);
+  assert.equal((await post(base,{...proposal,expected_revision:1.25},400)).code,'invalid_request');
   const declined = await post(base,{...proposal,action_id:'decline'},201);
   const decision = base+'/'+declined.operation_id+'/actions';
   await post(decision,{action:'submit',action_id:'decline-submit',expected_revision:1});

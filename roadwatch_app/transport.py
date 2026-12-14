@@ -91,18 +91,25 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
 
     def read_json(self, limit):
         if self.headers.get_content_type() != 'application/json':
-            self.send_json(415, {'error': 'Content-Type must be application/json'})
+            self.reject_write(415, {'error': 'Content-Type must be application/json'})
             return None
         try:
-            size = int(self.headers.get('Content-Length', '0'))
+            lengths = self.headers.get_all('Content-Length') or ['0']
+            if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
+                raise ValueError
+            size = int(lengths[0])
         except ValueError:
-            self.send_json(400, {'error': 'invalid Content-Length'})
+            self.reject_write(400, {'error': 'invalid Content-Length'})
             return None
         if not 0 < size <= limit:
-            self.send_json(413, {'error': 'request body too large or empty'})
+            self.reject_write(413, {'error': 'request body too large or empty'})
             return None
         try:
-            data = json.loads(self.rfile.read(size).decode('utf-8'))
+            body = self.rfile.read(size)
+            self.body_read = True
+            if len(body) != size:
+                raise ValueError('incomplete request body')
+            data = json.loads(body.decode('utf-8'))
             if not isinstance(data, dict):
                 raise ValueError('request must be a JSON object')
         except (ValueError, RecursionError) as exc:
@@ -110,14 +117,17 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
             return None
         return data
 
-    def reject_write(self):
+    def reject_write(self, status=403, data=None):
         self.close_connection = True
-        self.send_json(403, {'error': '当前操作需要认证'})
+        try:
+            self.send_json(status, data or {'error': '当前操作需要认证'})
+        except OSError:
+            return
         # Finish the response before closing a socket with unread request data.
         # A short read can leave another fragment queued and reset the response.
         try:
             self.connection.shutdown(socket.SHUT_WR)
-            remaining = min(65536, int(self.headers.get('Content-Length', '0')))
+            remaining = min(65536, int(self.headers.get('Content-Length', '65536')))
             deadline = time.monotonic() + 0.1
             while remaining > 0:
                 timeout = deadline - time.monotonic()

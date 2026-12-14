@@ -8,7 +8,7 @@ const capability = {action:'set_indicator', parameters:{indicator:values}, expec
 const scope = {registration_revision:1, asset_id:asset, catalog_version:catalog.version, capability};
 const choices = new Map([
   ['submit',['proposed','pending_authorization']], ['authorize',['pending_authorization','authorized']],
-  ['reject',['pending_authorization','rejected']], ['dispatch',['authorized','dispatched']],
+  ['revoke',['authorized','revoked']], ['reject',['pending_authorization','rejected']], ['dispatch',['authorized','dispatched']],
 ]);
 const valid = id => typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(id);
 const iso = ms => new Date(ms).toISOString();
@@ -56,8 +56,8 @@ export function makeDevices(evidence, missions, makeId, now) {
     record(op,state,at);
   }
 
-  function sweep(at) {
-    for (const op of operations.values()) {
+  function sweep(at, targets=operations.values()) {
+    for (const op of targets) {
       if (['proposed','pending_authorization','authorized'].includes(op.state) && at >= op.proposal.expires_at)
         record(op,'expired',at,'clock');
       if (op.state === 'acknowledged' && at >= op.command.deadline) finish(op,'timed_out',at);
@@ -107,7 +107,7 @@ export function makeDevices(evidence, missions, makeId, now) {
       found(device);
       conflict(device.available && !device.hold && !device.outstanding && device.revision===expected_revision,'device_conflict');
       const proposal = {device_id,incident_id,parameters,expected_revision,capability:body.capability,
-        scope,context:context(incident_id),expires_at:iso(ms+300000)};
+        scope:structuredClone(scope),context:context(incident_id),expires_at:iso(ms+300000)};
       id = makeId('DOP');
       op = {operation_id:id,proposal,revision:0,provenance:'simulation'};
       operations.set(id,op);
@@ -124,15 +124,17 @@ export function makeDevices(evidence, missions, makeId, now) {
       const {proposal} = op;
       if (action==='authorize' || action==='reject') {
         op.authorization = {authorization_id:makeId('AUTH'),actor:operator,decision:state,operation_id:id,
-          revision:op.revision,proposal,at,expires_at:proposal.expires_at,consumed_by:null};
+          revision:op.revision,proposal:structuredClone(proposal),at,expires_at:proposal.expires_at,consumed_by:null};
       }
       if (action==='dispatch') {
         const device = devices.get(proposal.device_id), auth = op.authorization;
         conflict(device.available && !device.hold && !device.outstanding &&
-          device.revision===proposal.expected_revision,'device_conflict');
+          device.revision===proposal.expected_revision && device.device_id===proposal.device_id &&
+          device.provenance==='simulation' && Object.keys(scope).every(k=>canonical(device[k])===canonical(scope[k])),
+          'device_conflict');
         conflict(auth.operation_id===id && auth.decision==='authorized' && !auth.consumed_by &&
-          auth.at<=at && at<auth.expires_at && auth.revision+1===op.revision && auth.proposal===proposal &&
-          proposal.scope===scope && device.registration_revision===scope.registration_revision &&
+          auth.at<=at && at<auth.expires_at && auth.revision+1===op.revision && canonical(auth.proposal)===canonical(proposal) &&
+          canonical(proposal.scope)===canonical(scope) &&
           proposal.capability===device.capability.action && values.includes(proposal.parameters.indicator) &&
           canonical(context(proposal.incident_id))===canonical(proposal.context),'scope_conflict');
         const command_id = makeId('CMD');
@@ -152,9 +154,9 @@ export function makeDevices(evidence, missions, makeId, now) {
 
   return async function handle(req,res,url,authorized) {
     const get = req.method==='GET';
-    sweep(iso(now()));
     if (url.pathname==='/api/devices') {
       check(get && !url.search);
+      sweep(iso(now()));
       seed ??= evidence.report(evidence.capture(),{inspection_point_id:asset,category:'other',
         description:'模拟指示灯演练',risk_level:'low'}).id;
       return send(res,200,{incident_id:seed,devices:[...devices.values()]});
@@ -169,32 +171,39 @@ export function makeDevices(evidence, missions, makeId, now) {
       return send(res,id?200:201,mutate(id,data));
     }
     if (!id) {
+      sweep(iso(now()));
       const {limit='25',...filters} = query(url,['device_id','incident_id','limit']);
       check(Object.values(filters).every(valid));
       const rows = [...operations.values()].reverse().filter(op=>
         Object.entries(filters).every(([k,v])=>op.proposal[k]===v));
       return send(res,200,{operations:rows.slice(0,number(limit,1,100))});
     }
-    const op = operations.get(id);
-    found(op);
-    const events = journals.get(id);
+
     if (resource==='stream') {
       const {after='0'} = query(url,['after']);
       let cursor = number(req.headers['last-event-id'] ?? after);
+      const op = operations.get(id);
+      found(op);
+      const events = journals.get(id);
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store'});
+      res.setTimeout?.(12000, () => res.destroy());
       const step = () => {
         if (!authorized()) return res.end();
-        sweep(iso(now()));
+        sweep(iso(now()), [op]);
         for (const event of events.slice(cursor)) {
           cursor = event.sequence;
-          res.write('id: '+cursor+'\ndata: '+JSON.stringify(event)+'\n\n');
+          if (!res.write('id: '+cursor+'\ndata: '+JSON.stringify(event)+'\n\n')) return res.destroy();
         }
-        res.write(': heartbeat\n\n');
+        if (!res.write(': heartbeat\n\n')) res.destroy();
       };
       step();
-      return interval(res,step,500);
+      if (!res.destroyed && !res.writableEnded) interval(res,step,500);
+      return;
     }
     check(!resource && !url.search);
-    send(res,200,{...op,events});
+    const op = operations.get(id);
+    found(op);
+    sweep(iso(now()), [op]);
+    send(res,200,{...op,events:journals.get(id)});
   };
 }

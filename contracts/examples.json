@@ -981,6 +981,40 @@
     "valid": false
   },
   {
+    "name": "revoke unused approval",
+    "schema": "DeviceActionRequest",
+    "value": {
+      "action_id": "withdraw",
+      "action": "revoke",
+      "expected_revision": 3
+    },
+    "valid": true
+  },
+  {
+    "name": "insufficient observation stays private",
+    "schema": "DeviceVerification",
+    "value": {
+      "expected": {"indicator": "green"},
+      "observed": null,
+      "readback": null,
+      "result": "unknown",
+      "reason": "insufficient"
+    },
+    "valid": true
+  },
+  {
+    "name": "verification requires observation and readback",
+    "schema": "DeviceVerification",
+    "value": {
+      "expected": {"indicator": "green"},
+      "observed": null,
+      "readback": null,
+      "result": "verified",
+      "reason": "match"
+    },
+    "valid": false
+  },
+  {
     "name": "explicit dispatch",
     "schema": "DeviceActionRequest",
     "value": {
