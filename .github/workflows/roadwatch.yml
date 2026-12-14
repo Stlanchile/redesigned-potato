@@ -36,6 +36,9 @@ jobs:
         shell: bash
         run: |
           source scripts/ci-setup.sh "$GROUP"
+          if [[ $GROUP != backend ]]; then
+            source scripts/ci-electron.sh
+          fi
           report="$RUNNER_TEMP/$GROUP.json"
           "$PYTHON" -m scripts.check --group "$GROUP" --expected-revision "$GITHUB_SHA" --report "$report"
           "$PYTHON" -m scripts.ci_report "$GROUP" "$report"

@@ -167,7 +167,7 @@ def completion(command, folder):
 
 def validate_completion(command, evidence):
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 222 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 224 if 'discover' in command else 1)
     if command == MOCK:
         test_count(evidence.get('node', {}), 'node', 24)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
@@ -278,7 +278,10 @@ def run(checks, dry_run, path=None, expected=None):
                     if command == BUILD:
                         report['build_digest'] = build(env, row)
                     else:
-                        row['exit_code'] = subprocess.call(invocation, cwd=ROOT, env=env)
+                        child_env = env
+                        if command[0] == BROWSER[0] and 'RW_ELECTRON_HELPER' in os.environ:
+                            child_env = env | {'RW_ELECTRON_HELPER': os.environ['RW_ELECTRON_HELPER']}
+                        row['exit_code'] = subprocess.call(invocation, cwd=ROOT, env=child_env)
                     code = row['exit_code']
                     if code in (-signal.SIGINT, -signal.SIGTERM, 130, 143):
                         raise KeyboardInterrupt

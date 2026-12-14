@@ -173,7 +173,7 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=222, executed=222, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=224, executed=224, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
             (check.MOCK, 'node', dict(tests=24, passed=24, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
@@ -210,7 +210,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=222, executed=222, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=224, executed=224, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))
@@ -233,3 +233,45 @@ class Sample(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Failed groups: backend frontend integration', result.stderr)
         self.assertEqual(len(list(self.root.glob('*/*.log'))), 3)
+
+    def test_sandbox_setup_rejects_wrong_runner_and_tampered_helper(self):
+        # No elevated commands in this test. Simulate the runner with a private directory.
+        setup = r'''
+            sudo() {
+                [[ $1 == -n ]] || return 1
+                shift
+                echo "$@" >> "$TRACE"
+                case "$1" in
+                    mktemp) mktemp -d "$TMPDIR/helper.XXXXXXXXXX" ;;
+                    tee|rm|rmdir) command "$@" ;;
+                    chmod) [[ $2 != 4755 ]] ;;
+                    *) return 1 ;;
+                esac
+            }
+            unzip() { printf 'wrong helper'; }
+            source scripts/ci-electron.sh
+        '''
+        trace = self.root / 'commands'
+        env = dict(GITHUB_ACTIONS='true', RUNNER_ENVIRONMENT='github-hosted', GROUP='frontend',
+                   ELECTRON_ARCHIVE=__file__, TMPDIR=str(self.root), TRACE=str(trace))
+        for override in (dict(GITHUB_ACTIONS='false'), dict(RUNNER_ENVIRONMENT='self-hosted'),
+                         dict(GROUP='backend'), {}):
+            result = subprocess.run(['bash', '-c', setup], cwd=check.ROOT, env=env | override,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            if override or os.geteuid() == 0:
+                self.assertFalse(trace.exists())
+            else:
+                self.assertIn('FAILED', result.stdout)
+                self.assertNotIn('chmod 4755', trace.read_text())
+                self.assertFalse(list(self.root.glob('helper.*')))
+
+    def test_sandbox_helper_is_forwarded_only_to_browser(self):
+        helper = '/usr/lib/roadwatch-0123456789/chrome-sandbox'
+        with patch.dict(os.environ, RW_ELECTRON_HELPER=helper, ELECTRON_ARCHIVE='fixture.zip'), \
+                patch.object(check.subprocess, 'call', side_effect=[0, 1]) as call:
+            self.assertEqual(check.run([['true'], check.BROWSER], False, self.report), 1)
+        first, second = call.call_args_list
+        self.assertNotIn('RW_ELECTRON_HELPER', first.kwargs['env'])
+        self.assertEqual(second.kwargs['env']['RW_ELECTRON_HELPER'], helper)
+        self.assertEqual(json.loads(self.report.read_text())['checks'][1]['status'], 'failed')

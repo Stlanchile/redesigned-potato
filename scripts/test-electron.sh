@@ -12,6 +12,16 @@ else
     curl -fsSL "https://github.com/electron/electron/releases/download/v45.7.0/$archive" -o "$tmp/$archive"
 fi
 (cd "$tmp" && echo "$sha  $archive" | sha256sum --check && unzip -q "$archive")
+if [[ -v RW_ELECTRON_HELPER ]]; then
+    helper=$RW_ELECTRON_HELPER
+    [[ $helper =~ ^/usr/lib/roadwatch-[[:alnum:]]{10}/chrome-sandbox$ ]]
+    [[ $(realpath -e "$helper") == "$helper" ]]
+    [[ $(stat -c '%u:%g:%a' "${helper%/*}") == 0:0:755 ]]
+    [[ $(stat -c '%u:%g:%a' "$helper") == 0:0:4755 && -x $helper ]]
+    cmp "$tmp/chrome-sandbox" "$helper"
+    ln -sfT "$helper" "$tmp/chrome-sandbox"
+    echo 'Verified protected Electron sandbox helper'
+fi
 export PYTHON="${PYTHON:-$PWD/.venv/bin/python}"
 run_suite() {
     xvfb-run -a -s '-screen 0 2200x1300x24' "$tmp/electron" --disable-gpu "$@"

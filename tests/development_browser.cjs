@@ -27,8 +27,13 @@ async function run(mock) {
     const [url] = await Promise.race([once(lines,'line'), stopped.then(()=>{throw Error('Fixture failed');})]);
     const failures = [];
     win = new BrowserWindow({width:1360,height:880,useContentSize:true,
-      webPreferences:{partition:mock?'mock':'session',backgroundThrottling:false}});
+      webPreferences:{partition:mock?'mock':'session',backgroundThrottling:false,
+        preload:path.join(__dirname, 'sandbox_preload.cjs')}});
     const web = win.webContents;
+    const sandboxChecks = [];
+    web.on('ipc-message', (_event, channel, enabled) => {
+      if(channel === 'roadwatch-sandbox') sandboxChecks.push(enabled);
+    });
     web.session.webRequest.onBeforeRequest(({url:target}, done) => {
       const parsed = new URL(target);
       const blocked = ['http:','https:','ws:','wss:'].includes(parsed.protocol) && parsed.host!==new URL(url).host;
@@ -110,6 +115,9 @@ async function run(mock) {
     const ids = await js("[...document.querySelectorAll('.rw-message-item')].map(el=>el.id)");
     assert(ids.length>3);
     assert.equal(new Set(ids).size,ids.length);
+    assert(sandboxChecks.length > 0 && sandboxChecks.every(value => value === true),
+      'Expected a sandboxed Electron renderer');
+    console.log('Electron renderer sandbox verified');
     assert.deepEqual(failures,[]);
     console.log((mock?'Node-only mock':'Python session proxy')+' dashboard, Live, map, capture, approvals and narrow layouts passed');
   } finally {

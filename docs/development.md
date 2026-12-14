@@ -93,3 +93,5 @@ SOURCE="$SOURCE" REV="$REV" bash scripts/reproduce.sh
 脚本打印临时证据目录，为每组创建独立的完整克隆，在指定提交上分离 HEAD。每组单独执行 `source scripts/ci-setup.sh "$group"` 和 `"$PYTHON" -m scripts.check --group "$group" --expected-revision "$REV" --report "$evidence/$group.json"`。每组保留日志，准备失败时可能没有报告。某组失败仍执行其余组，最后列出所有失败组并返回非零状态。三个报告均通过后再比较构建摘要。组合验收另用第四个干净克隆，按 integration 准备依赖，改用 `--all` 并将报告写到克隆外。
 
 准备脚本按组安装哈希锁定的二进制轮包，校验 npm 12.0.1 的 SHA-512，执行锁文件安装并校验 Electron 45.7.0。测试阶段使用隔离环境和回环服务。构建摘要按路径排序，逐一写入相对路径和文件内容，两者均以八字节大端长度开头。记录三份报告、版本、提交和摘要，禁止上传数据库、原始评测、浏览器目录和可执行产物。托管复验仍须验证 SHA-256 检出、PR 合并提交、Electron 沙箱及历史恢复。
+
+GitHub 托管的前端和集成作业在校验 Electron 压缩包后加载 `scripts/ci-electron.sh`。普通用户解压沙箱助手，作业通过非交互式 sudo 将副本写入 root 独占的临时目录，单独核对副本的 SHA-256 后才设置 4755 权限。启动器检查路径、所有者、权限和文件内容，再将 Electron 旁的助手链接到该副本。作业退出时清理副本和目录。Electron 始终以普通用户运行，开发浏览器流程检查渲染进程的 `process.sandboxed`。本地复验使用系统已有的沙箱支持，无需加载托管脚本。若沙箱不可用，保留失败记录，禁止关闭沙箱。
