@@ -205,6 +205,9 @@ test('Swarm cuts and resumes SSE, checks human gates and completes with syntheti
 test('mission handoff, stale receipts, managed evidence scope, report, and follow-ups', async () => {
   const {get, post} = client();
   const catalog = (await get('/api/missions/catalog')).json();
+  assert.deepEqual(catalog.categories, (await get('/api/evidence')).json().categories);
+  assert.equal(Object.keys(catalog.categories).length, 13);
+  assert.equal(Object.keys(catalog.categories).at(-1), 'other');
   assert(catalog.targets.some(target => target.target_id === 'P02-LIN'));
   const ids = ['P02-LIN', 'P03'];
   const plan = {mode: 'exercise', title: '模拟巡检', targets: ids.map(target_id => ({target_id, requirement: '记录观察'})),
@@ -241,6 +244,11 @@ test('mission handoff, stale receipts, managed evidence scope, report, and follo
   assert.equal((await post(url + '/actions', action(acknowledged, 'feedback', [supplementary.evidence_id]))).status, 202);
   const history = (await get(mid + '/history?target_id=' + ids[0])).json();
   assert.equal(history.recurrence.occurrences, 1);
+  const stream = await get(url + '/stream?after=4', {streaming: true});
+  const historyEvent = frames(stream).find(e => e.type === 'tool.completed' && e.payload.tool === 'mission.history');
+  stream.close();
+  assert.deepEqual(historyEvent.payload.data.recurrence, history.recurrence);
+  assert.deepEqual(historyEvent.payload.data.observations, []);
   assert.equal((await get(mid + '/report')).status, 404);
   await mutate('actions', {action: 'close', reason: '漏检目标待补查'});
   const report = (await get(mid + '/report')).json();

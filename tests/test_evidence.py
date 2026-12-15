@@ -50,6 +50,25 @@ class EvidenceTests(unittest.TestCase):
     def listing(self, server):
         return self.request(server, '/api/evidence')[2]['evidence']
 
+    def test_catalog_and_report_round_trip(self):
+        with self.fixture() as (_, server, _):
+            categories = self.request(server, '/api/evidence')[2]['categories']
+            schemas = json.loads((Path(__file__).parents[1] / 'contracts/openapi.json').read_text())['components']['schemas']
+            self.assertEqual(list(categories), schemas['AnomalyCategory']['enum'])
+            self.assertEqual(len(categories), 13)
+            self.assertEqual(list(categories)[-1], 'other')
+            for code, label in categories.items():
+                with self.subTest(category=code):
+                    ref = self.capture(server)[2]['evidence_id']
+                    path = '/api/evidence/' + ref
+                    values = dict(REPORT, category=code)
+                    self.assertEqual(self.request(server, path, 'PATCH', values)[0], 200)
+                    self.assertEqual(self.request(server, path)[2]['category'], code)
+                    status, _, body = self.request(server, '/api/events', 'POST', dict(values, evidence_id=ref))
+                    self.assertEqual(status, 201)
+                    self.assertEqual(body['event']['category_label'], label)
+                    self.assertEqual(self.request(server, path)[2]['event_id'], body['id'])
+
     def test_original_jpeg_and_png_and_provenance(self):
         for scenario, payload, mime, extension in (('jpeg', JPEG, 'image/jpeg', '.jpg'),
                                                    ('png', PNG, 'image/png', '.png')):

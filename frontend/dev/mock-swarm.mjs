@@ -76,9 +76,8 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
       tool(s, 'sensor.electricity', 'sense', 'unavailable', '本点位没有模拟电气观测', {observations: []});
     }
     emit(s, 'agent.completed', {agent: 'sense'});
-    if (s.mission_binding) tool(s, 'mission.history', 'analysis', 'success', '合成任务记录', {
-      historical: true, observations: [], outstanding_work: false, outstanding_follow_up: false,
-    });
+    if (s.mission_binding) tool(s, 'mission.history', 'analysis', 'success', '合成任务记录',
+      missions.agentHistory(s.mission_binding));
     tool(s, 'incident.history', 'analysis', 'empty', '无匹配的历史事件', {count: 0});
     if (s.mission_binding) return draft(s);
     tool(s, 'photo.request', 'analysis', 'success', '需要人工补拍', {waiting_evidence: true});
@@ -275,8 +274,12 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     if (!res.writableEnded) interval(res, flush, 250);
   }
 
-  function getSession(incidentId) {
+  function getSession(incidentId, cutoff) {
     const result = [...sessions.values()].findLast(item => item.incident_id === incidentId);
+    if (cutoff) {
+      const order = result?.events.findLast(e => e.type.startsWith('workorder.') && e.timestamp <= cutoff);
+      return order ? {work_order: order.payload} : null;
+    }
     return result ? snapshot(result) : null;
   }
 

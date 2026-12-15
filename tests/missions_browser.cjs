@@ -91,7 +91,7 @@ async function run() {
       assert.equal(await js(el('[name=note]')+'.value'),note);
     }
     if (abnormal) {
-      await set('[name=category]','lining_crack');
+      await set('[name=category]','electrical_anomaly');
       await click('[data-camera=capture]');
       await wait('!!document.querySelector(".im-photos img")?.naturalWidth');
       assert.equal(await js(el('[name=note]')+'.value'),note);
@@ -143,7 +143,7 @@ async function run() {
     await click('[data-history] summary');
     await click('[data-im-form=compare] [type=submit]');
     await wait('document.querySelectorAll(".im-pair img").length===2 && [...document.querySelectorAll(".im-pair img")].every(i=>i.naturalWidth)');
-    assert.match(await js('document.querySelector(".im-history").innerText'),/重复出现.*2 次.*2 个任务/);
+    assert.match(await js('document.querySelector(".im-history").innerText'),/重复出现.*电气异常.*2 次.*2 个任务/);
     assert.match(await js('document.querySelector(".im-history").innerText'),/图像内容相同/);
     await layouts('compare','.im-pair,.inspection-missions');
     const mid=await js('document.querySelector("[name=mission]").value');
@@ -156,17 +156,19 @@ async function run() {
     await wait('document.querySelectorAll("[data-launch]").length===1');
     await click('[data-pick="P03"]');
     await js('document.querySelector("[name=supersedes]").selectedIndex=1');
-    await set('[name=category]','lining_crack');
+    await set('[name=category]','electrical_anomaly');
     await set('[name=note]','排水沟复查 · 更正说明');
     await click('[data-im-form=observe] [type=submit]');
     await idle();
     await close('末段暂不可达');
     await click('[data-report] summary');
     await wait('document.querySelector("[data-report]").innerText.includes("SHA-256")');
+    assert.match(await js('document.querySelector("[data-report]").innerText'), /电气异常/);
     await layouts('report','.inspection-missions,[data-report]');
     await click('[data-launch]');
     await wait('!!document.querySelector(".rw-mission-toggle") && !!document.querySelector("[data-tool=\'mission.history\']")');
     await wait('document.querySelector(".rw-mission-toggle").textContent.includes("3/4")');
+    await wait(`document.querySelector('[data-tool="mission.history"]').textContent.includes("电气异常")`);
     await layouts('workspace','.rw-header,.rw-camera,.rw-map,.rw-live');
     await command('审批');
     await command('签收');
@@ -177,12 +179,14 @@ async function run() {
     await command('确认验收');
     await wait('document.querySelector(".rw-action-bar").textContent.includes("查看验收报告")');
     await click('.rw-mission-toggle');
+    await wait('document.querySelector(".rw-mission-dialog").innerText.includes("电气异常")');
     await wait('!!document.querySelector(".rw-mission-dialog a[href*=report]")');
     assert.match(await js('document.querySelector(".rw-mission-dialog").innerText'),/原观察已更正/);
     await layouts('dialog','.rw-mission-dialog,.rw-mission-item');
     await click('.rw-mission-dialog a[href*="session="]');
     await wait('location.search.includes('+JSON.stringify(firstSession)+') && !document.querySelector(".rw-mission-dialog[open]") && !!document.querySelector(".rw-mission-toggle")');
     await click('.rw-mission-toggle');
+    await wait('document.querySelector(".rw-mission-dialog").innerText.includes("电气异常")');
     await wait('document.querySelector(".rw-mission-dialog").innerText.includes("先前巡检记录")');
     await click('.rw-mission-dialog a[href*=report]');
     await wait('document.querySelector("[data-report][open]")?.innerText.includes("SHA-256")');

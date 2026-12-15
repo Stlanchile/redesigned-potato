@@ -10,6 +10,14 @@
 
 [examples.json](examples.json) contains synthetic values for positive and negative schema checks. Each entry names a component schema and gives the expected validity. Use these examples with HTTP scenarios to verify the deployment’s authorization and state transitions. Response schemas permit compatible additive fields. Request schemas restrict fields where the server rejects additional input.
 
+## Inspection categories
+
+`AnomalyCategory` defines the 13 stable codes shared by evidence, observations, history and mission bindings.
+Read the Chinese labels from `categories` in the evidence list or mission catalog. A draft may leave the
+category empty. Reports and abnormal observations require a valid code. Normal observations omit the
+category or use `null`. A knowledge document's `scope.categories` matches inspection codes exactly.
+Its own document category uses the separate knowledge vocabulary.
+
 ## Stream and image validation
 
 - Swarm SSE uses a numerical `id` and one `data` JSON envelope per blank-line-delimited frame. Apply `SseEvent` to each data value and compare the frame ID, `sequence`, `event_id` and requested session. The idle `: heartbeat` comment has no cursor. On reconnect, pass the last consumed sequence and check the next sequence. In a full replay, every modern `tool.started` needs one terminal event with the same `call_id` and attribution. A pre-dispatch `tool.rejected` has its own call ID and no start. Interrupted calls close with `tool.failed`. Pre-registry tool records can omit the call ID and legacy knowledge responses can omit the contract marker.

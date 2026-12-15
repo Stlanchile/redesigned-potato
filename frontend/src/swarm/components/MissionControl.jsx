@@ -1,3 +1,4 @@
+import {useInspectionLabel} from '../InspectionCategories';
 import {useEffect, useRef, useState} from 'react';
 import {GlassButton} from '@/components/liquid-glass/glass-button';
 import {workLabels} from '../adapters/spatialReplay';
@@ -27,6 +28,7 @@ export function MissionControl({session, onSelect, busy}) {
   const {mission_id:mid, target_id:target, observation_id:oid} = session.mission_binding;
   const [mission,setMission] = useState(null);
   const [open,setOpen] = useState(false);
+  const label = useInspectionLabel();
   const [past,setPast] = useState(null);
   const [report,setReport] = useState(null);
   const [error,setError] = useState('');
@@ -89,13 +91,13 @@ export function MissionControl({session, onSelect, busy}) {
               if (!busy) {dialog.current.close();onSelect(i.session_id);}
             }}>切换事件 ↗</a> : <a href={href+'#tunnel'}>前往任务启动会话 ↗</a>}
         </div>)}
-        <h3>{target} · 历史观察</h3>
+        <h3>{target} · {label(session.mission_binding.category)} · 历史观察</h3>
         {mission.observations.some(o=>o.observation_id===oid && o.superseded_by) &&
           <p>本事件的原观察已更正。请返回任务查看更正记录。</p>}
         {recurrence && <p>30 天内{recurrence.recurring?'重复出现':'未达到重复条件'} · {recurrence.occurrences} 次 /
           {' '}{recurrence.distinct_missions} 个任务（含本次） · {recurrence.dates.join('、')}</p>}
         {past && (past.observations.length ? past.observations.map(o=><div className="rw-mission-item" key={o.observation_id}>
-          <b>{date(o.observed_at)} · {o.result==='normal'?'正常':'异常'} · {o.title}</b><p>{o.note}</p>
+          <b>{date(o.observed_at)} · {o.result==='normal'?'正常':label(o.category) || '异常'} · {o.title}</b><p>{o.note}</p>
         </div>) : <p>暂无同目标历史记录。</p>)}
         <h3>待复检 · {pending.length}</h3>
         {pending.map(f=><p key={f.follow_up_id}>{f.target_id} · {reasons[f.reason]} · {date(f.created_at)}</p>)}

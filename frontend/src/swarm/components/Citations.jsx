@@ -1,3 +1,4 @@
+import {useInspectionLabel} from '../InspectionCategories';
 import {useState} from 'react';
 import {GlassButton} from '@/components/liquid-glass/glass-button';
 import {Disclosure} from './Artifacts';
@@ -11,11 +12,12 @@ const warnings = {withdrawn:'本版已撤回', superseded:'本版已被替代', 
 const scopes = {asset_ids:'设备', locations:'点位', categories:'巡检类别', spatial_ids:'空间关联'};
 
 function Citation({hit, match}) {
+  const label = useInspectionLabel();
   const [current, setCurrent] = useState('');
   const [busy, setBusy] = useState(false);
   const version = hit.document_id + '@' + hit.version;
   const scope = hit.scope?.all ? '通用' : Object.entries(hit.scope || {})
-    .map(([key, values]) => scopes[key] + ' ' + values.join('、')).join(' · ');
+    .map(([key, values]) => scopes[key] + ' ' + (key === 'categories' ? values.map(label) : values).join('、')).join(' · ');
   async function check() {
     setBusy(true);
     try {

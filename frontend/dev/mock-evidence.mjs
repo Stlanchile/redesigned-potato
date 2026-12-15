@@ -8,7 +8,13 @@ export const evidenceId = /^EV-[0-9A-F]{32}$/;
 export const categories = {
   lining_crack: '衬砌裂缝', water_leak: '渗漏水', lining_damage: '衬砌破损',
   road_obstacle: '路面障碍物', fire_facility: '消防设施异常', lighting: '照明设施异常',
-  evacuation_passage: '疏散通道异常', other: '其他异常',
+  evacuation_passage: '疏散通道异常',
+  environment_anomaly: '环境异常',
+  equipment_overtemperature: '设备温度异常',
+  electrical_anomaly: '电气异常',
+  meter_reading_anomaly: '仪表读数异常',
+  indicator_anomaly: '机柜指示灯异常',
+  other: '其他异常',
 };
 export const risks = {unassessed: '未评估', low: '低', medium: '中', high: '高'};
 const annotationSizes = {mission_id: 100, inspection_point_id: 100, category: 32,

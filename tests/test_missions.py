@@ -34,6 +34,89 @@ class Lifecycle(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.s = Scenario(self.root, JPEG)
 
+    def test_category_recurrence_by_exact_target_and_day(self):
+        s = self.s
+        target = 'P04-SENSOR'
+        s.now = '2026-11-01T00:00:00.000Z'
+        s.start(target)
+        for key in ('P04', 'P04-CAB', target):
+            s.observe(key, 'electrical_anomaly')
+        for category in ('lighting', 'environment_anomaly', 'other'):
+            s.observe(target, category)
+        s.now = '2026-11-02T00:00:00.000Z'
+        s.start(target)
+        for category, count in [('electrical_anomaly', 2), ('equipment_overtemperature', 1),
+                                ('indicator_anomaly', 1), ('meter_reading_anomaly', 1),
+                                ('environment_anomaly', 2), ('other', None), (None, None)]:
+            with self.subTest(category=category):
+                obs = s.observe(target, category)
+                data = s.service.read(s.mid, 'history', target_id=target, observation_id=obs['observation_id'])
+                self.assertEqual(len(data['observations']), 4)
+                if count is None:
+                    self.assertIsNone(data['recurrence'])
+                else:
+                    self.assertEqual(data['recurrence'], dict(category=category, recurring=count > 1,
+                        occurrences=count, distinct_missions=count, days=30,
+                        dates=['2026-11-01', '2026-11-02'][-count:]))
+
+    def test_history_source_and_catalog_isolation_after_restart(self):
+        s = self.s
+        s.start()
+        s.observe()
+        with s.store._db(write=True) as db:
+            db.execute("UPDATE missions_v1 SET catalog_version='previous' WHERE mission_id=?", (s.mid,))
+        s.start()
+        s.observe()
+        with s.store._db(write=True) as db:
+            db.execute("UPDATE mission_observations_v1 SET provenance='field' WHERE mission_id=?", (s.mid,))
+        s.now = CURRENT
+        s.start()
+        s.observe()
+        reopened = Missions(EvidenceStore(s.store.root), s.settings)
+        history = reopened.read(s.mid, 'history', target_id=KEY)
+        self.assertEqual(history['observations'], [])
+        self.assertEqual(history['recurrence']['occurrences'], 1)
+
+    def test_window_pagination_and_agent_projection(self):
+        from types import SimpleNamespace
+        from roadwatch_missions.store import binding
+
+        s = self.s
+        s.now = '2026-11-02T00:00:00.000Z'
+        s.start()
+        code = 'indicator_anomaly'
+        s.observe(category=code, observed_at='2026-11-01T23:59:59.999Z')
+        photos = [s.send('captures', target_id=KEY)['evidence_id'] for _ in range(2)]
+        s.observe(category=code, evidence_ids=photos)
+        s.observe(category=code)
+        s.now = '2026-11-03T00:00:00.000Z'
+        for _ in range(50):
+            s.observe(category='lighting')
+        s.now = '2026-12-02T00:00:00.000Z'
+        s.start()
+        s.observe(category=code)
+        ref = s.send('captures', target_id=KEY)['evidence_id']
+        oid = s.observe(category=code, evidence_ids=[ref])['observation_id']
+        event = s.send('incidents', observation_id=oid, evidence_id=ref, risk_level='low')['event_id']
+        params = dict(target_id=KEY, observation_id=oid)
+        first, last = [s.service.read(s.mid, 'history', offset=n, **params) for n in (0, 50)]
+        self.assertTrue(first['has_more'])
+        self.assertFalse(last['has_more'])
+        self.assertEqual([len(page['observations']) for page in (first, last)], [50, 3])
+        self.assertEqual(first['recurrence'], last['recurrence'])
+        self.assertEqual(first['recurrence'], dict(recurring=True, category=code, occurrences=3,
+            distinct_missions=2, dates=['2026-11-02', '2026-12-02'], days=30))
+        with s.store._db() as db:
+            record = binding(db, event)
+        state = dict(mission_binding=record, location=KEY, incident_id=event, evidence_id=ref,
+                     robot_id=s.config.robot_id, fixture=True)
+        summary = agent_history(SimpleNamespace(path=s.service.operations, evidence=s.store), state)
+        self.assertTrue(summary['truncated'])
+        self.assertEqual(summary['recurrence'], first['recurrence'])
+        self.assertEqual(summary['observations'], [dict(date='2026-11-03', result='abnormal', category='lighting')] * 12)
+        self.assertNotIn('private inspection note', str(summary))
+        self.assertNotIn(ref, str(summary))
+
     def test_close_requires_readable_existing_journal(self):
         s = self.s
         s.start()

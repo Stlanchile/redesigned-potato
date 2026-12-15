@@ -141,6 +141,11 @@
         '<button class="teal" type="submit">保存计划</button></form>');
     }
 
+    function categoryLabel(mode, code) {
+      const labels = catalogs[mode].categories;
+      return Object.hasOwn(labels, code) ? labels[code] : code || '正常';
+    }
+
     function observationForm() {
       const available = mission.evidence.filter(p=>p.target_id===target && !p.observation_id);
       const corrections = mission.observations.filter(o=>o.target_id===target && !o.superseded_by);
@@ -161,7 +166,7 @@
     function observation(o) {
       const files = mission.evidence.filter(p=>p.observation_id===o.observation_id && p.purpose==='observation');
       const canReport = selected() && !o.superseded_by && o.result==='abnormal';
-      return line('<b>'+esc(o.target_id)+' · '+esc(catalogs[mission.mode].categories[o.category] || '正常')+
+      return line('<b>'+esc(o.target_id)+' · '+esc(categoryLabel(mission.mode, o.category))+
         (o.superseded_by?' · 已更正':o.supersedes?' · 更正记录':'')+'</b> · '+time(o.observed_at)+
         '<p>'+esc(o.note)+'</p><small>登记 '+time(o.recorded_at)+' · '+esc(o.operator)+'</small>'+
         files.map(p=>row('<a href="'+esc(p.image_url)+'" target="_blank" rel="noopener">查看原图 · '+esc(p.evidence_id.slice(-8))+'</a>'+
@@ -230,7 +235,7 @@
       panel.querySelector('div').innerHTML = '<h3>'+esc(m.title)+' · 覆盖 '+m.coverage.covered+'/'+m.coverage.planned+
         '</h3><p>生成 '+time(m.generated_at)+' · 隐患消除未核实</p><p>漏检 '+esc(m.missed_targets.join('、') || '无')+
         ' '+esc(m.reason)+'</p>'+m.observations.map(o=>line(esc(o.target_id)+' · '+time(o.observed_at)+' · '+
-          esc(catalogs[m.mode].categories[o.category] || '正常')+(o.superseded_by?'（已更正）':'')+' · '+esc(o.note))).join('')+
+          esc(categoryLabel(m.mode, o.category))+(o.superseded_by?'（已更正）':'')+' · '+esc(o.note))).join('')+
         m.incidents.map(i=>line(esc(i.event_id)+' · '+esc(orderState(i))+' · '+esc(i.report?.report_id || '暂无事件报告'))).join('')+
         '<p>结束时待复检 '+m.follow_ups.length+' 项</p><small>SHA-256 · '+esc(sha256)+'</small>'+
         '<a href="'+base+'/'+m.mission_id+'/report" target="_blank" rel="noopener">查看完整快照与来源引用 ↗</a>';
@@ -255,11 +260,11 @@
         '<form data-im-form="compare"><label>本次原图<select name="current">'+options(photos.map(p=>[p.evidence_id,photoLabel(p)]))+
         '</select></label><label>历史原图<select name="previous">'+options(previous.map(p=>[p.evidence_id,photoLabel(p)]))+
         '</select></label><button type="submit">对照原图</button></form><div data-pair></div>':'';
-      area.innerHTML=selectReference+(r?'<p><b>'+(r.recurring?'30 天内重复出现':'未达到重复条件')+'</b> · '+esc(catalogs[mission.mode].categories[r.category])+
+      area.innerHTML=selectReference+(r?'<p><b>'+(r.recurring?'30 天内重复出现':'未达到重复条件')+'</b> · '+esc(categoryLabel(mission.mode, r.category))+
         ' · '+r.occurrences+' 次 / '+r.distinct_missions+' 个任务（含本次）<br>UTC 日期 · '+esc(r.dates.join('、'))+'</p>':'')+
         '<small>截至 '+time(data.reference_time)+' · 同一目标和来源。历史记录不能证明当前状态。</small>'+
         compare+(data.observations.map(o=>line('<b>'+esc(o.title)+'</b> · '+time(o.observed_at)+' · '+
-          esc(catalogs[mission.mode].categories[o.category] || '正常')+'<p>'+esc(o.note)+'</p><small>登记 '+time(o.recorded_at)+
+          esc(categoryLabel(mission.mode, o.category))+'<p>'+esc(o.note)+'</p><small>登记 '+time(o.recorded_at)+
           ' · '+modes[o.provenance]+'</small>')).join('') || '<p>暂无可用历史观察。</p>')+
         row((offset ? button('previous','上一页'):'')+(data.has_more?button('next','下一页'):''));
     }

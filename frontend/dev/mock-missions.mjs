@@ -63,7 +63,7 @@ export function makeMissions(evidence, makeId, stamp) {
       if (!record) continue;
       const observation = mission.observations.find(o => o.observation_id === record.observation_id);
       if (currentOnly && observation.superseded_by) return null;
-      return {mission_id: mission.mission_id, mode: mission.mode, catalog_version,
+      return {mission_id: mission.mission_id, mode: mission.mode, catalog_version: mission.catalog_version,
         target_id: observation.target_id, observation_id: observation.observation_id,
         observed_at: observation.observed_at, category: observation.category, evidence_id: record.evidence_id};
     }
@@ -75,7 +75,7 @@ export function makeMissions(evidence, makeId, stamp) {
   }
 
   function publicMission(mission) {
-    const {mission_id, title, mode, status, created_at, activated_at, ended_at, revision} = mission;
+    const {mission_id, title, mode, catalog_version, status, created_at, activated_at, ended_at, revision} = mission;
     return {mission_id, title, mode, catalog_version, status, created_at, activated_at, ended_at, revision,
       operator, coverage: coverage(mission)};
   }
@@ -142,7 +142,7 @@ export function makeMissions(evidence, makeId, stamp) {
   function addFollowUp(mission, target_id, reason, at, observation_id = null, event_id = null, order_id = null) {
     const follow_up_id = makeId('FU');
     followUps.set(follow_up_id, {follow_up_id, mission_id: mission.mission_id, target_id, reason,
-      created_at: at, observation_id, event_id, order_id, mode: mission.mode, catalog_version, links: [],
+      created_at: at, observation_id, event_id, order_id, mode: mission.mode, catalog_version: mission.catalog_version, links: [],
       reviewed_at: null, reviewed_observation_id: null, outcome: null, reviewer: null});
   }
 
@@ -170,6 +170,48 @@ export function makeMissions(evidence, makeId, stamp) {
     return {report_sha256: sha256};
   }
 
+  function historyScope(mission, target_id, current) {
+    const reference_time = current?.observed_at ?? new Date().toISOString();
+    const sameScope = item => item.mission_id !== mission.mission_id && item.mode === mission.mode &&
+      item.catalog_version === mission.catalog_version;
+    const prior = [...missions.values()].filter(sameScope)
+      .flatMap(item => {
+        const corrected = new Set(item.observations.filter(o => o.supersedes && o.recorded_at <= reference_time)
+          .map(o => o.supersedes));
+        return item.observations.filter(o => o.target_id === target_id && o.provenance === mission.mode &&
+          o.observed_at <= reference_time && o.recorded_at <= reference_time && !corrected.has(o.observation_id))
+          .map(o => ({...o, title: item.title, superseded_by: null}));
+      }).sort(newestObservation);
+    const recent = prior.filter(item => Date.parse(reference_time) - Date.parse(item.observed_at) <= 30 * 86400_000);
+    const sameCategory = recent.filter(item => item.result === 'abnormal' && item.category === current?.category);
+    const recurrence = current?.category && current.category !== 'other' ? {
+      recurring: sameCategory.length > 0, category: current.category, occurrences: sameCategory.length + 1,
+      distinct_missions: new Set(sameCategory.map(o => o.mission_id)).size + 1, days: 30,
+      dates: [...new Set([...sameCategory.map(o => o.observed_at.slice(0, 10)), reference_time.slice(0, 10)])].sort(),
+    } : null;
+    return {reference_time, prior, recent, recurrence, sameScope};
+  }
+
+  function agentHistory(record) {
+    const {mission_id, target_id, observed_at} = record;
+    const {recent, recurrence, sameScope} = historyScope(get(mission_id), target_id, record);
+    const ids = new Set(recent.map(o => o.observation_id));
+    const events = [...missions.values()].flatMap(m => m.incidents)
+      .filter(i => ids.has(i.observation_id) && i.reported_at <= observed_at)
+      .sort((a,b) => b.reported_at.localeCompare(a.reported_at));
+    const pending = events.slice(0, 30).some(i => {
+      const order = getSession(i.event_id, observed_at)?.work_order;
+      return order && order.status !== 'resolved';
+    });
+    return {historical: true, recurrence, truncated: recent.length > 12,
+      observations: recent.slice(0, 12).map(({observed_at, result, category}) =>
+        ({date: observed_at.slice(0, 10), result, category})),
+      outstanding_work: pending ? true : events.length > 30 ? null : false,
+      outstanding_follow_up: [...followUps.values()].some(f => sameScope(f) && f.target_id === target_id &&
+        f.created_at <= observed_at && (!f.reviewed_at || f.reviewed_at > observed_at)),
+      hazard_verification: 'unverified'};
+  }
+
   function readHistory(mission, params) {
     const {target_id, observation_id, offset, current_evidence_id, previous_evidence_id} = params;
     getTarget(mission.mode, target_id);
@@ -178,22 +220,7 @@ export function makeMissions(evidence, makeId, stamp) {
     const current = mission.observations.filter(o => o.target_id === target_id && !o.superseded_by &&
       (observation_id === undefined || o.observation_id === observation_id)).sort(newestObservation)[0];
     check(observation_id === undefined || current, '观察不属于此目标或已更正');
-    const reference_time = current?.observed_at ?? new Date().toISOString();
-    const prior = [...missions.values()].filter(item => item !== mission && item.mode === mission.mode)
-      .flatMap(item => {
-        const corrected = new Set(item.observations.filter(o => o.supersedes && o.recorded_at <= reference_time)
-          .map(o => o.supersedes));
-        return item.observations.filter(o => o.target_id === target_id && o.provenance === mission.mode &&
-          o.observed_at <= reference_time && o.recorded_at <= reference_time && !corrected.has(o.observation_id))
-          .map(o => ({...o, title: item.title, superseded_by: null}));
-      }).sort(newestObservation);
-    const sameCategory = prior.filter(item => item.result === 'abnormal' && item.category === current?.category &&
-      Date.parse(reference_time) - Date.parse(item.observed_at) <= 30 * 86400_000);
-    const recurrence = current?.category && current.category !== 'other' ? {
-      recurring: sameCategory.length > 0, category: current.category, occurrences: sameCategory.length + 1,
-      distinct_missions: new Set(sameCategory.map(o => o.mission_id)).size + 1, days: 30,
-      dates: [...new Set([...sameCategory.map(o => o.observed_at.slice(0, 10)), reference_time.slice(0, 10)])].sort(),
-    } : null;
+    const {reference_time, prior, recurrence} = historyScope(mission, target_id, current);
     const observations = prior.slice(start, start + size).map(o => ({
       ...o, evidence: missions.get(o.mission_id).photos.filter(photo => photo.observation_id === o.observation_id &&
         photo.purpose === 'observation').map(photoInfo),
@@ -216,7 +243,7 @@ export function makeMissions(evidence, makeId, stamp) {
       fields(body, ['title', 'mode', 'targets', 'follow_up_ids']);
       const {mode} = body;
       check(['exercise', 'field'].includes(mode), '请选择巡检模式');
-      const mission = {mission_id: makeId('MIS'), title: text(body.title), mode, status: 'planned',
+      const mission = {mission_id: makeId('MIS'), title: text(body.title), mode, catalog_version, status: 'planned',
         created_at: at, activated_at: null, ended_at: null, revision: 0,
         targets: [], observations: [], photos: [], incidents: [], report: null};
       plan(mission, body, true);
@@ -357,5 +384,5 @@ export function makeMissions(evidence, makeId, stamp) {
     return send(res, status, result);
   }
 
-  return {handle, binding, feedbackMatch, setSessionLookup(fn) { getSession = fn; }};
+  return {handle, binding, agentHistory, feedbackMatch, setSessionLookup(fn) { getSession = fn; }};
 }

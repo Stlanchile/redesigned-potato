@@ -17,7 +17,13 @@ EVIDENCE_ID = re.compile(r'EV-[0-9A-F]{32}\Z')
 CATEGORIES = {
     'lining_crack': '衬砌裂缝', 'water_leak': '渗漏水', 'lining_damage': '衬砌破损',
     'road_obstacle': '路面障碍物', 'fire_facility': '消防设施异常', 'lighting': '照明设施异常',
-    'evacuation_passage': '疏散通道异常', 'other': '其他异常',
+    'evacuation_passage': '疏散通道异常',
+    'environment_anomaly': '环境异常',
+    'equipment_overtemperature': '设备温度异常',
+    'electrical_anomaly': '电气异常',
+    'meter_reading_anomaly': '仪表读数异常',
+    'indicator_anomaly': '机柜指示灯异常',
+    'other': '其他异常',
 }
 RISKS = {'unassessed': '未评估', 'low': '低', 'medium': '中', 'high': '高'}
 SCHEMA_PATH = Path(__file__).with_name('evidence_schema.sql')

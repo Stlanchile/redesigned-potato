@@ -76,6 +76,22 @@ class Governance(unittest.TestCase):
                 return
             self.store.transition(key, action, 'operator' if action == 'approve' else 'admin', action)
 
+    def test_reviewed_inspection_scope_is_exact_and_immutable(self):
+        file = self.root / 'meter.md'
+        file.write_text('仪表读数核对')
+        for category in ('environment_anomaly', 'equipment_overtemperature', 'electrical_anomaly',
+                         'meter_reading_anomaly', 'indicator_anomaly'):
+            with self.subTest(category=category):
+                scope = {'categories': [category]}
+                key = self.store.intake(file, dict(self.meta, document_id='ENG-' + category.upper().replace('_', '-'),
+                                                   scope=scope, retain=True), 'importer')
+                self.release(key)
+                before = self.store.inspect(key)
+                hits = self.store.search('仪表读数核对', context=scope)
+                self.assertEqual([hit['scope'] for hit in hits], [scope])
+                self.assertFalse(self.store.search('仪表读数核对', context={'categories': ['lighting']}))
+                self.assertEqual(self.store.inspect(key), before)
+
     def test_import_offsets_permissions_original_integrity_and_immutable_chunks(self):
         file = self.root / 'private.md'
         body = '# 设备\n\n## 复核\n红灯' + '影像' * 900 + '\n\n## 接线\n1.1 实物编号\n1.2 记录\n'

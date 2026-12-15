@@ -101,7 +101,15 @@ export async function journeys(call) {
   await get(sessions+'/'+cancelled.session_id+'/stream?after=0',200,undefined,{streamUntil:'session.cancelled'});
 
   await get(missions);
-  await get(missions+'/catalog?mode=exercise');
+  const {categories} = await get(missions+'/catalog?mode=exercise');
+  assert.deepEqual(categories,(await get('/api/evidence')).categories);
+  assert.deepEqual(Object.entries(categories), [
+    ['lining_crack','衬砌裂缝'], ['water_leak','渗漏水'], ['lining_damage','衬砌破损'],
+    ['road_obstacle','路面障碍物'], ['fire_facility','消防设施异常'], ['lighting','照明设施异常'],
+    ['evacuation_passage','疏散通道异常'], ['environment_anomaly','环境异常'],
+    ['equipment_overtemperature','设备温度异常'], ['electrical_anomaly','电气异常'],
+    ['meter_reading_anomaly','仪表读数异常'], ['indicator_anomaly','机柜指示灯异常'], ['other','其他异常'],
+  ]);
   const target_id = 'P02-LIN';
   const plan = {title:'演练',mode:'exercise',action_id:'plan',expected_revision:0,
     targets:[{target_id,requirement:'核验'}]};
@@ -165,6 +173,42 @@ export async function journeys(call) {
   assert.equal((await post(missions+'/follow-ups',link)).follow_up_id,link.follow_up_id);
   assert.deepEqual(await get(mission+'/report'),closed);
   await post(missions+'/follow-ups',{},400);
+
+  for (const [category,label] of Object.entries(categories).slice(7,-1)) {
+    const values = {...fields,category};
+    const ref = await photo(values);
+    const path = '/api/evidence/'+ref;
+    const invalid = category+'_x';
+    await call('PATCH',path,{category:invalid},400);
+    await post('/api/events',{...values,evidence_id:ref,category:invalid},400);
+    assert.equal((await get(path)).category,category);
+    const reported = await post('/api/events',{...values,evidence_id:ref},201);
+    assert.equal(reported.event.category_label,label);
+    assert(reported.event.title.includes(label));
+    assert.equal((await get(path)).event_id,reported.id);
+
+    const created = await post(missions,{...plan,action_id:'create-'+category},201);
+    const root = missions+'/'+created.mission_id;
+    await post(root+'/actions',{action:'activate',action_id:'start-'+category,expected_revision:1});
+    const frame = await post(root+'/captures',{target_id,action_id:'capture-'+category,expected_revision:2},201,capture);
+    const obs = {target_id,observed_at:new Date().toISOString(),note:'人工检查',result:'abnormal',
+      expected_revision:3,evidence_ids:[frame.evidence_id]};
+    for (const [n,bad] of [{category:invalid},{},{result:'normal',category}].entries()) {
+      await post(root+'/observations',{...obs,...bad,action_id:'bad-'+n+'-'+category},400);
+    }
+    const {observation_id} = await post(root+'/observations',{...obs,category,action_id:'observe-'+category},201);
+    const {event_id} = await post(root+'/incidents',{observation_id,evidence_id:frame.evidence_id,
+      risk_level:'low',action_id:'report-'+category,expected_revision:4},201);
+    assert.equal((await get(root)).observations[0].category,category);
+    const history = await get(root+'/history?target_id='+target_id);
+    assert.equal(history.recurrence.category,category);
+    assert.equal(history.recurrence.occurrences,1);
+    await post(root+'/actions',{action:'close',action_id:'close-'+category,expected_revision:5});
+    const {snapshot} = await get(root+'/report');
+    assert.equal(snapshot.observations[0].category,category);
+    assert.equal(snapshot.incidents[0].event_id,event_id);
+    assert.equal(snapshot.evidence[0].sha256,frame.sha256);
+  }
 
   await post(knowledge+'/search',{query:'配电柜'});
   const {lessons} = await get(knowledge+'/lessons');
