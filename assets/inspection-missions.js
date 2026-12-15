@@ -212,7 +212,9 @@
       const observed = m.observations.filter(o=>o.target_id===target);
       const incidents = m.incidents.map(i=>line(row('<b>'+esc(i.target_id)+'</b>'+esc(orderState(i))+
         (i.session_id ? '<a href="'+link(i.session_id)+'">进入 Swarm ↗</a>' :
-          '<button type="button" data-launch="'+esc(i.event_id)+'">启动 Swarm</button>'))+
+          '<button type="button" data-launch="'+esc(i.event_id)+'">启动 Swarm</button>')+
+          '<a data-device href="/swarm.html?mode=live&amp;mission='+encodeURIComponent(m.mission_id)+
+          '&amp;deviceEvent='+encodeURIComponent(i.event_id)+'">设备操作 ↗</a>')+
           '<small>'+esc(i.event_id)+' · '+time(i.reported_at)+'</small>')).join('');
       shell(controls+(selected()?observationForm():'')+
         (observed.length?'<details open><summary>本目标观察 · '+observed.length+'</summary>'+observed.reverse().map(observation).join('')+'</details>':'')+

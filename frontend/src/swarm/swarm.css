@@ -425,3 +425,10 @@
   .rw-header:has(.rw-mission-toggle) :is(.rw-brand strong,.rw-brand-divider,.rw-breadcrumb) { display:none; }
 }
 .rw-header:has(.rw-mission-toggle) { padding-inline-end:8px; }
+
+@media (max-width:620px) {
+  .rw-header:has([aria-haspopup="dialog"]) .rw-brand { display:none; }
+  .rw-header-actions { flex-wrap:wrap; justify-content:center; }
+  .rw-workspace:has(.rw-header [aria-haspopup="dialog"]) { grid-template-rows:auto auto; }
+  .rw-header:has([aria-haspopup="dialog"]) { padding-block:8px; justify-content:center; }
+}

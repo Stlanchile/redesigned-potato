@@ -63,7 +63,7 @@ async function run(mock) {
     })()`);
     if(!mock) {
       await win.loadURL(url+'/auth/login');
-      const loaded = once(web,'did-finish-load');
+      const loaded = once(web,'did-finish-load',{signal:AbortSignal.timeout(20000)});
       await js("document.querySelector('input').value='roadwatch-mock-only';document.forms[0].submit()");
       await loaded;
       assert.equal(web.getURL(),url+'/swarm.html?mode=live');
@@ -82,6 +82,16 @@ async function run(mock) {
     await click('启动会话');
     await wait("document.querySelector('[data-tool=\"photo.request\"]')");
     assert.equal(await js("!!document.getElementById('rw-simulation')"),mock);
+    if(mock && process.env.RW_DEVICE_SHOTS) require('node:fs').writeFileSync(
+      path.join(process.env.RW_DEVICE_SHOTS,'01-live.png'),(await web.capturePage()).toPNG());
+    await click('设备操作');
+    const selectedIncident=await js(`(async()=>{
+      const id=new URL(location.href).searchParams.get('session');
+      return (await (await fetch('/api/swarm/sessions/'+id)).json()).incident_id;
+    })()`);
+    await wait('document.querySelector(".dw")?.innerText.includes('+JSON.stringify(selectedIncident)+')');
+    await wait('document.querySelector(".dw")?.innerText.includes("仅支持 P04-SENSOR")');
+    await js('document.querySelector(".dw [aria-label=关闭设备操作]").click()');
     for(const label of ['提交补拍证据','审批','签收','提交现场回执','确认验收']) {
       await wait('[...document.querySelectorAll(".rw-action-controls button")].some(b=>b.textContent.trim()==='+JSON.stringify(label)+')');
       if(label==='审批') {
@@ -195,6 +205,249 @@ async function run(mock) {
       await wait('innerWidth==='+width);
       assert(await js('document.querySelector(".inspection-missions").scrollWidth<=innerWidth+1'));
     }
+    win.setContentSize(1360,880);
+    const panel = 'document.querySelector(".dw")';
+    const shown = text=>wait(panel+'?.innerText.includes('+JSON.stringify(text)+')');
+    const state = value=>wait('document.querySelector(".dw [data-state]")?.dataset.state==='+JSON.stringify(value));
+    const shot = async name=>{
+      if (!mock || !process.env.RW_DEVICE_SHOTS) return;
+      await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+      require('node:fs').writeFileSync(path.join(process.env.RW_DEVICE_SHOTS,name+'.png'),(await web.capturePage()).toPNG());
+    };
+    const link = field('[data-device]');
+    const missionPath = await js('"/api/missions/"+new URL('+link+'.href).searchParams.get("mission")');
+    const missionFacts = ()=>js('(async()=>{const m=await(await fetch('+JSON.stringify(missionPath)+')).json();return [m.revision,m.coverage,m.incidents.map(i=>[i.session_id,i.order])]})()');
+    const beforeDevices = await missionFacts();
+    const event = await js('new URL('+link+'.href).searchParams.get("deviceEvent")');
+    await press('[data-device]');
+    await shown(event);
+    await wait('document.querySelector(".dw img")?.naturalWidth');
+    assert(await js('getComputedStyle(document.querySelector(".dw img")).objectFit==="contain"'));
+    assert(await js(panel+'.scrollWidth<='+panel+'.clientWidth'));
+    await shot('02-evidence');
+    const choose = async name=>{
+      const choice = '[...document.querySelectorAll(".dw-choice")].find(b=>b.innerText.includes("'+name+'"))';
+      await wait(choice+' && !'+choice+'.disabled');
+      await js(choice+'.click()');
+      await shown('状态已同步');
+    };
+    async function propose(name) {
+      await choose(name);
+      await click('琥珀色');
+      if(name==='sim-success' && !await js('window.deviceWrites')) await shot('03-proposal');
+      await click('创建提案');
+      await state('proposed');
+      await click('提交授权');
+      await state('pending_authorization');
+    }
+    async function dispatch(name,result) {
+      await propose(name);
+      await click('授权');
+      await state('authorized');
+      await click('核对下发');
+      if(name==='sim-success') await shot('04-dispatch');
+      await click('确认下发');
+      await state(result);
+    }
+    await dispatch('sim-success','verified');
+    await shown('核验通过');
+    await shot('05-verified');
+    const reload = async()=>{
+      const loaded = once(web,'did-finish-load',{signal:AbortSignal.timeout(20000)});
+      web.reload();
+      await loaded;
+    };
+    const operation = await js('history.state.deviceWorkspace.operation');
+    await reload();
+    await state('verified');
+    assert.equal(await js('history.state.deviceWorkspace.operation'),operation);
+    await wait('document.querySelector(".dw img")?.naturalWidth');
+    await dispatch('sim-mismatch','verification_failed');
+    await shown('目标为琥珀色，实际回读为绿色');
+    await shot('06-mismatch');
+    await click('追加人工核查');
+    await js('document.querySelector(".dw [value=inconsistent]").click()');
+    await js(`(() => {
+      const input = document.querySelector('.dw textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'目标与回读不符 <b>待复核</b> 🟢');
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    })()`);
+    await js(`(()=>{
+      const original = window.fetch;
+      window.reviewWrites = [];
+      window.fetch = async (url,opts)=>{
+        const response = await original(url,opts);
+        if (String(url).endsWith('/reviews')) {
+          reviewWrites.push(opts.body);
+          if(reviewWrites.length===1) throw TypeError('lost response');
+        }
+        return response;
+      };
+    })()`);
+    await click('提交核查');
+    await shown('请求结果待确认');
+    await click('使用原编号确认同一核查');
+    await shown('核查已追加');
+    assert(await js('reviewWrites.length===2 && reviewWrites[0]===reviewWrites[1]'));
+    await shown('人工核查记录 · 1');
+    await reload();
+    await shown('<b>待复核</b>');
+    await state('verification_failed');
+    await shot('07-review');
+    for(const width of [390,320]) {
+      win.setContentSize(width,840);
+      await wait('innerWidth==='+width);
+      assert(await js(panel+'.scrollWidth<=innerWidth+1'));
+      await js('document.querySelector(".dw-main").scrollIntoView()');
+      await shot(width===390?'10-mobile':'11-narrow');
+    }
+    win.setContentSize(1360,880);
+    await dispatch('sim-refusal','failed');
+    await shown('设备明确拒绝');
+    await dispatch('sim-ambiguous','unknown');
+    await shown('已锁定');
+    await shot('08-hold');
+    await choose('sim-unavailable');
+    await shown('设备不可用');
+    await propose('sim-success');
+    await click('拒绝');
+    await state('rejected');
+    await propose('sim-success');
+    await click('授权');
+    await click('撤销授权');
+    await state('revoked');
+    // Faults apply after the server has committed, with the real client and UI still in use.
+    await js(`(()=>{
+      const original = window.fetch;
+      window.deviceWrites=[];
+      window.fetch = async (url,opts)=>{
+        const response = await original(url,opts);
+        if (opts?.method==='POST' && String(url).startsWith('/api/device-operations')) {
+          const body = JSON.parse(opts.body);
+          window.deviceWrites.push(body);
+          if (window.dropNext) {window.dropNext=false; throw TypeError('lost response');}
+        }
+        return response;
+      };
+      const Source = window.EventSource;
+      window.EventSource = class extends Source {
+        constructor(url) {
+          super(url);
+          if(url.includes('device-operations')) window.deviceStream=this;
+        }
+      };
+    })()`);
+    await choose('sim-success');
+    await click('绿色');
+    await js('window.dropNext=true; {const b='+button('创建提案')+'; b.click(); b.click()}');
+    await state('proposed');
+    assert.equal(await js('deviceWrites.length'),1);
+    await js('deviceStream.onerror()');
+    await shown('连接中断');
+    await shot('09-disconnect');
+    await click('刷新');
+    await shown('状态已同步');
+    await js('deviceStream.onmessage({data:"{"})');
+    await shown('连接中断');
+    await click('刷新');
+    await shown('状态已同步');
+    await js('deviceStream.onmessage({data:JSON.stringify({operation_id:history.state.deviceWorkspace.operation,sequence:3})})');
+    await shown('连接中断');
+    await shown('状态已同步');
+    await click('提交授权');
+    await click('授权');
+    await click('核对下发');
+    await click('刷新');
+    await shown('状态已同步');
+    assert(!await js(button('确认下发')));
+    await click('核对下发');
+    await js('window.dropNext=true; {const b='+button('确认下发')+'; b.click(); b.click()}');
+    await state('verified');
+    await shown('已按原动作编号确认记录');
+    assert.equal(await js('deviceWrites.filter(b=>b.action==="dispatch").length'),1);
+    assert.equal(await js('document.querySelectorAll(".dw-audit details:first-child .dw-entry").length'),7);
+    await propose('sim-success');
+    // Competing seat wins before the local POST reaches the service.
+    await js(`(async()=>{
+      const stream = deviceStream;
+      stream.close();
+      const id = history.state.deviceWorkspace.operation;
+      const response = await fetch('/api/device-operations/'+id+'/actions',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'reject',action_id:crypto.randomUUID(),expected_revision:2})});
+      if(!response.ok) throw Error('competing seat failed');
+    })()`);
+    await click('授权');
+    await state('rejected');
+    await shown('请核对刷新后的状态');
+    await propose('sim-success');
+    await js('window.lastDeviceStream=deviceStream');
+
+    await js('document.querySelector(".dw [aria-label=关闭设备操作]").click()');
+    await wait('!document.querySelector(".dw")');
+    await wait('document.activeElement.textContent==="设备操作"');
+    assert(await js('lastDeviceStream.readyState===EventSource.CLOSED'));
+    assert.deepEqual(await missionFacts(),beforeDevices);
+    if (mock) {
+      // Simulate a page locator from a previous Node process with colliding IDs.
+      await click('设备操作');
+      await shown('状态已同步');
+      await choose('sim-success');
+      await click('关灯');
+      await click('创建提案');
+      await state('proposed');
+      await js('history.replaceState({...history.state,deviceWorkspace:{...history.state.deviceWorkspace,first:"previous-instance"}},"")');
+      await reload();
+      await shown('模拟记录可能已清空');
+      assert(!await js(button('提交授权')));
+    }
+    await win.loadURL(url+'/swarm.html?mode=live');
+    await wait(button('设备操作'));
+    await js(`(()=>{
+      const original=window.fetch;
+      window.fault='disabled';
+      window.fetch=async (url,opts)=>{
+        if(url==='/api/devices') {
+          if(window.fault==='disabled') return Response.json({code:'simulation_disabled'},{status:404});
+          if(window.fault==='auth') return Response.json({code:'unauthorized'},{status:403});
+          if(window.fault==='slow') {
+            window.fault=null;
+            const result=await original(url,{...opts,signal:undefined});
+            await new Promise(resolve=>{window.releaseRegistry=resolve});
+            return result;
+          }
+        }
+        return original(url,opts);
+      };
+    })()`);
+    await click('设备操作');
+    await shown('模拟服务未启用');
+    await js('window.fault="auth"');
+    await click('刷新');
+    await shown('重新登录');
+    await js('window.fault=null');
+    await click('刷新');
+    await shown('请选择已上报事件');
+    const selectEvent = index=>js(`(()=>{
+      const list=document.querySelector('.dw [aria-label=选择已上报事件]');
+      list.selectedIndex=${index};
+      list.dispatchEvent(new Event('change',{bubbles:true}));
+      return list.value;
+    })()`);
+    const firstId = await selectEvent(1);
+    await shown(firstId);
+    await js('window.fault="slow"');
+    await click('刷新');
+    await wait('window.releaseRegistry');
+    const nextId = await selectEvent(2);
+    assert(nextId && nextId!==firstId);
+    await shown(nextId);
+    await js('releaseRegistry()');
+    await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+    assert.equal(await js('document.querySelector(".dw [aria-label=选择已上报事件]").value'),nextId);
+    web.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+    await wait('!document.querySelector(".dw")');
+    console.log('Device UI passed',mock?'Node':'Python');
     assert(sandboxChecks.length > 0 && sandboxChecks.every(value => value === true),
       'Expected a sandboxed Electron renderer');
     console.log('Electron renderer sandbox verified');
