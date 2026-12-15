@@ -327,6 +327,46 @@ async function deviceJourney(get,post,wrongIncident) {
       assert.equal(event.command_id,i<3 ? null : receipt.command.command_id);
     });
     const projected = (await get('/api/devices')).devices.find(d=>d.device_id===device_id);
+    const review = {action_id:'review-'+device_id,command_id:receipt.command.command_id,
+      expected_revision:detail.revision,opinion:'consistent',note:'检查'};
+    const url = path+'/reviews';
+    assert.deepEqual(detail.reviews,[]);
+    const reason = {'sim-success':'match','sim-refusal':'device_refused','sim-ambiguous':'reported_uncertain',
+      'sim-mismatch':'mismatch'}[device_id];
+    assert.equal(detail.verification_summary?.reason_code,reason);
+    if (['verified','acknowledged'].includes(detail.state)) {
+      assert.equal(detail.review_status,'not_required');
+      assert.equal((await post(url,review,409)).code,'invalid_transition');
+    } else {
+      assert.equal(detail.review_status,'pending');
+      await post(url,review,403,{cookie:null});
+      await post(url,review,403,{cookie:'rw_session=expired'});
+      await post(url,review,403,{origin:'https://invalid.example'});
+      await post(url,review,415,{'content-type':'text/plain'});
+      await post(url,{...review,note:'x'.repeat(17000)},413);
+      for (const fields of [{actor:'other'},{at:'now'},{state:'verified'},{opinion:'approved'},
+          {note:' '},{note:'😃'.repeat(501)},{note:'x\u0000'},{note:'\ud800'}]) {
+        assert.equal((await post(url,{...review,...fields},400)).code,'invalid_request');
+      }
+      for (const [fields,code] of [[{action_id:body.action_id},'action_conflict'],
+          [{command_id:'wrong'},'scope_conflict'],[{expected_revision:4},'revision_conflict']]) {
+        assert.equal((await post(url,{...review,...fields},409)).code,code);
+      }
+      const row = await post(url,{...review,note:'　检查 '},201);
+      assert.deepEqual(await post(url,review,201),row);
+      assert.equal(row.sequence,1);
+      assert.equal(row.note,review.note);
+      assert.equal((await post(url,{...review,note:'不同'},409)).code,'action_conflict');
+      if (device_id!=='sim-refusal') {
+        assert.equal((await post(url,{...review,action_id:'review-sim-refusal'},409)).code,'action_conflict');
+      }
+      const second = await post(url,{...review,action_id:review.action_id+'-2',note:'😃'.repeat(500)},201);
+      assert.equal(second.sequence,2);
+      assert.deepEqual(await get(path),{...detail,review_status:'recorded',reviews:[row,second]});
+      assert.deepEqual(await act('dispatch',3),receipt);
+      assert.deepEqual((await get('/api/devices')).devices.find(d=>d.device_id===device_id),projected);
+      assert.deepEqual(await get(path+'/stream?after='+(detail.revision-1)),detail.events.at(-1));
+    }
     assert.deepEqual(projected.reported,detail.readback?.state ?? null);
     assert.deepEqual(projected.desired,receipt.command.desired);
     assert.equal(projected.outstanding,device_id==='sim-timeout' ? receipt.command.command_id : null);

@@ -138,10 +138,23 @@ async function run(mock) {
       const second = await next(1);
       const detail = await devices.get(id);
       const history = await devices.history({incident_id,limit:1});
-      return [first,second,detail.state,history.operations[0].operation_id===id,await live];
+      const mismatch = await devices.propose({action_id:'browser-mismatch',incident_id,device_id:'sim-mismatch',
+        expected_revision:1,capability:'set_indicator',parameters:{indicator:'amber'}});
+      const other = mismatch.operation_id;
+      for (const [i,action] of ['submit','authorize','dispatch'].entries()) {
+        await devices.act(other,{action,action_id:'other-'+action,expected_revision:i+1});
+      }
+      const before = await devices.get(other);
+      const row = await devices.review(other,{action_id:'browser-review',command_id:before.command.command_id,
+        expected_revision:before.revision,opinion:'consistent',note:'人工意见'});
+      const after = await devices.get(other);
+      return [first,second,detail.state,history.operations[0].operation_id===id,await live,
+        detail.verification_summary.reason_code,before.review_status,after.review_status,
+        after.verification_summary.reason_code,after.reviews[0].review_id===row.review_id,
+        after.revision===before.revision];
     })()`);
     assert.deepEqual(outcome,['proposed','pending_authorization','verified',true,
-      ['pending_authorization','authorized','dispatched','acknowledged','readback_received','verified']]);
+      ['pending_authorization','authorized','dispatched','acknowledged','readback_received','verified'],'match','pending','recorded','mismatch',true,true]);
     const ids = await js("[...document.querySelectorAll('.rw-message-item')].map(el=>el.id)");
     assert(ids.length>3);
     assert.equal(new Set(ids).size,ids.length);

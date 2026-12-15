@@ -390,10 +390,18 @@ test('device client closes on malformed events and reports Error objects', async
   }
 });
 
-for (const mode of ['success','early','conflict','no ack','ack only','bad reading','uncertain','throw','refused','mismatch']) {
+for (const mode of ['success','early','conflict','no ack','ack only','bad reading','uncertain','throw','refused','mismatch',
+    'duplicate','second','verification timeout','verifier error','verifier inconsistent','invalid state','invalid source',
+    'invalid timestamp','invalid ack','correlation']) {
   test('controlled device delivery '+mode, async () => {
     let time = Date.now(), feedback, cmd, calls = 0;
-    const {get,post} = client(createMock({now:()=>time, deviceDispatch(command,f) {
+    const {get,post} = client(createMock({now:()=>time, deviceVerify(value) {
+      if (mode==='verification timeout') time+=30000;
+      if (mode==='duplicate') feedback.readback(value.readback);
+      if (mode==='second') feedback.readback({...value.readback,state:{indicator:'green'}});
+      if (mode==='verifier error') throw Error('SECRET');
+      return mode==='verifier inconsistent'?{}:value;
+    }, deviceDispatch(command,f) {
       calls++;
       cmd = command;
       feedback = f;
@@ -416,6 +424,11 @@ for (const mode of ['success','early','conflict','no ack','ack only','bad readin
     const ack = {command_id,at,accepted:mode!=='refused'};
     const reading = {command_id,device_id,source:'simulation',quality:mode==='bad reading'?'bad':'good',
       observed_at:at,state:{indicator:mode==='mismatch'?'green':'amber'}};
+    if (mode==='invalid state') reading.state.extra=1;
+    if (mode==='invalid source') reading.source='SECRET';
+    if (mode==='invalid timestamp') reading.observed_at='SECRET';
+    if (mode==='invalid ack') ack.accepted=1;
+    if (mode==='correlation') reading.incident_id='SECRET';
     if (mode==='early') feedback.readback(reading);
     if (mode!=='no ack') {
       feedback.acknowledge(ack);
@@ -431,7 +444,24 @@ for (const mode of ['success','early','conflict','no ack','ack only','bad readin
     if (['no ack','ack only'].includes(mode)) time += 30000;
     feedback.readback(reading);
     const result = await detail();
-    assert.equal(result.state,({success:'verified',early:'verified','no ack':'timed_out','ack only':'timed_out',
+    assert.equal(result.verification_summary.reason_code,({
+      success:'match',early:'match',duplicate:'match',conflict:'conflicting_ack','no ack':'ack_timeout',
+      'ack only':'readback_timeout','bad reading':'invalid_quality',uncertain:'reported_uncertain',
+      throw:'outcome_unknown',refused:'device_refused',mismatch:'mismatch',second:'conflicting_readback',
+      'verification timeout':'verification_timeout','verifier error':'verifier_error',
+      'verifier inconsistent':'verifier_inconsistent','invalid state':'invalid_state','invalid source':'invalid_source',
+      'invalid timestamp':'invalid_timestamp','invalid ack':'invalid_ack',correlation:'correlation_mismatch'})[mode]);
+    assert(!JSON.stringify(result).includes('SECRET'));
+    if (result.review_status==='pending') {
+      const review = action_id=>post(path+'/reviews',{action_id,command_id,expected_revision:result.revision,
+        note:'检查',opinion:'consistent'}).then(x=>x.json());
+      const rows = await Promise.all(['same','same','other'].map(review));
+      assert.deepEqual(rows[0],rows[1]);
+      const refreshed = await detail();
+      assert.deepEqual(refreshed.reviews.map(r=>r.sequence),[1,2]);
+      Object.assign(result,{reviews:refreshed.reviews,review_status:'recorded'});
+    }
+    assert.equal(result.state,({duplicate:'verified','verification timeout':'timed_out',success:'verified',early:'verified','no ack':'timed_out','ack only':'timed_out',
       refused:'failed',mismatch:'verification_failed'})[mode] ?? 'unknown');
     feedback.readback(reading);
     feedback.uncertain();

@@ -123,6 +123,7 @@ class GatewayTests(unittest.TestCase):
         f.acknowledge(ack | dict(at=self.s.now))
         f.readback(reading)
         self.assertEqual(self.detail()['state'], 'unknown')
+        self.assertEqual(self.detail()['verification_summary']['reason_code'], 'invalid_timestamp')
 
     def test_deadline(self):
         for i, delta in enumerate([29.999, 30, 30.001]):
@@ -297,6 +298,7 @@ class GatewayTests(unittest.TestCase):
         detail = self.service.read(oid)
         self.assertEqual(detail['state'], 'unknown')
         cid = receipt['command']['command_id']
+        self.assertEqual(detail['verification_summary']['reason_code'], 'outcome_unknown')
         legacy = dict(ack=None, reading=None)
         with self.service.transaction() as db:
             save(db, 'observations', cid, legacy)

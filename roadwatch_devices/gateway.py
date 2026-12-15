@@ -28,7 +28,7 @@ class Gateway:
                 return delayed.dispatch(command, feedback)
             ack, reading = adapter.execute(command, clock)
         except Exception:
-            return feedback.uncertain()
+            return self.receive(intent, 'delivery_error', None)
         if ack is None:
             return feedback.uncertain()
         feedback.acknowledge(ack)

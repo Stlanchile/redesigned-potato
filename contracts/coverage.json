@@ -380,5 +380,12 @@
     "path": "/api/device-operations/{id}/stream",
     "family": "Simulated device operations",
     "level": "consumer"
+  },
+  {
+    "operationId": "appendDeviceReview",
+    "method": "POST",
+    "path": "/api/device-operations/{id}/reviews",
+    "family": "Simulated device operations",
+    "level": "consumer"
   }
 ]

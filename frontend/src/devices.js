@@ -25,6 +25,7 @@ export const devices = {
   propose: body => request(base,body),
   get: id => request(path(id)),
   act: (id,body) => request(path(id)+'/actions',body),
+  review: (id,body) => request(path(id)+'/reviews',body),
   subscribe(id, onEvent, after=0, onError=()=>{}) {
     if (!Number.isSafeInteger(after) || after<0) throw new TypeError('Invalid cursor');
     const stream = new EventSource(path(id)+'/stream?after='+after);

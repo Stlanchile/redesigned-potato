@@ -10,6 +10,7 @@ import threading
 
 from roadwatch_missions.store import OPERATOR, canonical, identifier
 from roadwatch_time import utc_now
+from .summary import REVIEWABLE, TIMEOUT, summary
 from .gateway import Gateway
 from .context import resolve, seed
 from .simulation import (Adapter, ControlledSimulator, IndicatorVerifier, Simulator,
@@ -91,7 +92,7 @@ class Connection(sqlite3.Connection):
     """Retire simulation slots only after a successful commit."""
 
 
-def finish(db, op, state, now):
+def finish(db, op, state, now, reason='outcome_unknown'):
     device = load(db, 'devices', op['proposal']['device_id'])
     cid = op['command']['command_id']
     if (op['state'] not in ACTIVE or device['outstanding'] != cid
@@ -102,7 +103,11 @@ def finish(db, op, state, now):
     if state in ('verified', 'verification_failed'):
         device['reported'] = op['readback']['state']
     project(db, device)
+    if state == 'timed_out':
+        reason = TIMEOUT[op['state']]
     record(db, op, state, now)
+    db.execute('INSERT INTO verification_summaries VALUES (?,?)',
+               (op['operation_id'], canonical(summary(op, now, reason))))
     db.finished.append(op['command'])
 
 
@@ -154,10 +159,13 @@ class Operations:
 
     def _initialize(self):
         with self.transaction() as db:
-            for table in ('devices', 'operations', 'commands', 'observations'):
+            for table in ('devices', 'operations', 'commands', 'observations', 'verification_summaries'):
                 db.execute(f'CREATE TABLE IF NOT EXISTS {table}(id TEXT PRIMARY KEY, body TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, request TEXT, response TEXT)')
             db.execute('CREATE TABLE IF NOT EXISTS events(id TEXT, seq INTEGER, body TEXT, PRIMARY KEY(id,seq))')
+            db.execute('''CREATE TABLE IF NOT EXISTS device_reviews(
+                id TEXT NOT NULL, seq INTEGER NOT NULL, review_id TEXT UNIQUE NOT NULL,
+                body TEXT NOT NULL, PRIMARY KEY(id,seq))''')
             for item in registry():
                 db.execute('INSERT OR IGNORE INTO devices VALUES (?,?)', (item['device_id'], canonical(item)))
             self.sweep(db, restart=True)
@@ -191,7 +199,7 @@ class Operations:
         if op['state'] in PENDING and now >= op['proposal']['expires_at']:
             record(db, op, 'expired', now, 'clock')
         elif op['state'] in ACTIVE and (restart or now >= op['command']['deadline']):
-            finish(db, op, 'unknown' if restart else 'timed_out', now)
+            finish(db, op, 'unknown' if restart else 'timed_out', now, 'restart_interrupted')
 
     def read(self, oid=None, *, devices=False, after=None, limit=25, **filters):
         with self.transaction() as db:
@@ -207,12 +215,52 @@ class Operations:
                 self.advance(db, op, self.clock())
                 events = [json.loads(r[0]) for r in db.execute(
                     'SELECT body FROM events WHERE id=? AND seq>? ORDER BY seq', (oid, after or 0))]
-                return events if after is not None else dict(op, events=events)
+                if after is not None:
+                    return events
+                facts = None
+                if op['state'] in (*REVIEWABLE, 'verified'):
+                    row = db.execute('SELECT body FROM verification_summaries WHERE id=?', (oid,)).fetchone()
+                    facts = json.loads(row[0]) if row else summary(op, events[-1]['at'])
+                reviews = [json.loads(r[0]) for r in db.execute(
+                    'SELECT body FROM device_reviews WHERE id=? ORDER BY seq', (oid,))]
+                status = 'recorded' if reviews else 'pending' if op['state'] in REVIEWABLE else 'not_required'
+                return dict(op, events=events, verification_summary=facts, reviews=reviews, review_status=status)
             require(filters.keys() <= {'device_id', 'incident_id'} and all(map(valid_id, filters.values())))
             where = ''.join(f" AND json_extract(body,'$.proposal.{k}')=?" for k in filters)
             rows = db.execute('SELECT body FROM operations WHERE 1' + where + ' ORDER BY rowid DESC LIMIT ?',
                               (*filters.values(), limit))
             return dict(operations=[json.loads(row[0]) for row in rows])
+
+    def review(self, oid, data):
+        require(isinstance(data, dict) and data.keys() == {
+            'action_id', 'expected_revision', 'command_id', 'opinion', 'note'})
+        aid, rev, cid = data['action_id'], data['expected_revision'], data['command_id']
+        require(valid_id(aid) and valid_id(cid) and type(rev) in (int, float)
+                and 0 < rev <= 9007199254740991 and int(rev) == rev)
+        require(data['opinion'] in ('consistent', 'inconsistent', 'inconclusive')
+                and isinstance(data['note'], str))
+        # ECMAScript trim, including BOM but excluding U+0085.
+        note = data['note'].strip('\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
+                                  '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff')
+        require(1 <= len(note) <= 500 and not re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]', note))
+        request = canonical([oid, dict(data, note=note, expected_revision=int(rev))])
+        with self.transaction() as db:
+            prior = db.execute('SELECT request,response FROM receipts WHERE id=?', (aid,)).fetchone()
+            if prior:
+                require(prior[0] == request, 'action_conflict', 409)
+                return json.loads(prior[1])
+            op = load(db, 'operations', oid)
+            require(op['state'] in REVIEWABLE, 'invalid_transition', 409)
+            require(op['revision'] == rev, 'revision_conflict', 409)
+            require(op['command']['command_id'] == cid, 'scope_conflict', 409)
+            seq = db.execute('SELECT coalesce(max(seq),0)+1 FROM device_reviews WHERE id=?', (oid,)).fetchone()[0]
+            review = dict(review_id=identifier('DREV'), sequence=seq, operation_id=oid, command_id=cid,
+                          terminal_revision=op['revision'], actor=OPERATOR, at=self.clock(),
+                          opinion=data['opinion'], note=note)
+            body = canonical(review)
+            db.execute('INSERT INTO device_reviews VALUES (?,?,?,?)', (oid, seq, review['review_id'], body))
+            db.execute('INSERT INTO receipts VALUES (?,?,?)', (aid, request, body))
+            return review
 
     def mutate(self, oid, data):
         with self._using_store():
@@ -344,12 +392,12 @@ class Operations:
             # Closed instances cannot recover. Persistent faults await sweep/restart.
             return
 
-    def _end(self, db, op, state):
+    def _end(self, db, op, state, reason='outcome_unknown'):
         now = self.clock()
         if now >= op['command']['deadline']:
             state = 'timed_out'
             op.pop('verification', None)
-        finish(db, op, state, now)
+        finish(db, op, state, now, reason)
 
     def _apply(self, db, intent, kind, payload):
         command = intent['command']
@@ -367,9 +415,10 @@ class Operations:
         if not op:
             note('late')
             return
-        if kind == 'uncertain':
-            note('uncertain')
-            return self._end(db, op, 'unknown')
+        if kind in ('uncertain', 'delivery_error'):
+            note(kind)
+            reason = 'reported_uncertain' if kind == 'uncertain' else 'outcome_unknown'
+            return self._end(db, op, 'unknown', reason)
         now = self.clock()
         if now >= command['deadline']:
             return finish(db, op, 'timed_out', now)
@@ -380,30 +429,36 @@ class Operations:
         related = all(data.get(k, v) == v for k, v in identity.items())
         if kind == 'ack':
             ack = {k: data.get(k) for k in ('at', 'accepted', 'command_id')}
-            valid = (related and ack['command_id'] == cid and type(ack['accepted']) is bool
-                     and correlated(ack['at'], command['dispatched_at'], now))
+            reason = None
+            if not related:
+                reason = 'correlation_mismatch'
+            elif not ack['command_id'] or type(ack['accepted']) is not bool:
+                reason = 'invalid_ack'
+            elif not correlated(ack['at'], command['dispatched_at'], now):
+                reason = 'invalid_timestamp'
             if 'acknowledgment' in op:
-                if valid and ack == op['acknowledgment']:
+                if not reason and ack == op['acknowledgment']:
                     return
                 note('conflicting_ack')
-                return self._end(db, op, 'unknown')
+                return self._end(db, op, 'unknown', 'conflicting_ack')
             raw['ack'] = payload
             save(db, 'observations', cid, raw)
-            if not valid:
-                return self._end(db, op, 'unknown')
+            if reason:
+                return self._end(db, op, 'unknown', reason)
             op['acknowledgment'] = ack
             if not ack['accepted']:
-                return self._end(db, op, 'failed')
+                return self._end(db, op, 'failed', 'device_refused')
             return record(db, op, 'acknowledged', now)
 
         reading = {k: data.get(k) for k in
                    ('command_id', 'device_id', 'quality', 'source', 'observed_at', 'state')}
         policy = IndicatorVerifier()
-        valid = related and policy.verify(command, reading, now)['result'] != 'unknown'
+        reason = policy.diagnose(command, reading, now) if related else 'correlation_mismatch'
+        valid = reason in ('match', 'mismatch')
         if op['state'] == 'readback_received':
             if not valid or reading != op['readback']:
                 note('conflicting_readback')
-                self._end(db, op, 'unknown')
+                self._end(db, op, 'unknown', 'conflicting_readback')
             return
         if valid:
             # At most one early timestamp for each of three indicator values.
@@ -418,11 +473,13 @@ class Operations:
                 note('early')
                 return
             valid = observed >= op['acknowledgment']['at']
+            if not valid:
+                reason = 'invalid_timestamp'
         raw['reading'] = payload
         save(db, 'observations', cid, raw)
         if not valid:
             op['verification'] = policy.verify(command, None, now)
-            return self._end(db, op, 'unknown')
+            return self._end(db, op, 'unknown', reason)
         op['readback'] = reading
         record(db, op, 'readback_received', now)
         return reading
@@ -433,9 +490,15 @@ class Operations:
         expected = IndicatorVerifier().verify(command, reading, now)
         try:
             candidate = self.verifier.verify(deepcopy(command), deepcopy(reading), now)
-            valid = type(candidate) is dict and canonical(candidate) == canonical(expected)
         except Exception:
+            reason = 'verifier_error'
             valid = False
+        else:
+            reason = 'verifier_inconsistent'
+            try:
+                valid = type(candidate) is dict and canonical(candidate) == canonical(expected)
+            except Exception:
+                valid = False
         with self._transaction() as db:
             op = self._current(db, intent)
             if not op or op['state'] != 'readback_received':
@@ -443,4 +506,4 @@ class Operations:
             if not valid or op['readback'] != reading:
                 expected = IndicatorVerifier().verify(command, None, now)
             op['verification'] = expected
-            self._end(db, op, expected['result'])
+            self._end(db, op, expected['result'], expected['reason'] if expected['result'] != 'unknown' else reason)
