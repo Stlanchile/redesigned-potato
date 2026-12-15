@@ -19,8 +19,9 @@ const number = (value, min=0, max=Number.MAX_SAFE_INTEGER) => {
   return Number(value);
 };
 
-export function makeDevices(evidence, missions, makeId, now) {
+export function makeDevices(evidence, missions, makeId, now, deliver) {
   const devices = new Map(), operations = new Map(), journals = new Map(), receipts = new Map();
+  const active = new Set(['dispatched','acknowledged','readback_received']);
   let seed;
   for (const scenario of ['success','refusal','timeout','ambiguous','mismatch','unavailable']) {
     const device_id = 'sim-'+scenario;
@@ -49,10 +50,12 @@ export function makeDevices(evidence, missions, makeId, now) {
 
   function finish(op,state,at) {
     const device = devices.get(op.proposal.device_id);
+    if (!active.has(op.state) || device.outstanding !== op.command.command_id ||
+        op.authorization.consumed_by !== op.command.command_id) return;
     device.revision++;
     device.outstanding = null;
     device.hold = ['unknown','timed_out'].includes(state);
-    if (op.readback) device.reported = op.readback.state;
+    if (['verified','verification_failed'].includes(state)) device.reported = op.readback.state;
     record(op,state,at);
   }
 
@@ -60,25 +63,87 @@ export function makeDevices(evidence, missions, makeId, now) {
     for (const op of targets) {
       if (['proposed','pending_authorization','authorized'].includes(op.state) && at >= op.proposal.expires_at)
         record(op,'expired',at,'clock');
-      if (op.state === 'acknowledged' && at >= op.command.deadline) finish(op,'timed_out',at);
+      if (active.has(op.state) && at >= op.command.deadline) finish(op,'timed_out',at);
     }
   }
 
-  function simulate(op,at) {
-    const {device_id,command_id,desired} = op.command;
-    if (device_id === 'sim-ambiguous') return finish(op,'unknown',at);
-    op.acknowledgment = {command_id,accepted:device_id!=='sim-refusal',at};
-    if (!op.acknowledgment.accepted) return finish(op,'failed',at);
-    record(op,'acknowledged',at);
-    if (device_id === 'sim-timeout') return;
+  function simulate({device_id,command_id,desired}, feedback) {
+    if (device_id === 'sim-ambiguous') return feedback.uncertain();
+    feedback.acknowledge({command_id,accepted:device_id!=='sim-refusal',at:iso(now())});
+    if (device_id === 'sim-timeout' || device_id === 'sim-refusal') return;
     const indicator = device_id === 'sim-mismatch' ? values[(values.indexOf(desired.indicator)+1)%3] : desired.indicator;
-    const observed = {indicator};
-    op.readback = {command_id,device_id,source:'simulation',quality:'good',observed_at:at,state:observed};
-    record(op,'readback_received',at);
-    const match = indicator === desired.indicator;
-    const result = match ? 'verified' : 'verification_failed';
-    op.verification = {expected:desired,observed,result,reason:match?'match':'mismatch',readback:op.readback};
-    finish(op,result,at);
+    feedback.readback({command_id,device_id,source:'simulation',quality:'good',observed_at:iso(now()),state:{indicator}});
+  }
+
+  function dispatch(op) {
+    const cmd = op.command;
+    const {command_id,device_id,desired,dispatched_at} = cmd;
+    const early = new Map();
+    const current = at => {
+      sweep(at,[op]);
+      return active.has(op.state) && devices.get(device_id).outstanding === command_id &&
+        op.authorization.consumed_by === command_id;
+    };
+    const related = data => data?.command_id === command_id &&
+      ['device_id','operation_id','authorization_id'].every(k=>!(k in data) || data[k]===cmd[k]) &&
+      (!('incident_id' in data) || data.incident_id === op.proposal.incident_id);
+    const fresh = (value,at) => typeof value === 'string' && value.length === 24 &&
+      Number.isFinite(Date.parse(value)) && iso(Date.parse(value)) === value && dispatched_at <= value && value <= at;
+
+    function uncertain() {
+      const at = iso(now());
+      if (current(at)) finish(op,'unknown',at);
+    }
+
+    function acknowledge(data) {
+      const at = iso(now());
+      if (!current(at)) return;
+      if (!related(data) || typeof data.accepted !== 'boolean' || !fresh(data.at,at)) return uncertain();
+      const ack = {command_id,accepted:data.accepted,at:data.at};
+      if (op.acknowledgment) {
+        if (canonical(op.acknowledgment) !== canonical(ack)) uncertain();
+        return;
+      }
+      op.acknowledgment = ack;
+      if (!ack.accepted) return finish(op,'failed',at);
+      record(op,'acknowledged',at);
+    }
+
+    function readback(data) {
+      const at = iso(now());
+      if (!current(at) || op.state === 'readback_received') return;
+      const indicator = data?.state?.indicator;
+      const observed_at = data?.observed_at;
+      const valid = related(data) && data.device_id === device_id && data.source === 'simulation' &&
+        data.quality === 'good' && fresh(observed_at,at) && values.includes(indicator) &&
+        Object.keys(data.state).length === 1;
+      if (valid && observed_at <= (early.get(indicator) ?? '')) return;
+      if (!valid || (op.acknowledgment && observed_at < op.acknowledgment.at)) {
+        op.verification = {expected:desired,observed:null,result:'unknown',reason:'insufficient',readback:null};
+        return uncertain();
+      }
+      if (!op.acknowledgment) {
+        early.set(indicator,observed_at);
+        return;
+      }
+      const observed = {indicator};
+      op.readback = {command_id,device_id,source:'simulation',quality:'good',observed_at,state:observed};
+      record(op,'readback_received',at);
+      const end = iso(now());
+      if (!current(end)) return;
+      const match = indicator === desired.indicator;
+      const result = match ? 'verified' : 'verification_failed';
+      op.verification = {expected:desired,observed,result,reason:match?'match':'mismatch',readback:op.readback};
+      finish(op,result,end);
+    }
+
+    if (!current(iso(now()))) return;
+    try {
+      const pending = (deliver ?? simulate)(structuredClone(cmd), {acknowledge,readback,uncertain});
+      if (pending instanceof Promise) pending.catch(uncertain);
+    } catch {
+      uncertain();
+    }
   }
 
   // No await between checking a receipt, consuming approval and recording an intent.
@@ -148,7 +213,7 @@ export function makeDevices(evidence, missions, makeId, now) {
     record(op,state,at,operator,action_id);
     const response = structuredClone(op);
     receipts.set(action_id,{request,response});
-    if (state==='dispatched') simulate(op,at);
+    if (state==='dispatched') dispatch(op);
     return response;
   }
 

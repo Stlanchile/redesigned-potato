@@ -2,6 +2,7 @@
 from contextlib import closing, contextmanager, ExitStack
 from copy import deepcopy
 from datetime import datetime, timedelta
+import fcntl
 import json
 import re
 import sqlite3
@@ -9,8 +10,10 @@ import threading
 
 from roadwatch_missions.store import OPERATOR, canonical, identifier
 from roadwatch_time import utc_now
+from .gateway import Gateway
 from .context import resolve, seed
-from .simulation import Adapter, Verifier, registry, Simulator, IndicatorVerifier, VALUES, correlated
+from .simulation import (Adapter, ControlledSimulator, IndicatorVerifier, Simulator,
+                         VALUES, Verifier, correlated, registry)
 
 PENDING = ('proposed', 'pending_authorization', 'authorized')
 ACTIVE = ('dispatched', 'acknowledged', 'readback_received')
@@ -84,22 +87,72 @@ def project(db, device):
     save(db, 'devices', device['device_id'], device)
 
 
+class Connection(sqlite3.Connection):
+    """Retire simulation slots only after a successful commit."""
+
+
 def finish(db, op, state, now):
     device = load(db, 'devices', op['proposal']['device_id'])
+    cid = op['command']['command_id']
+    if (op['state'] not in ACTIVE or device['outstanding'] != cid
+            or op['authorization']['consumed_by'] != cid
+            or device['device_id'] != op['command']['device_id']):
+        return
     device.update(outstanding=None, hold=state in ('timed_out', 'unknown'))
     if state in ('verified', 'verification_failed'):
         device['reported'] = op['readback']['state']
     project(db, device)
     record(db, op, state, now)
+    db.finished.append(op['command'])
 
 
 class Operations:
-    def __init__(self, path, evidence, clock=utc_now, adapter: Adapter | None = None, verifier: Verifier | None = None):
+    def __init__(self, path, evidence, clock=utc_now, adapter: Adapter | None = None, verifier: Verifier | None = None,
+                 *, delayed: ControlledSimulator | None = None):
         self.path, self.evidence, self.clock = path, evidence, clock
         self.adapter = adapter or Simulator()
         self.verifier = verifier or IndicatorVerifier()
+        self.delayed = delayed
+        self.gateway = Gateway(self._receive)
         self.closed = threading.Event()
         path.parent.mkdir(parents=True, exist_ok=True)
+        self._lifetime = threading.Condition()
+        self._active = 0
+        # Closing another descriptor for SQLite's own file can release its
+        # process-wide record locks. Keep listener ownership on a sidecar.
+        resolved = path.resolve()
+        self._owner = resolved.with_name(resolved.name + '.lock').open('a+b')
+        try:
+            fcntl.flock(self._owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._initialize()
+        except BaseException:
+            self._owner.close()
+            raise
+
+    def close(self):
+        with self._lifetime:
+            self.closed.set()
+            self._lifetime.wait_for(lambda: not self._active)
+            if not self._owner.closed:
+                try:
+                    if self.delayed is not None:
+                        self.delayed.close()
+                finally:
+                    self._owner.close()
+
+    @contextmanager
+    def _using_store(self):
+        with self._lifetime:
+            require(not self.closed.is_set(), 'storage_unavailable', 503)
+            self._active += 1
+        try:
+            yield
+        finally:
+            with self._lifetime:
+                self._active -= 1
+                self._lifetime.notify_all()
+
+    def _initialize(self):
         with self.transaction() as db:
             for table in ('devices', 'operations', 'commands', 'observations'):
                 db.execute(f'CREATE TABLE IF NOT EXISTS {table}(id TEXT PRIMARY KEY, body TEXT NOT NULL)')
@@ -112,9 +165,18 @@ class Operations:
 
     @contextmanager
     def transaction(self):
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with self._using_store(), self._transaction() as db:
+            yield db
+
+    @contextmanager
+    def _transaction(self):
+        with closing(sqlite3.connect(self.path, factory=Connection)) as db, db:
+            db.finished = []
             db.execute('BEGIN IMMEDIATE')
             yield db
+        if self.delayed is not None:
+            for command in db.finished:
+                self.delayed.release(command)
 
     def sweep(self, db, restart=False):
         now = self.clock()
@@ -153,14 +215,18 @@ class Operations:
             return dict(operations=[json.loads(row[0]) for row in rows])
 
     def mutate(self, oid, data):
+        with self._using_store():
+            return self._mutate(oid, data)
+
+    def _mutate(self, oid, data):
         validate(data, oid is None)
         data = dict(data, expected_revision=int(data['expected_revision']))
         request = canonical([oid, data])
         aid = data['action_id']
-        with self.transaction() as db:
+        with self._transaction() as db:
             self.sweep(db)
         # Keep managed evidence stable through the intent commit.
-        with ExitStack() as locks, self.transaction() as db:
+        with ExitStack() as locks, self._transaction() as db:
             prior = db.execute('SELECT request,response FROM receipts WHERE id=?', (aid,)).fetchone()
             if prior:
                 require(prior[0] == request, 'action_conflict', 409)
@@ -202,6 +268,7 @@ class Operations:
             if state == 'dispatched':
                 auth = op['authorization']
                 require(auth['operation_id'] == oid and auth['proposal'] == proposal and not auth['consumed_by']
+                        and auth['actor'] == OPERATOR and auth['expires_at'] == proposal['expires_at']
                         and auth['decision'] == 'authorized' and auth['revision'] + 1 == op['revision']
                         and auth['at'] <= now < auth['expires_at'] and context == proposal['context']
                         and proposal['scope'] == scope and proposal['capability'] == scope['capability']['action']
@@ -211,48 +278,169 @@ class Operations:
                 op['command'] = dict(command_id=cid, operation_id=oid, authorization_id=auth['authorization_id'],
                     device_id=device['device_id'], desired=proposal['parameters'], dispatched_at=now,
                     deadline=min(later(now, 30), auth['expires_at']))
-                save(db, 'commands', cid, op['command'])
+                db.execute('INSERT INTO commands VALUES (?,?)', (cid, canonical(op['command'])))
                 device.update(desired=proposal['parameters'], outstanding=cid)
                 project(db, device)
             record(db, op, state, now, OPERATOR, aid)
             db.execute('INSERT INTO receipts VALUES (?,?,?)', (aid, request, canonical(op)))
         if state == 'dispatched':
-            self._deliver(op['command'])
+            self._deliver(deepcopy(op))
         return op
 
-    def _deliver(self, command):
+    def _current(self, db, intent):
+        """Only the original intent may advance its own reservation."""
+        command = intent['command']
+        cid = command['command_id']
+        op = load(db, 'operations', intent['operation_id'])
+        if op['state'] not in ACTIVE or op.get('command') != command:
+            return None
+        proposal = intent['proposal']
+        device = load(db, 'devices', command['device_id'])
+        row = db.execute('SELECT body FROM commands WHERE id=?', (cid,)).fetchone()
+        now = self.clock()
+        if now >= command['deadline']:
+            finish(db, op, 'timed_out', now)
+            return None
+        if (not row or row[0] != canonical(command)
+                or op['operation_id'] != command['operation_id']
+                or op['proposal'] != proposal or op['authorization'] != intent['authorization']
+                or device['device_id'] != command['device_id'] or device['outstanding'] != cid
+                or device['revision'] != proposal['expected_revision'] + 1
+                or device['desired'] != command['desired'] or device['hold'] or not device['available']
+                or device['provenance'] != 'simulation'
+                or any(device.get(k) != v for k, v in proposal['scope'].items())):
+            finish(db, op, 'unknown', now)
+            return None
+        return op
+
+    def _deliver(self, intent):
+        with self._transaction() as db:
+            if self._current(db, intent) != intent:
+                return
+        self.gateway.dispatch(intent, self.clock, self.adapter, self.delayed)
+
+    def _receive(self, intent, kind, payload):
         try:
-            ack, reading = self.adapter.execute(deepcopy(command), self.clock)
-        except Exception:
-            ack = reading = None  # Delivery may have happened. Never retry.
-        with self.transaction() as db:
-            op = load(db, 'operations', command['operation_id'])
-            now = self.clock()
-            if op['state'] != 'dispatched':
-                return
-            # Keep adapter diagnostics separate from public operations and receipts.
-            try:
-                raw = json.dumps(dict(ack=ack, reading=reading), allow_nan=False)
-            except (ValueError, TypeError, RecursionError):
-                raw = json.dumps(dict(error='non_json_response'))
-            db.execute('INSERT INTO observations VALUES (?,?)', (command['command_id'], raw))
-            if now >= command['deadline']:
-                return finish(db, op, 'timed_out', now)
-            if (not isinstance(ack, dict) or ack.get('command_id') != command['command_id']
-                    or type(ack.get('accepted')) is not bool
-                    or not correlated(ack.get('at'), command['dispatched_at'], now)):
-                return finish(db, op, 'unknown', now)
-            op['acknowledgment'] = {k: ack[k] for k in ('at', 'accepted', 'command_id')}
+            with self._using_store():
+                try:
+                    # Detach nested values and reject non-wire objects before locking.
+                    try:
+                        raw = canonical(payload)
+                        raw.encode('utf-8')
+                        payload = json.loads(raw)
+                    except Exception:
+                        payload = {'error': 'non_json_response'}
+                    with self._transaction() as db:
+                        reading = self._apply(db, intent, kind, payload)
+                    if reading is not None:
+                        self._verify(intent, reading)
+                except (sqlite3.Error, OSError, Problem):
+                    # A failed transaction has rolled back. Never repeat delivery.
+                    with self._transaction() as db:
+                        op = self._current(db, intent)
+                        if op:
+                            self._end(db, op, 'unknown')
+        except (sqlite3.Error, OSError, Problem):
+            # Closed instances cannot recover. Persistent faults await sweep/restart.
+            return
+
+    def _end(self, db, op, state):
+        now = self.clock()
+        if now >= op['command']['deadline']:
+            state = 'timed_out'
+            op.pop('verification', None)
+        finish(db, op, state, now)
+
+    def _apply(self, db, intent, kind, payload):
+        command = intent['command']
+        cid = command['command_id']
+        op = self._current(db, intent)
+        row = db.execute('SELECT body FROM observations WHERE id=?', (cid,)).fetchone()
+        raw = json.loads(row[0]) if row else dict(ack=None, reading=None)
+
+        def note(reason):
+            notes = raw.setdefault('exceptions', [])
+            if len(notes) < 8:
+                notes.append(dict(kind=kind, reason=reason, at=self.clock()))
+                save(db, 'observations', cid, raw)
+
+        if not op:
+            note('late')
+            return
+        if kind == 'uncertain':
+            note('uncertain')
+            return self._end(db, op, 'unknown')
+        now = self.clock()
+        if now >= command['deadline']:
+            return finish(db, op, 'timed_out', now)
+        data = payload if isinstance(payload, dict) else {}
+        identity = dict(command_id=cid, operation_id=command['operation_id'],
+                        authorization_id=command['authorization_id'], device_id=command['device_id'],
+                        incident_id=op['proposal']['incident_id'])
+        related = all(data.get(k, v) == v for k, v in identity.items())
+        if kind == 'ack':
+            ack = {k: data.get(k) for k in ('at', 'accepted', 'command_id')}
+            valid = (related and ack['command_id'] == cid and type(ack['accepted']) is bool
+                     and correlated(ack['at'], command['dispatched_at'], now))
+            if 'acknowledgment' in op:
+                if valid and ack == op['acknowledgment']:
+                    return
+                note('conflicting_ack')
+                return self._end(db, op, 'unknown')
+            raw['ack'] = payload
+            save(db, 'observations', cid, raw)
+            if not valid:
+                return self._end(db, op, 'unknown')
+            op['acknowledgment'] = ack
             if not ack['accepted']:
-                return finish(db, op, 'failed', now)
-            record(db, op, 'acknowledged', now)
-            if reading is None:
+                return self._end(db, op, 'failed')
+            return record(db, op, 'acknowledged', now)
+
+        reading = {k: data.get(k) for k in
+                   ('command_id', 'device_id', 'quality', 'source', 'observed_at', 'state')}
+        policy = IndicatorVerifier()
+        valid = related and policy.verify(command, reading, now)['result'] != 'unknown'
+        if op['state'] == 'readback_received':
+            if not valid or reading != op['readback']:
+                note('conflicting_readback')
+                self._end(db, op, 'unknown')
+            return
+        if valid:
+            # At most one early timestamp for each of three indicator values.
+            early = raw.setdefault('early', {})
+            value = reading['state']['indicator']
+            observed = reading['observed_at']
+            if observed <= early.get(value, ''):
                 return
-            if isinstance(reading, dict):
-                reading = {k: reading.get(k) for k in
-                           ('command_id', 'device_id', 'quality', 'source', 'observed_at', 'state')}
-            op['verification'] = self.verifier.verify(command, reading, now)
-            if op['verification']['result'] != 'unknown':
-                op['readback'] = reading
-                record(db, op, 'readback_received', now)
-            finish(db, op, op['verification']['result'], now)
+            if op['state'] == 'dispatched':
+                early[value] = observed
+                save(db, 'observations', cid, raw)
+                note('early')
+                return
+            valid = observed >= op['acknowledgment']['at']
+        raw['reading'] = payload
+        save(db, 'observations', cid, raw)
+        if not valid:
+            op['verification'] = policy.verify(command, None, now)
+            return self._end(db, op, 'unknown')
+        op['readback'] = reading
+        record(db, op, 'readback_received', now)
+        return reading
+
+    def _verify(self, intent, reading):
+        command = intent['command']
+        now = self.clock()
+        expected = IndicatorVerifier().verify(command, reading, now)
+        try:
+            candidate = self.verifier.verify(deepcopy(command), deepcopy(reading), now)
+            valid = type(candidate) is dict and canonical(candidate) == canonical(expected)
+        except Exception:
+            valid = False
+        with self._transaction() as db:
+            op = self._current(db, intent)
+            if not op or op['state'] != 'readback_received':
+                return
+            if not valid or op['readback'] != reading:
+                expected = IndicatorVerifier().verify(command, None, now)
+            op['verification'] = expected
+            self._end(db, op, expected['result'])

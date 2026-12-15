@@ -314,8 +314,23 @@ async function deviceJourney(get,post,wrongIncident) {
     assert.deepEqual(approval.authorization.proposal,created.proposal);
     const receipt = await act('dispatch',3);
     assert.equal(receipt.state,'dispatched');
+    assert.equal(receipt.revision,4);
+    assert.equal(receipt.acknowledgment,undefined);
+    assert.equal(receipt.readback,undefined);
     assert.deepEqual(await act('dispatch',3),receipt);
     const detail = await get(path);
+    assert.deepEqual(detail.command,receipt.command);
+    assert.equal(detail.revision,detail.events.length);
+    detail.events.forEach((event,i)=>{
+      assert.equal(event.sequence,i+1);
+      assert.equal(event.event_id,created.operation_id+'/'+(i+1));
+      assert.equal(event.command_id,i<3 ? null : receipt.command.command_id);
+    });
+    const projected = (await get('/api/devices')).devices.find(d=>d.device_id===device_id);
+    assert.deepEqual(projected.reported,detail.readback?.state ?? null);
+    assert.deepEqual(projected.desired,receipt.command.desired);
+    assert.equal(projected.outstanding,device_id==='sim-timeout' ? receipt.command.command_id : null);
+    assert.equal(projected.hold,device_id==='sim-ambiguous');
     assert.equal(detail.authorization.consumed_by,receipt.command.command_id);
     assert.equal(detail.state,({'sim-success':'verified','sim-refusal':'failed','sim-timeout':'acknowledged',
       'sim-ambiguous':'unknown','sim-mismatch':'verification_failed'})[device_id]);

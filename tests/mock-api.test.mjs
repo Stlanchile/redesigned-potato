@@ -389,3 +389,54 @@ test('device client closes on malformed events and reports Error objects', async
     assert(errors[0] instanceof Error);
   }
 });
+
+for (const mode of ['success','early','conflict','no ack','ack only','bad reading','uncertain','throw','refused','mismatch']) {
+  test('controlled device delivery '+mode, async () => {
+    let time = Date.now(), feedback, cmd, calls = 0;
+    const {get,post} = client(createMock({now:()=>time, deviceDispatch(command,f) {
+      calls++;
+      cmd = command;
+      feedback = f;
+      if (mode==='throw') throw Error('ambiguous');
+    }}));
+    const base = '/api/device-operations';
+    const {incident_id} = (await get('/api/devices')).json();
+    const {operation_id} = (await post(base,{action_id:'create',expected_revision:1,incident_id,
+      device_id:'sim-success',capability:'set_indicator',parameters:{indicator:'amber'}})).json();
+    const path = base+'/'+operation_id;
+    const action = async (action,expected_revision) =>
+      (await post(path+'/actions',{action,expected_revision,action_id:action})).json();
+    const detail = async () => (await get(path)).json();
+    await action('submit',1);
+    await action('authorize',2);
+    const receipt = await action('dispatch',3);
+    assert.equal(receipt.state,'dispatched');
+    assert.equal((await detail()).state,mode==='throw'?'unknown':'dispatched');
+    const {command_id,device_id,dispatched_at:at} = cmd;
+    const ack = {command_id,at,accepted:mode!=='refused'};
+    const reading = {command_id,device_id,source:'simulation',quality:mode==='bad reading'?'bad':'good',
+      observed_at:at,state:{indicator:mode==='mismatch'?'green':'amber'}};
+    if (mode==='early') feedback.readback(reading);
+    if (mode!=='no ack') {
+      feedback.acknowledge(ack);
+      feedback.acknowledge(ack);
+    }
+    if (mode==='conflict') feedback.acknowledge({...ack,accepted:false});
+    if (mode==='uncertain') feedback.uncertain();
+    if (mode==='early') {
+      feedback.readback(reading);
+      assert.equal((await detail()).state,'acknowledged');
+      reading.observed_at = new Date(++time).toISOString();
+    }
+    if (['no ack','ack only'].includes(mode)) time += 30000;
+    feedback.readback(reading);
+    const result = await detail();
+    assert.equal(result.state,({success:'verified',early:'verified','no ack':'timed_out','ack only':'timed_out',
+      refused:'failed',mismatch:'verification_failed'})[mode] ?? 'unknown');
+    feedback.readback(reading);
+    feedback.uncertain();
+    assert.deepEqual(await detail(),result);
+    assert.deepEqual(await action('dispatch',3),receipt);
+    assert.equal(calls,1);
+  });
+}

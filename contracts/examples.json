@@ -1069,5 +1069,55 @@
     "schema": "AnomalyCategory",
     "valid": false,
     "value": "unknown_anomaly"
+  },
+  {
+    "name": "DeviceAcknowledgment intermediate",
+    "schema": "DeviceAcknowledgment",
+    "valid": true,
+    "value": {
+      "command_id": "CMD-example",
+      "at": "2026-12-15T00:00:00.000Z",
+      "accepted": true
+    }
+  },
+  {
+    "name": "DeviceAcknowledgment invalid",
+    "schema": "DeviceAcknowledgment",
+    "valid": false,
+    "value": {
+      "command_id": "CMD-example",
+      "at": "2026-12-15T00:00:00.000Z",
+      "accepted": "yes"
+    }
+  },
+  {
+    "name": "DeviceReadback intermediate",
+    "schema": "DeviceReadback",
+    "valid": true,
+    "value": {
+      "command_id": "CMD-example",
+      "device_id": "sim-success",
+      "source": "simulation",
+      "quality": "good",
+      "observed_at": "2026-12-15T00:00:00.000Z",
+      "state": {
+        "indicator": "amber"
+      }
+    }
+  },
+  {
+    "name": "DeviceReadback invalid",
+    "schema": "DeviceReadback",
+    "valid": false,
+    "value": {
+      "command_id": "CMD-example",
+      "device_id": "sim-success",
+      "source": "camera",
+      "quality": "good",
+      "observed_at": "2026-12-15T00:00:00.000Z",
+      "state": {
+        "indicator": "amber"
+      }
+    }
   }
 ]

@@ -84,3 +84,30 @@ sequence, followed by one JSON data line. Sequences start at 1 and event_id is
 operation_id/sequence. Ignore heartbeat comments. Reconnect after the last processed
 sequence. The browser client closes on malformed data or transport errors and calls
 onError with an Error. Renew authentication if the stream closes because the seat expired.
+
+## Independent simulator feedback
+
+Only the first committed dispatch may invoke the in-process gateway. There is no
+feedback endpoint. The immediate simulator can finish before POST returns. With
+controlled delivery, GET and SSE expose each committed step independently.
+
+| Revision | State on success | Device projection |
+| --- | --- | --- |
+| 4 | dispatched | desired set, command outstanding |
+| 5 | acknowledged | unchanged |
+| 6 | readback_received | previous reported value retained |
+| 7 | verified | reported updated, reservation released |
+
+A mismatch also publishes the actual reading. Refusal releases the reservation
+without changing reported. Timeout and uncertainty release it with a persistent hold.
+A positive ACK alone never changes reported. ACK.at must be no later than
+readback.observed_at. Each timestamp must also be no later than processing time.
+At the deadline, timeout wins even during verification.
+
+Duplicate feedback cannot advance the journal twice. Discard early readings and
+ignore replays through the latest early timestamp for each indicator value.
+Wait for a new reading after ACK. Invalid identity on bound feedback, conflicting
+ACKs, invalid verification or explicit uncertainty end active execution as unknown.
+Late callbacks cannot change terminal results. Python merges private diagnostics
+under the original command ID and caps exception notes at eight. Raw fields never
+appear in operation detail, receipts or the stream.
