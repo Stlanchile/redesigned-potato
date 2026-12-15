@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {GlassButton} from '@/components/liquid-glass/glass-button';
 import {AgentAvatar, agentName} from './components/AgentRoster';
 import {InspectionCategories, useInspectionLabel} from './InspectionCategories';
@@ -160,6 +160,32 @@ function Entry({event, ...props}) {
     </div></article></li>;
 }
 
+const DeviceWorkspace = lazy(() => import('./device/DeviceWorkspace'));
+
+function DeviceWorkspaceTrigger({id,session,error}) {
+  const pending = useRef(new Map());
+  const last = useRef(null);
+  const [open,setOpen] = useState(() => !!history.state?.deviceWorkspace ||
+    new URLSearchParams(location.search).has('deviceEvent'));
+  function close() {
+    const url = new URL(location.href);
+    url.searchParams.delete('deviceEvent');
+    const {deviceWorkspace,...rest} = history.state || {};
+    last.current = deviceWorkspace;
+    history.replaceState(rest,'',url);
+    setOpen(false);
+    requestAnimationFrame(()=>document.querySelector(".rw-header [aria-haspopup=dialog][data-device-trigger]")?.focus());
+  }
+  return <>
+    <GlassButton asChild size="sm" material="tinted" pull={false}>
+      <button data-device-trigger="" aria-haspopup="dialog" onClick={()=>setOpen(true)}>设备操作</button>
+    </GlassButton>
+    {open && <Suspense fallback={<span>加载中…</span>}>
+      <DeviceWorkspace previous={last.current} pending={pending.current} key={id} {...{id,session,error,close}}/>
+    </Suspense>}
+  </>;
+}
+
 export function LiveWorkspace() {
   const workspace = useRef(null);
   const [id,setId] = useState(() => new URLSearchParams(location.search).get('session') || '');
@@ -174,6 +200,12 @@ export function LiveWorkspace() {
   const [selection,setSelection] = useState(null);
   const [evidence,setEvidence] = useState(null);
   const {session,setSession,events,error:streamError} = useLiveSession(id);
+  useEffect(() => {
+    if (!note && !ref) return;
+    const protect = event => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener('beforeunload',protect);
+    return () => window.removeEventListener('beforeunload',protect);
+  },[note,ref]);
   const pending = session?.pending_action;
   const needsPhoto = pending?.actions.some(a=>['feedback','supply_photo'].includes(a));
   const scroller = useRef(null);
@@ -262,8 +294,9 @@ export function LiveWorkspace() {
   const sources = [sourceLabels[meta.source_type],knowledge.some(k => k.fixture) && '演练知识',
     knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
   return <InspectionCategories><div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}
-    missionId={session?.mission_binding?.mission_id}>
+    missionId={session?.mission_binding?.mission_id || (!id && encodeURIComponent(new URLSearchParams(location.search).get('mission') || ''))}>
     {session?.mission_binding && <MissionControl key={id} session={session} onSelect={select} busy={busy}/>}
+    <DeviceWorkspaceTrigger id={id} session={session} error={streamError}/>
   </WorkspaceHeader>
     <main className="rw-grid"><CameraViewport evidence={evidence} onEvidence={setEvidence} sessionId={id}
       managed={!!id && (!session || !!session.mission_binding)}

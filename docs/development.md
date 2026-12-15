@@ -144,3 +144,7 @@ PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
    旧版看不到新增记录。保留新增表，切回新版核对摘要和核查回执。
    禁止清库、删除锁或回滚到意图提交前。独立验证脚本从完整 Git 历史导出合并基线，
    生成八种合成旧库，包含五种终态和三个活动阶段。此项单独运行，不计入原六项历史恢复。
+
+## V0.10.3 设备操作
+
+参见[模拟设备演练](device-workspace.md)和[决策记录](adr/0103-device-workspace.md)。

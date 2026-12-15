@@ -8,8 +8,8 @@ function path(id) {
   return base+'/'+id;
 }
 
-async function request(url, body) {
-  const options = {mode:'same-origin',redirect:'error'};
+async function request(url, body, signal) {
+  const options = {signal,cache:'no-store',mode:'same-origin',redirect:'error'};
   if (body !== undefined) Object.assign(options, {
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
   });
@@ -20,10 +20,10 @@ async function request(url, body) {
 }
 
 export const devices = {
-  discover: () => request('/api/devices'),
-  history: filters => request(base+'?'+new URLSearchParams(filters)),
+  discover: signal => request('/api/devices',undefined,signal),
+  history: (filters,signal) => request(base+'?'+new URLSearchParams(filters),undefined,signal),
   propose: body => request(base,body),
-  get: id => request(path(id)),
+  get: (id,signal) => request(path(id),undefined,signal),
   act: (id,body) => request(path(id)+'/actions',body),
   review: (id,body) => request(path(id)+'/reviews',body),
   subscribe(id, onEvent, after=0, onError=()=>{}) {
