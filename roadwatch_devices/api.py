@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from .service import Problem, require
 
-ROUTE = re.compile(r'/api/device-operations(?:/(DOP-[a-f0-9]{32})(?:/(actions|stream))?)?')
+ROUTE = re.compile(r'/api/device-operations(?:/(DOP-[a-f0-9]{32})(?:/(actions|reviews|stream))?)?')
 
 
 def number(value, minimum=0, maximum=9007199254740991):
@@ -61,10 +61,12 @@ def serve(handler, service):
             limit = number(query.pop('limit', '25'), 1, 100)
             require(query.keys() <= {'device_id', 'incident_id'})
             return handler.send_json(200, service.read(oid, limit=limit, **query))
-        require(not query and (not oid or resource == 'actions') and not handler.headers.get('Transfer-Encoding'))
+        require(not query and (not oid or resource in ('actions', 'reviews')) and not handler.headers.get('Transfer-Encoding'))
         data = handler.read_json(16384)
         if data is not None:
             require(handler.operator_authorized(), 'unauthorized', 403)
+            if resource == 'reviews':
+                return handler.send_json(201, service.review(oid, data))
             handler.send_json(200 if oid else 201, service.mutate(oid, data))
     except Problem as error:
         status, code = error.status, error.code

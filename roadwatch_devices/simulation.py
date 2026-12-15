@@ -57,19 +57,28 @@ def correlated(at, start, now):
 
 
 class IndicatorVerifier:
-    def verify(self, command, reading, now):
-        if not isinstance(reading, dict):
-            reading = {}
+    @staticmethod
+    def diagnose(command, reading, now):
+        if not isinstance(reading, dict) or any(
+                reading.get(key) != command[key] for key in ('command_id', 'device_id')):
+            return 'correlation_mismatch'
+        if reading.get('source') != 'simulation':
+            return 'invalid_source'
+        if reading.get('quality') != 'good':
+            return 'invalid_quality'
+        if now >= command['deadline'] or not correlated(reading.get('observed_at'), command['dispatched_at'], now):
+            return 'invalid_timestamp'
         state = reading.get('state')
-        fresh = now < command['deadline'] and correlated(reading.get('observed_at'), command['dispatched_at'], now)
-        valid = (fresh and reading.get('command_id') == command['command_id']
-                 and reading.get('device_id') == command['device_id']
-                 and reading.get('quality') == 'good' and reading.get('source') == 'simulation'
-                 and isinstance(state, dict) and state.keys() == {'indicator'} and state['indicator'] in VALUES)
-        result = 'unknown' if not valid else 'verified' if state == command['desired'] else 'verification_failed'
-        return dict(expected=command['desired'], observed=state if valid else None, result=result,
-                    reason={'unknown': 'insufficient', 'verified': 'match', 'verification_failed': 'mismatch'}[result],
-                    readback=reading if valid else None)
+        if not isinstance(state, dict) or state.keys() != {'indicator'} or state['indicator'] not in VALUES:
+            return 'invalid_state'
+        return 'match' if state == command['desired'] else 'mismatch'
+
+    def verify(self, command, reading, now):
+        reason = self.diagnose(command, reading, now)
+        result = {'match': 'verified', 'mismatch': 'verification_failed'}.get(reason, 'unknown')
+        valid = result != 'unknown'
+        return dict(expected=command['desired'], observed=reading['state'] if valid else None, result=result,
+                    reason=reason if valid else 'insufficient', readback=reading if valid else None)
 
 
 class ControlledSimulator:

@@ -172,7 +172,7 @@ def validate_completion(command, evidence):
         test_count(evidence.get('node', {}), 'node', 27)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
         key = 'proxy' if command == CONTRACTS else 'mock'
-        if type(evidence.get(key)) is not int or evidence[key] != 54:
+        if type(evidence.get(key)) is not int or evidence[key] != 55:
             raise ValueError('Incomplete HTTP contracts')
     if command == RECOVER and evidence.get('recovery') != list(RECOVERY.values()):
         raise ValueError('Incomplete recovery')

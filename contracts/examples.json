@@ -994,7 +994,9 @@
     "name": "insufficient observation stays private",
     "schema": "DeviceVerification",
     "value": {
-      "expected": {"indicator": "green"},
+      "expected": {
+        "indicator": "green"
+      },
       "observed": null,
       "readback": null,
       "result": "unknown",
@@ -1006,7 +1008,9 @@
     "name": "verification requires observation and readback",
     "schema": "DeviceVerification",
     "value": {
-      "expected": {"indicator": "green"},
+      "expected": {
+        "indicator": "green"
+      },
       "observed": null,
       "readback": null,
       "result": "verified",
@@ -1119,5 +1123,116 @@
         "indicator": "amber"
       }
     }
+  },
+  {
+    "name": "review",
+    "schema": "DeviceReviewRequest",
+    "value": {
+      "action_id": "review",
+      "command_id": "CMD-1",
+      "expected_revision": 7,
+      "opinion": "inconsistent",
+      "note": "目标未达成"
+    },
+    "valid": true
+  },
+  {
+    "name": "forged actor",
+    "schema": "DeviceReviewRequest",
+    "value": {
+      "action_id": "review",
+      "command_id": "CMD-1",
+      "expected_revision": 7,
+      "opinion": "inconsistent",
+      "note": "目标未达成",
+      "actor": "x"
+    },
+    "valid": false
+  },
+  {
+    "name": "blank note",
+    "schema": "DeviceReviewRequest",
+    "value": {
+      "action_id": "review",
+      "command_id": "CMD-1",
+      "expected_revision": 7,
+      "opinion": "inconsistent",
+      "note": " "
+    },
+    "valid": false
+  },
+  {
+    "name": "mismatch",
+    "schema": "DeviceVerificationSummary",
+    "value": {
+      "origin": "recorded",
+      "command_id": "CMD-1",
+      "terminal_revision": 7,
+      "terminal_at": "2026-01-01T00:00:00.000Z",
+      "reason_code": "mismatch",
+      "expected": {
+        "indicator": "amber"
+      },
+      "observed": {
+        "indicator": "green"
+      },
+      "readback_sequence": 6,
+      "observed_at": "2026-01-01T00:00:00.000Z",
+      "source": "simulation",
+      "quality": "good",
+      "checks": {
+        "correlation": "passed",
+        "source": "passed",
+        "quality": "passed",
+        "timestamp": "passed",
+        "state": "passed",
+        "comparison": "failed"
+      },
+      "differences": [
+        {
+          "field": "indicator",
+          "expected": "amber",
+          "observed": "green"
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "private reason",
+    "schema": "DeviceVerificationSummary",
+    "value": {
+      "origin": "recorded",
+      "command_id": "CMD-1",
+      "terminal_revision": 7,
+      "terminal_at": "2026-01-01T00:00:00.000Z",
+      "reason_code": "exception",
+      "expected": {
+        "indicator": "amber"
+      },
+      "observed": {
+        "indicator": "green"
+      },
+      "readback_sequence": 6,
+      "observed_at": "2026-01-01T00:00:00.000Z",
+      "source": "simulation",
+      "quality": "good",
+      "checks": {
+        "correlation": "passed",
+        "source": "passed",
+        "quality": "passed",
+        "timestamp": "passed",
+        "state": "passed",
+        "comparison": "failed"
+      },
+      "differences": [
+        {
+          "field": "indicator",
+          "expected": "amber",
+          "observed": "green"
+        }
+      ]
+    },
+    "valid": false
   }
 ]

@@ -213,6 +213,12 @@ class MissionDeviceFlow(unittest.TestCase):
 
 class WorkOrderIsolation(unittest.TestCase):
     def test_same_incident_independent_approval(self):
+        self.independent_approval(False)
+
+    def test_review_cannot_accept_work_order(self):
+        self.independent_approval(True)
+
+    def independent_approval(self, mismatch):
         from mock_robot import JPEG
         from test_missions import history_model
         from test_swarm_runtime import runtime, wait
@@ -247,8 +253,16 @@ class WorkOrderIsolation(unittest.TestCase):
         f = sim.feedback(op['command'])
         ack, reading = Simulator().execute(op['command'], ops.clock)
         f.acknowledge(ack)
+        if mismatch:
+            reading['state']['indicator'] = 'green'
         f.readback(reading)
-        self.assertEqual(ops.read(oid)['state'], 'verified')
+        self.assertEqual(ops.read(oid)['state'], 'verification_failed' if mismatch else 'verified')
+        if mismatch:
+            event = scene.store.incident_record(incident)
+            ops.review(oid, dict(action_id='review', expected_revision=7, opinion='consistent',
+                                 command_id=op['command']['command_id'], note='同意'))
+            self.assertEqual(scene.store.incident_record(incident), event)
+            self.assertEqual(sim.count, 1)
         after = rt.get_session(sid)
         for key in ('work_order', 'pending_action'):
             self.assertEqual(after[key], before[key])

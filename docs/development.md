@@ -103,7 +103,7 @@ GitHub 托管的前端和集成作业在校验 Electron 压缩包后加载 `scri
 日常交互仍用即时模拟。手动启动时为本工作树使用端口 5181 和 8881。
 
 ```sh
-PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
+PYTHONPATH=.:tests .venv/bin/python -m unittest test_device_gateway_http.GatewayHTTP.test_live test_device_gateway_http.GatewayHTTP.test_recovery
 .venv/bin/python -m unittest discover -s tests -p 'test_*device*.py' -v
 node --test tests/mock-api.test.mjs
 .venv/bin/python -m scripts.check --changed main
@@ -118,3 +118,29 @@ node --test tests/mock-api.test.mjs
 SQLite 伴随文件和合成原图。在隔离副本用 V0.10.0 核对历史、私有诊断、原始请求重放和锁定状态，
 确认没有重新投递后再切回旧代码。旧版本也必须单实例运行。禁止清库、手动清除占用或锁定、
 恢复早于命令意图的快照，或删除锁文件来启动第二个监听服务。
+
+## V0.10.2 核验摘要、核查及数据库回退
+
+[决策记录](adr/0102-execution-verification.md)与[设备契约](../contracts/devices.md)说明核查边界。
+本工作树的启动命令和独立验证命令如下。启动服务和专项验证分别执行。
+
+```sh
+.venv/bin/python -m scripts.isolated_dev dev --port 5182 --backend-port 8882 --simulate-devices
+PYTHONPATH=.:tests .venv/bin/python tests/device_upgrade.py
+PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
+```
+
+演示运行两条独立的 P04-SENSOR 合成任务。第一条在修订 7 得出 mismatch，
+核查后 reported 仍为绿色。第二条在修订 5 后重启，核查及重放后仍为修订 6，
+保持 hold。正常匹配路径由 GatewayHTTP.test_live 单独验证。
+核查后重新读取详情，按 sequence 展示纯文本意见。不要等待生命周期流更新。
+
+1. 停止监听并等待事务和旁路锁释放。整体备份当前设备库、SQLite 伴随文件、证据库和原图。
+   只在独立副本演练。保留原有命令、幂等回执以及风险锁定。
+2. 新版单实例启动时以 CREATE TABLE IF NOT EXISTS 增加 verification_summaries 和 device_reviews。
+   不重写六张原表的历史 JSON。旧终态读取时显示 legacy，缺失依据为 legacy_unavailable。
+   旧活动命令按重启中断处理并保存新摘要。再次启动核对详情、回执、事件及核查顺序。
+3. 回退时再次停服并完整备份升级后的当前数据。在副本上用 V0.10.1 读取原操作和锁定，
+   旧版看不到新增记录。保留新增表，切回新版核对摘要和核查回执。
+   禁止清库、删除锁或回滚到意图提交前。独立验证脚本从完整 Git 历史导出合并基线，
+   生成八种合成旧库，包含五种终态和三个活动阶段。此项单独运行，不计入原六项历史恢复。

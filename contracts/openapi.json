@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.10.0",
+    "version": "0.10.2",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -4937,6 +4937,131 @@
           }
         },
         "x-authorization": "operator"
+      }
+    },
+    "/api/device-operations/{id}/reviews": {
+      "post": {
+        "operationId": "appendDeviceReview",
+        "tags": [
+          "Simulated device operations"
+        ],
+        "summary": "Append an independent terminal review",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "description": "Operator only. Loopback simulation. See contracts/devices.md.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^DOP-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Disabled or missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Scope, transition, evidence, receipt or revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Recorded review or original receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceReview"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceReviewRequest"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -13175,10 +13300,36 @@
                 "items": {
                   "$ref": "#/components/schemas/DeviceEvent"
                 }
+              },
+              "verification_summary": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceVerificationSummary"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "review_status": {
+                "enum": [
+                  "not_required",
+                  "pending",
+                  "recorded"
+                ]
+              },
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DeviceReview"
+                }
               }
             },
             "required": [
-              "events"
+              "events",
+              "verification_summary",
+              "review_status",
+              "reviews"
             ]
           }
         ]
@@ -13229,6 +13380,346 @@
           "meter_reading_anomaly",
           "indicator_anomaly",
           "other"
+        ]
+      },
+      "DeviceReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+          },
+          "command_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "opinion": {
+            "enum": [
+              "consistent",
+              "inconsistent",
+              "inconclusive"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "pattern": "^\\s*\\S(?:[\\s\\S]{0,498}\\S)?\\s*$",
+            "description": "Trim ECMAScript whitespace before checking 1–500 Unicode code points. Reject unpaired surrogates and controls except TAB, CR and LF."
+          }
+        },
+        "required": [
+          "action_id",
+          "command_id",
+          "expected_revision",
+          "opinion",
+          "note"
+        ]
+      },
+      "DeviceReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "pattern": "^DREV-[0-9a-f]{32}$"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "operation_id": {
+            "type": "string",
+            "pattern": "^DOP-[0-9a-f]{32}$"
+          },
+          "command_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+          },
+          "terminal_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "actor": {
+            "const": "部署授权操作席"
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+          },
+          "opinion": {
+            "enum": [
+              "consistent",
+              "inconsistent",
+              "inconclusive"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^\\S(?:[\\s\\S]*\\S)?$",
+            "not": {
+              "pattern": "[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f\\ud800-\\udfff]"
+            }
+          }
+        },
+        "required": [
+          "review_id",
+          "sequence",
+          "operation_id",
+          "command_id",
+          "terminal_revision",
+          "actor",
+          "at",
+          "opinion",
+          "note"
+        ]
+      },
+      "DeviceVerificationSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "enum": [
+              "recorded",
+              "legacy"
+            ]
+          },
+          "command_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+          },
+          "terminal_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "terminal_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+          },
+          "reason_code": {
+            "enum": [
+              "match",
+              "mismatch",
+              "device_refused",
+              "ack_timeout",
+              "readback_timeout",
+              "verification_timeout",
+              "correlation_mismatch",
+              "invalid_ack",
+              "invalid_source",
+              "invalid_quality",
+              "invalid_timestamp",
+              "invalid_state",
+              "conflicting_ack",
+              "conflicting_readback",
+              "verifier_error",
+              "verifier_inconsistent",
+              "reported_uncertain",
+              "restart_interrupted",
+              "outcome_unknown",
+              "legacy_unavailable"
+            ]
+          },
+          "expected": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "indicator": {
+                "enum": [
+                  "off",
+                  "amber",
+                  "green"
+                ]
+              }
+            },
+            "required": [
+              "indicator"
+            ]
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "indicator": {
+                    "enum": [
+                      "off",
+                      "amber",
+                      "green"
+                    ]
+                  }
+                },
+                "required": [
+                  "indicator"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readback_sequence": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "const": "simulation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "const": "good"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checks": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "correlation": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run",
+                  "unavailable"
+                ]
+              },
+              "source": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run",
+                  "unavailable"
+                ]
+              },
+              "quality": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run",
+                  "unavailable"
+                ]
+              },
+              "timestamp": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run",
+                  "unavailable"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run",
+                  "unavailable"
+                ]
+              },
+              "comparison": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run",
+                  "unavailable"
+                ]
+              }
+            },
+            "required": [
+              "correlation",
+              "source",
+              "quality",
+              "timestamp",
+              "state",
+              "comparison"
+            ]
+          },
+          "differences": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "const": "indicator"
+                },
+                "expected": {
+                  "enum": [
+                    "off",
+                    "amber",
+                    "green"
+                  ]
+                },
+                "observed": {
+                  "enum": [
+                    "off",
+                    "amber",
+                    "green"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "expected",
+                "observed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "command_id",
+          "terminal_revision",
+          "terminal_at",
+          "reason_code",
+          "expected",
+          "observed",
+          "readback_sequence",
+          "observed_at",
+          "source",
+          "quality",
+          "checks",
+          "differences"
         ]
       }
     }

@@ -16,6 +16,7 @@ from roadwatch_app.assembly import RoadWatchServer
 from roadwatch_config import load
 from roadwatch_devices.simulation import ASSET, ControlledSimulator, IndicatorVerifier, Simulator
 from roadwatch_evaluation.missions import Scenario
+from roadwatch_time import utc_now
 from robot_gateway import RobotConfig
 
 BASE = '/api/device-operations'
@@ -42,14 +43,14 @@ class GatewayHTTP(unittest.TestCase):
         with running(self.listener()) as server:
             self.server = server
             server.devices.delayed = self.sim
-            server.devices.clock = lambda: self.scene.now
+            server.devices.clock = utc_now if self.demo else lambda: self.scene.now
             self.headers = {'Cookie': 'rw_session='+server.sessions.issue(),
                             'Origin': f'https://127.0.0.1:{server.server_port}'}
             yield
 
     def api(self, path, body=None):
         code, result = json_request(self.server, 'GET' if body is None else 'POST', path, body, **self.headers)
-        self.assertEqual(code, 201 if path == BASE and body else 200, result)
+        self.assertEqual(code, 201 if body and (path == BASE or path.endswith('/reviews')) else 200, result)
         return result
 
     def stream(self, cursor):
@@ -77,10 +78,13 @@ class GatewayHTTP(unittest.TestCase):
         self.assertEqual(device['outstanding'], self.cid if state in
                          ('dispatched', 'acknowledged', 'readback_received') else None)
         self.assertEqual(device['hold'], state in ('unknown', 'timed_out'))
-        self.assertEqual(device['reported'], {'indicator': 'amber'} if state == 'verified' else None)
+        reported = {'verified': 'amber', 'verification_failed': 'green'}.get(state)
+        self.assertEqual(device['reported'], {'indicator': reported} if reported else None)
         self.assertEqual(self.sim.count, int(seq >= 4))
         if self.demo:
-            print(source, seq, state, 'desired', device['desired'], 'reported', device['reported'],
+            print(detail['events'][-1]['at'], source, seq, state, 'desired', device['desired'],
+                  'readback', detail.get('readback', {}).get('state'), 'reported', device['reported'],
+                  'reason', (detail['verification_summary'] or {}).get('reason_code'), 'reviews', len(detail['reviews']),
                   'outstanding', bool(device['outstanding']), 'hold', device['hold'], 'calls', self.sim.count)
 
     def dispatch(self, indicator='amber'):
@@ -99,8 +103,8 @@ class GatewayHTTP(unittest.TestCase):
         context = self.receipt['proposal']['context']
         self.assertEqual(context['mission']['mission_id'], self.scene.mid)
         if self.demo:
-            print('mission/incident/evidence/command', *(v[-6:] for v in
-                  (self.scene.mid, self.incident, context['evidence_id'], self.cid)))
+            print('mission/incident/evidence/operation/command', self.scene.mid, self.incident,
+                  context['evidence_id'], self.oid, self.cid, context['source_type'], op['provenance'])
         self.feedback = self.sim.feedback(cmd)
         self.ack, self.reading = Simulator().execute(cmd, self.server.devices.clock)
         return self.stream(4)
@@ -111,7 +115,26 @@ class GatewayHTTP(unittest.TestCase):
         if self.demo:
             print('POST replay', self.receipt['revision'], self.receipt['state'], 'calls', self.sim.count)
 
+    def review(self, reason):
+        before = self.api(self.path)
+        self.assertEqual(before['verification_summary']['reason_code'], reason)
+        self.assertEqual(before['review_status'], 'pending')
+        body = dict(action_id='review', command_id=self.cid, expected_revision=before['revision'],
+                    opinion='consistent', note='模拟人工意见')
+        row = self.api(self.path+'/reviews', body)
+        self.assertEqual(self.api(self.path+'/reviews', body), row)
+        self.assertEqual(self.api(self.path), before | dict(review_status='recorded', reviews=[row]))
+        if self.demo:
+            print('review', row['at'], row['review_id'], row['opinion'], before['verification_summary'])
+        self.snapshot(before['revision'], before['state'], 'review/GET')
+
     def test_live(self):
+        self.live(False)
+
+    def test_mismatch(self):
+        self.live(True)
+
+    def live(self, mismatch):
         with self.serve(), ThreadPoolExecutor(1) as pool:
             live = self.dispatch()
             self.feedback.acknowledge(self.ack)
@@ -127,6 +150,8 @@ class GatewayHTTP(unittest.TestCase):
                 return IndicatorVerifier().verify(*args)
 
             self.server.devices.verifier.verify = verify
+            if mismatch:
+                self.reading['state']['indicator'] = 'green'
             result = pool.submit(self.feedback.readback, self.reading)
             try:
                 self.assertTrue(entered.wait(4))
@@ -136,9 +161,15 @@ class GatewayHTTP(unittest.TestCase):
             finally:
                 release.set()
             result.result(timeout=4)
+            terminal = 'verification_failed' if mismatch else 'verified'
             for stream in (live, second):
-                self.event(stream, 7, 'verified')
-            self.snapshot(7, 'verified', 'SSE/GET')
+                self.event(stream, 7, terminal)
+            self.snapshot(7, terminal, 'SSE/GET')
+            if mismatch:
+                self.assertEqual(self.api(self.path)['verification_summary']['differences'],
+                                 [dict(field='indicator', expected='amber', observed='green')])
+                self.review('mismatch')
+                self.snapshot(7, terminal)
             self.replay()
 
     def test_recovery(self):
@@ -152,6 +183,7 @@ class GatewayHTTP(unittest.TestCase):
             self.event(self.stream(5), 6, 'unknown')
             self.snapshot(6, 'unknown', 'restart SSE/GET')
             self.assertEqual(self.api(self.path)['acknowledgment'], self.ack)
+            self.review('restart_interrupted')
             self.replay()
             self.snapshot(6, 'unknown')
 
@@ -161,6 +193,19 @@ class GatewayHTTP(unittest.TestCase):
             self.scene.now = self.receipt['command']['deadline']
             self.event(live, 5, 'timed_out')
             self.snapshot(5, 'timed_out')
+
+    def test_review_endpoint_failures(self):
+        with self.serve():
+            path = BASE+'/DOP-'+'0'*32+'/reviews'
+            body = dict(command_id='none', expected_revision=1, opinion='consistent', note='检查', action_id='check')
+            self.assertEqual(json_request(self.server, 'POST', path, body, **self.headers)[0], 404)
+            with patch.object(self.server.devices, 'review', side_effect=OSError('private')):
+                status, result = json_request(self.server, 'POST', path, body, **self.headers)
+                self.assertEqual((status, result['code']), (503, 'storage_unavailable'))
+                self.assertNotIn('private', str(result))
+            with patch.object(self.server, 'devices', None):
+                status, result = json_request(self.server, 'POST', path, body, **self.headers)
+                self.assertEqual((status, result['code']), (404, 'simulation_disabled'))
 
     def test_failed_start_releases_owner(self):
         with patch('roadwatch_app.assembly.RobotGateway.start', side_effect=RuntimeError):
@@ -173,5 +218,5 @@ class GatewayHTTP(unittest.TestCase):
 if __name__ == '__main__':
     if '--demo' in sys.argv:
         GatewayHTTP.demo = True
-        sys.argv[1:] = ['GatewayHTTP.test_live', 'GatewayHTTP.test_recovery']
+        sys.argv[1:] = ['GatewayHTTP.test_mismatch', 'GatewayHTTP.test_recovery']
     unittest.main()

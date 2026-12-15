@@ -19,7 +19,41 @@ const number = (value, min=0, max=Number.MAX_SAFE_INTEGER) => {
   return Number(value);
 };
 
-export function makeDevices(evidence, missions, makeId, now, deliver) {
+const reviewable = new Set(['failed','verification_failed','timed_out','unknown']);
+const timeouts = {dispatched:'ack_timeout',acknowledged:'readback_timeout',readback_received:'verification_timeout'};
+
+function summary(op,terminal_at,reason_code) {
+  const {command:{command_id,desired:expected},revision:terminal_revision,readback:r} = op;
+  const keys = ['correlation','source','quality','timestamp','state'];
+  const checks = Object.fromEntries(keys.map(k=>[k,r?'passed':'not_run']));
+  checks.comparison = 'not_run';
+  const failed = reason_code==='correlation_mismatch'?'correlation':reason_code.replace(/^invalid_/,'');
+  if (!r && keys.includes(failed)) {
+    for (const k of keys) {
+      if (k===failed) {
+        checks[k]='failed';
+        break;
+      }
+      if (k==='correlation' || op.verification) checks[k]='passed';
+    }
+  } else if (op.acknowledgment) {
+    checks.correlation = checks.timestamp = 'passed';
+  }
+  const observed = r?.state ?? null;
+  const differences = [];
+  if (reason_code==='match') checks.comparison='passed';
+  if (reason_code==='mismatch') {
+    checks.comparison='failed';
+    differences.push({field:'indicator',expected:expected.indicator,observed:observed.indicator});
+  }
+  return {origin:'recorded',command_id,terminal_revision,terminal_at,reason_code,expected,observed,
+    readback_sequence:r?terminal_revision-1:null,observed_at:r?.observed_at??null,
+    source:r?.source??null,quality:r?.quality??null,checks,differences};
+}
+
+
+export function makeDevices(evidence, missions, makeId, now, deliver, verify) {
+  const summaries = new Map(), reviews = new Map();
   const devices = new Map(), operations = new Map(), journals = new Map(), receipts = new Map();
   const active = new Set(['dispatched','acknowledged','readback_received']);
   let seed;
@@ -48,7 +82,7 @@ export function makeDevices(evidence, missions, makeId, now, deliver) {
     op.state = state;
   }
 
-  function finish(op,state,at) {
+  function finish(op,state,at,reason=timeouts[op.state]) {
     const device = devices.get(op.proposal.device_id);
     if (!active.has(op.state) || device.outstanding !== op.command.command_id ||
         op.authorization.consumed_by !== op.command.command_id) return;
@@ -57,6 +91,7 @@ export function makeDevices(evidence, missions, makeId, now, deliver) {
     device.hold = ['unknown','timed_out'].includes(state);
     if (['verified','verification_failed'].includes(state)) device.reported = op.readback.state;
     record(op,state,at);
+    summaries.set(op.operation_id,summary(op,at,reason));
   }
 
   function sweep(at, targets=operations.values()) {
@@ -84,65 +119,88 @@ export function makeDevices(evidence, missions, makeId, now, deliver) {
       return active.has(op.state) && devices.get(device_id).outstanding === command_id &&
         op.authorization.consumed_by === command_id;
     };
-    const related = data => data?.command_id === command_id &&
+    const bound = data =>
       ['device_id','operation_id','authorization_id'].every(k=>!(k in data) || data[k]===cmd[k]) &&
       (!('incident_id' in data) || data.incident_id === op.proposal.incident_id);
+    const related = data => data?.command_id === command_id && bound(data);
     const fresh = (value,at) => typeof value === 'string' && value.length === 24 &&
       Number.isFinite(Date.parse(value)) && iso(Date.parse(value)) === value && dispatched_at <= value && value <= at;
 
-    function uncertain() {
+    function unknown(reason, insufficient=false) {
       const at = iso(now());
-      if (current(at)) finish(op,'unknown',at);
+      if (!current(at)) return;
+      if (insufficient) op.verification = {expected:desired,observed:null,result:'unknown',reason:'insufficient',readback:null};
+      finish(op,'unknown',at,reason);
     }
 
     function acknowledge(data) {
       const at = iso(now());
       if (!current(at)) return;
-      if (!related(data) || typeof data.accepted !== 'boolean' || !fresh(data.at,at)) return uncertain();
-      const ack = {command_id,accepted:data.accepted,at:data.at};
+      const fields = data && typeof data==='object' ? data : {};
+      const reason = !bound(fields) || ('command_id' in fields && fields.command_id!==command_id)
+        ? 'correlation_mismatch' : !fields.command_id || typeof fields.accepted !== 'boolean' ? 'invalid_ack' :
+        !fresh(data.at,at) ? 'invalid_timestamp' : null;
+      const ack = {command_id,accepted:data?.accepted,at:data?.at};
       if (op.acknowledgment) {
-        if (canonical(op.acknowledgment) !== canonical(ack)) uncertain();
+        if (reason || canonical(op.acknowledgment)!==canonical(ack)) unknown('conflicting_ack');
         return;
       }
+      if (reason) return unknown(reason);
       op.acknowledgment = ack;
-      if (!ack.accepted) return finish(op,'failed',at);
+      if (!ack.accepted) return finish(op,'failed',at,'device_refused');
       record(op,'acknowledged',at);
     }
 
     function readback(data) {
       const at = iso(now());
-      if (!current(at) || op.state === 'readback_received') return;
+      if (!current(at)) return;
       const indicator = data?.state?.indicator;
       const observed_at = data?.observed_at;
-      const valid = related(data) && data.device_id === device_id && data.source === 'simulation' &&
-        data.quality === 'good' && fresh(observed_at,at) && values.includes(indicator) &&
-        Object.keys(data.state).length === 1;
-      if (valid && observed_at <= (early.get(indicator) ?? '')) return;
-      if (!valid || (op.acknowledgment && observed_at < op.acknowledgment.at)) {
-        op.verification = {expected:desired,observed:null,result:'unknown',reason:'insufficient',readback:null};
-        return uncertain();
+      const reason = !related(data) || data.device_id!==device_id ? 'correlation_mismatch' :
+        data.source!=='simulation' ? 'invalid_source' : data.quality!=='good' ? 'invalid_quality' :
+        !fresh(observed_at,at) ? 'invalid_timestamp' :
+        !values.includes(indicator) || Object.keys(data.state).length!==1 ? 'invalid_state' : null;
+      const observed = {indicator};
+      const reading = {command_id,device_id,source:'simulation',quality:'good',observed_at,state:observed};
+      if (op.readback) {
+        if (reason || canonical(reading)!==canonical(op.readback)) unknown('conflicting_readback');
+        return;
       }
+      if (reason) return unknown(reason,true);
+      if (observed_at <= (early.get(indicator) ?? '')) return;
       if (!op.acknowledgment) {
         early.set(indicator,observed_at);
         return;
       }
-      const observed = {indicator};
-      op.readback = {command_id,device_id,source:'simulation',quality:'good',observed_at,state:observed};
+      if (observed_at < op.acknowledgment.at) return unknown('invalid_timestamp',true);
+      op.readback = reading;
       record(op,'readback_received',at);
-      const end = iso(now());
-      if (!current(end)) return;
       const match = indicator === desired.indicator;
       const result = match ? 'verified' : 'verification_failed';
-      op.verification = {expected:desired,observed,result,reason:match?'match':'mismatch',readback:op.readback};
-      finish(op,result,end);
+      const expected = {expected:desired,observed,result,reason:match?'match':'mismatch',readback:reading};
+      if (verify) {
+        let candidate;
+        try {
+          candidate = verify(structuredClone(expected));
+        } catch {
+          return unknown('verifier_error',true);
+        }
+        if (canonical(candidate)!==canonical(expected)) return unknown('verifier_inconsistent',true);
+      }
+      const end = iso(now());
+      if (!current(end)) return;
+      op.verification = expected;
+      finish(op,result,end,expected.reason);
     }
 
     if (!current(iso(now()))) return;
+    const uncertain = () => unknown('reported_uncertain');
+    const failed = () => unknown('outcome_unknown');
     try {
       const pending = (deliver ?? simulate)(structuredClone(cmd), {acknowledge,readback,uncertain});
-      if (pending instanceof Promise) pending.catch(uncertain);
+      if (pending instanceof Promise) pending.catch(failed);
     } catch {
-      uncertain();
+      failed();
     }
   }
 
@@ -217,6 +275,34 @@ export function makeDevices(evidence, missions, makeId, now, deliver) {
     return response;
   }
 
+  function review(id,body) {
+    fields(body,['action_id','command_id','expected_revision','opinion','note']);
+    const {action_id,command_id,expected_revision,opinion} = body;
+    check(valid(action_id) && valid(command_id) && integer(expected_revision,1) &&
+      ['consistent','inconsistent','inconclusive'].includes(opinion) && typeof body.note==='string');
+    const note = body.note.trim();
+    check(note && [...note].length<=500 && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]/u.test(note));
+    const request = canonical([id,{...body,note}]);
+    const prior = receipts.get(action_id);
+    if (prior) {
+      conflict(prior.request===request,'action_conflict');
+      return prior.response;
+    }
+    const op = operations.get(id);
+    found(op);
+    conflict(reviewable.has(op.state),'invalid_transition');
+    conflict(op.revision===expected_revision,'revision_conflict');
+    conflict(op.command.command_id===command_id,'scope_conflict');
+    const history = reviews.get(id) ?? [];
+    const response = {review_id:makeId('DREV'),sequence:history.length+1,operation_id:id,command_id,
+      terminal_revision:op.revision,actor:operator,at:iso(now()),opinion,note};
+    history.push(response);
+    reviews.set(id,history);
+    receipts.set(action_id,{request,response});
+    return response;
+  }
+
+
   return async function handle(req,res,url,authorized) {
     const get = req.method==='GET';
     if (url.pathname==='/api/devices') {
@@ -226,13 +312,14 @@ export function makeDevices(evidence, missions, makeId, now, deliver) {
         description:'模拟指示灯演练',risk_level:'low'}).id;
       return send(res,200,{incident_id:seed,devices:[...devices.values()]});
     }
-    const route = /^\/api\/device-operations(?:\/(DOP-[a-f0-9]{32})(?:\/(actions|stream))?)?$/.exec(url.pathname);
+    const route = /^\/api\/device-operations(?:\/(DOP-[a-f0-9]{32})(?:\/(actions|reviews|stream))?)?$/.exec(url.pathname);
     found(route);
     const [,id,resource] = route;
     if (!get) {
-      check(req.method==='POST' && !url.search && (!id || resource==='actions') && !req.headers['transfer-encoding']);
+      check(req.method==='POST' && !url.search && (!id || resource==='actions' || resource==='reviews') && !req.headers['transfer-encoding']);
       const data = await readJson(req,16384);
       check(authorized(),'unauthorized',403,'unauthorized');
+      if (resource==='reviews') return send(res,201,review(id,data));
       return send(res,id?200:201,mutate(id,data));
     }
     if (!id) {
@@ -269,6 +356,9 @@ export function makeDevices(evidence, missions, makeId, now, deliver) {
     const op = operations.get(id);
     found(op);
     sweep(iso(now()), [op]);
-    send(res,200,{...op,events:journals.get(id)});
+    const history = reviews.get(id) ?? [];
+    const review_status = history.length?'recorded':reviewable.has(op.state)?'pending':'not_required';
+    send(res,200,{...op,events:journals.get(id),verification_summary:summaries.get(id)??null,
+      review_status,reviews:history});
   };
 }
