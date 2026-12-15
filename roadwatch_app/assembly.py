@@ -74,7 +74,7 @@ class RoadWatchServer(ThreadingHTTPServer):
         with ExitStack() as resources:
             resources.callback(super().server_close)
             if self.devices is not None:
-                resources.callback(self.devices.closed.set)
+                resources.callback(self.devices.close)
             if hasattr(self, 'robot'):
                 resources.callback(self.robot.close)
             if self.swarm is not None:

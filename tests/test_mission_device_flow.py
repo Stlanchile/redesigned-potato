@@ -46,7 +46,10 @@ class MissionDeviceFlow(unittest.TestCase):
         self.restart()
 
     def restart(self):
+        if hasattr(self, 'ops'):
+            self.ops.close()
         self.ops = Operations(self.path, self.evidence, lambda: self.now, adapter=self.adapter)
+        self.addCleanup(self.ops.close)
 
     def send(self, route, **fields):
         result = self.missions.mutate(route, self.mid, dict(
@@ -206,3 +209,48 @@ class MissionDeviceFlow(unittest.TestCase):
         self.assertEqual((denied.exception.status, denied.exception.code), (409, 'device_conflict'))
         self.assertEqual(self.ops.read(incident_id=self.incident)['operations'], [])
         self.adapter.execute.assert_not_called()
+
+
+class WorkOrderIsolation(unittest.TestCase):
+    def test_same_incident_independent_approval(self):
+        from mock_robot import JPEG
+        from test_missions import history_model
+        from test_swarm_runtime import runtime, wait
+        from roadwatch_evaluation.missions import Scenario
+        from roadwatch_devices.simulation import ASSET, ControlledSimulator
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        scene = Scenario(root, JPEG)
+        scene.start(ASSET)
+        incident = scene.abnormal(ASSET)['event_id']
+        rt = runtime(root, history_model)
+        self.addCleanup(rt.close)
+        rt.rag().seed()
+        rt.rag().build_index()
+        sid = rt.create_session(incident)
+        pending = wait(rt, sid, 'waiting_human')['pending_action']
+        rt.resume_session(sid, dict(action_id='approve', action='approve', note='已核验', evidence_refs=[],
+                          **{k: pending[k] for k in ('work_order_id', 'interrupt_id', 'expected_version')}))
+        before = wait(rt, sid, 'waiting_human')
+        self.assertEqual(before['work_order']['status'], 'approved')
+        mission = scene.service.read(scene.mid)
+        sim = ControlledSimulator()
+        ops = Operations(root/'devices.sqlite3', scene.store, lambda: scene.now, delayed=sim)
+        self.addCleanup(ops.close)
+        op = ops.mutate(None, dict(action_id='new', incident_id=incident, device_id='sim-success',
+                        expected_revision=1, capability='set_indicator', parameters=dict(indicator='amber')))
+        oid = op['operation_id']
+        with self.assertRaisesRegex(Problem, 'invalid_transition'):
+            ops.mutate(oid, dict(action_id='skip', action='dispatch', expected_revision=1))
+        for i, action in enumerate(('submit', 'authorize', 'dispatch'), 1):
+            op = ops.mutate(oid, dict(action_id=action, action=action, expected_revision=i))
+        f = sim.feedback(op['command'])
+        ack, reading = Simulator().execute(op['command'], ops.clock)
+        f.acknowledge(ack)
+        f.readback(reading)
+        self.assertEqual(ops.read(oid)['state'], 'verified')
+        after = rt.get_session(sid)
+        for key in ('work_order', 'pending_action'):
+            self.assertEqual(after[key], before[key])
+        self.assertEqual(scene.service.read(scene.mid), mission)
+        self.assertEqual((mission['status'], mission['hazard_verification']), ('active', 'unverified'))

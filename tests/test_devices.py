@@ -30,12 +30,15 @@ class Devices(unittest.TestCase):
         self.incident = self.service.read(devices=True)['incident_id']
 
     def restart(self):
+        if hasattr(self, 'service'):
+            self.service.close()
         self.service = Operations(self.path, self.s.store, lambda: self.s.now)
+        self.addCleanup(self.service.close)
 
-    def propose(self, aid='create', device='sim-success', incident=None, revision=1):
+    def propose(self, aid='create', device='sim-success', incident=None, revision=1, indicator='green'):
         return self.service.mutate(None, dict(action_id=aid, device_id=device,
             incident_id=incident or self.incident, expected_revision=revision,
-            capability='set_indicator', parameters=dict(indicator='green')))
+            capability='set_indicator', parameters=dict(indicator=indicator)))
 
     def act(self, op, action, aid=None):
         oid = op['operation_id']

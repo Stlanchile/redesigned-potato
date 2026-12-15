@@ -70,3 +70,34 @@ class IndicatorVerifier:
         return dict(expected=command['desired'], observed=state if valid else None, result=result,
                     reason={'unknown': 'insufficient', 'verified': 'match', 'verification_failed': 'mismatch'}[result],
                     readback=reading if valid else None)
+
+
+class ControlledSimulator:
+    """Tests release feedback explicitly. Retain at most one slot per device."""
+    def __init__(self):
+        from threading import Lock
+        self._lock = Lock()
+        self._slots = {}
+        self.count = 0
+
+    def dispatch(self, command, feedback):
+        with self._lock:
+            self.count += 1
+            self._slots[command['device_id']] = (command['command_id'], feedback)
+
+    def feedback(self, command):
+        with self._lock:
+            cid, feedback = self._slots[command['device_id']]
+            if cid != command['command_id']:
+                raise KeyError(command['command_id'])
+            return feedback
+
+    def release(self, command):
+        with self._lock:
+            key = command['device_id']
+            if self._slots.get(key, (None,))[0] == command['command_id']:
+                del self._slots[key]
+
+    def close(self):
+        with self._lock:
+            self._slots.clear()

@@ -29,7 +29,7 @@ function rejectDeviceBody(req, res) {
   req.once('close', () => clearTimeout(timer));
 }
 
-export function createMock({requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
+export function createMock({deviceDispatch, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
   if (!integer(sessionSeconds, 1)) throw new TypeError('sessionSeconds must be a positive integer');
   const counters = new Map();
   const makeId = (prefix, width = 32, upper = false) => {
@@ -47,7 +47,7 @@ export function createMock({requireSession = false, now = Date.now, sessionSecon
   const evidence = makeEvidence(makeId, stamp);
   const knowledge = makeKnowledge(makeId, stamp);
   const missions = makeMissions(evidence, makeId, stamp);
-  const devices = makeDevices(evidence, missions, makeId, now);
+  const devices = makeDevices(evidence, missions, makeId, now, deviceDispatch);
   const swarm = makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession});
   const replay = spatial();
   missions.setSessionLookup(swarm.getSession);

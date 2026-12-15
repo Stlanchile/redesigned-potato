@@ -95,3 +95,26 @@ SOURCE="$SOURCE" REV="$REV" bash scripts/reproduce.sh
 准备脚本按组安装哈希锁定的二进制轮包，校验 npm 12.0.1 的 SHA-512，执行锁文件安装并校验 Electron 45.7.0。测试阶段使用隔离环境和回环服务。构建摘要按路径排序，逐一写入相对路径和文件内容，两者均以八字节大端长度开头。记录三份报告、版本、提交和摘要，禁止上传数据库、原始评测、浏览器目录和可执行产物。托管复验仍须验证 SHA-256 检出、PR 合并提交、Electron 沙箱及历史恢复。
 
 GitHub 托管的前端和集成作业在校验 Electron 压缩包后加载 `scripts/ci-electron.sh`。普通用户解压沙箱助手，作业通过非交互式 sudo 将副本写入 root 独占的临时目录，单独核对副本的 SHA-256 后才设置 4755 权限。启动器检查路径、所有者、权限和文件内容，再将 Electron 旁的助手链接到该副本。作业退出时清理副本和目录。Electron 始终以普通用户运行，开发浏览器流程检查渲染进程的 `process.sandboxed`。本地复验使用系统已有的沙箱支持，无需加载托管脚本。若沙箱不可用，保留失败记录，禁止关闭沙箱。
+
+## V0.10.1 延迟设备演示与回退
+
+在独立工作树完成上述依赖安装后，可以用临时数据库、合成抓拍和动态回环端口复现
+[设备网关](adr/0101-device-gateway.md)的正常回读和 ACK 后中断。演示通过进程内控制对象释放反馈。
+日常交互仍用即时模拟。手动启动时为本工作树使用端口 5181 和 8881。
+
+```sh
+PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
+.venv/bin/python -m unittest discover -s tests -p 'test_*device*.py' -v
+node --test tests/mock-api.test.mjs
+.venv/bin/python -m scripts.check --changed main
+.venv/bin/python -m scripts.check --all
+```
+
+按上文设置 ELECTRON_ARCHIVE。核对修订号 4 的下发回执、5 的确认、6 的回读和 7 的核验。
+第二个场景在确认后关闭并重新创建监听服务，修订号 6 应为 unknown，投递总数保持一次。
+访问详情、列表或 SSE 时推进超时，闲置期间没有后台扫描器。
+
+回退前停止模拟服务，等待在途事务完成和独占锁释放。整体备份设备库、证据库、
+SQLite 伴随文件和合成原图。在隔离副本用 V0.10.0 核对历史、私有诊断、原始请求重放和锁定状态，
+确认没有重新投递后再切回旧代码。旧版本也必须单实例运行。禁止清库、手动清除占用或锁定、
+恢复早于命令意图的快照，或删除锁文件来启动第二个监听服务。
