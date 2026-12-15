@@ -124,7 +124,7 @@ async function verifyEvidence(seat, otherSeat) {
   await seat.exec(`(() => {
     const form = document.querySelector('.inspection-evidence form');
     for (const [key, value] of Object.entries({
-      mission_id: 'M-100', inspection_point_id: 'P02-LIN', category: 'lining_crack',
+      mission_id: 'M-100', inspection_point_id: 'P02-LIN', category: 'equipment_overtemperature',
       description: 'Browser test observation', risk_level: 'medium', reported_by: '值班员'
     })) form.elements.namedItem(key).value = value;
   })()`);
@@ -135,6 +135,8 @@ async function verifyEvidence(seat, otherSeat) {
   await seat.click('evidence');
   await eventually(() => seat.exec("document.querySelector('.inspection-evidence [name=description]').value"),
     value => value === 'Browser test observation', 'reopen saved annotation');
+  assert.equal(await seat.exec("document.querySelector('.inspection-evidence [name=category]').selectedOptions[0].text"),
+    '设备温度异常');
   await seat.exec('window.cameraTest.failNextEvidenceReport = true');
   await click('report');
   const failed = await eventually(state, value => /上报失败，原图已保存，可重试/.test(value.feedback),
@@ -151,6 +153,7 @@ async function verifyEvidence(seat, otherSeat) {
   assert.equal(sent.eventKpi, initial.eventKpi + 1);
   await click('event');
   const detail = await eventually(state, value => value.detailImage === captured.image, 'original linked in event detail');
+  assert.match(await seat.exec("document.querySelector('.detail-heading h1').textContent"), /设备温度异常/);
   assert.match(detail.details, /Browser test observation/);
   assert.match(detail.details, /Mock 抓拍/);
   assert.match(detail.details, /中台接收时间/);

@@ -1033,5 +1033,41 @@
       "action": "acknowledge"
     },
     "valid": false
+  },
+  {
+    "name": "inspection category environment_anomaly",
+    "schema": "AnomalyCategory",
+    "valid": true,
+    "value": "environment_anomaly"
+  },
+  {
+    "name": "inspection category equipment_overtemperature",
+    "schema": "AnomalyCategory",
+    "valid": true,
+    "value": "equipment_overtemperature"
+  },
+  {
+    "name": "inspection category electrical_anomaly",
+    "schema": "AnomalyCategory",
+    "valid": true,
+    "value": "electrical_anomaly"
+  },
+  {
+    "name": "inspection category meter_reading_anomaly",
+    "schema": "AnomalyCategory",
+    "valid": true,
+    "value": "meter_reading_anomaly"
+  },
+  {
+    "name": "inspection category indicator_anomaly",
+    "schema": "AnomalyCategory",
+    "valid": true,
+    "value": "indicator_anomaly"
+  },
+  {
+    "name": "inspection category unknown_anomaly",
+    "schema": "AnomalyCategory",
+    "valid": false,
+    "value": "unknown_anomaly"
   }
 ]

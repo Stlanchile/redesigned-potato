@@ -57,7 +57,7 @@ function fixture() {
   }
 
   const setDate = date => { time = Date.parse(timestamp(date)); };
-  return {start, setDate, sessions};
+  return {start, setDate, sessions, missions};
 }
 
 test('closed missions retain unresolved maintenance after correction and preserve their snapshot', async () => {
@@ -147,4 +147,33 @@ test('mission history uses the observation cutoff for records, corrections and o
   assert.equal((await prior.detail()).evidence[0].observation_id, original.observation_id);
   await assert.rejects(current.history(params), {status: 400});
   assert.deepEqual(await current.history({...params, observation_id: reference.observation_id}), initial);
+});
+
+test('agent projection and operator pages count the same exact category across the inclusive UTC window', async () => {
+  const {start, setDate, missions} = fixture();
+  const category = 'indicator_anomaly';
+  setDate('2024-01-02');
+  const prior = await start();
+  await prior.observe('2024-01-01', {category, observed_at: '2024-01-01T23:59:59.999Z'});
+  await prior.observe('2024-01-02', {category});
+  await prior.observe('2024-01-02', {category});
+  setDate('2024-01-03');
+  for (let i = 0; i < 50; ++i) await prior.observe('2024-01-03', {category: 'lighting'});
+  await prior.mutate('actions', {action: 'close'});
+  setDate('2024-02-01');
+  const current = await start();
+  await current.observe('2024-02-01', {category});
+  const {evidence_id} = await current.capture();
+  const {observation_id} = await current.observe('2024-02-01', {category, evidence_ids: [evidence_id]});
+  const {event_id} = await current.mutate('incidents', {observation_id, evidence_id});
+  const page = await current.history({observation_id});
+  assert.equal(page.observations.length, 50);
+  assert.equal(page.has_more, true);
+  assert.equal((await current.history({observation_id, offset: 50})).observations.length, 3);
+  assert.deepEqual(page.recurrence, {category, recurring: true, occurrences: 3, distinct_missions: 2,
+    days: 30, dates: ['2024-01-02', '2024-02-01']});
+  const summary = missions.agentHistory(missions.binding(event_id));
+  assert.deepEqual(summary, {historical: true, truncated: true, recurrence: page.recurrence,
+    outstanding_follow_up: true, outstanding_work: false, hazard_verification: 'unverified',
+    observations: Array(12).fill({date: '2024-01-03', category: 'lighting', result: 'abnormal'})});
 });

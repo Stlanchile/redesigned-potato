@@ -56,8 +56,12 @@
       target.textContent = '正在核对版本…';
       try {
         const doc = await request(url + '?offset=' + offset);
+        const labels = doc.scope?.categories
+          ? await request('/api/missions/catalog?mode=exercise').then(data => data.categories).catch(() => ({}))
+          : {};
         const scope = doc.scope?.all ? '通用' : Object.entries(doc.scope || {})
-          .map(([k, v]) => ({asset_ids:'设备',locations:'点位',categories:'巡检类别',spatial_ids:'空间关联'})[k] + ' ' + v.join('、')).join(' · ');
+          .map(([k, v]) => ({asset_ids:'设备',locations:'点位',categories:'巡检类别',spatial_ids:'空间关联'})[k] + ' ' +
+            v.map(value => k === 'categories' && Object.hasOwn(labels, value) ? labels[value] : value).join('、')).join(' · ');
         target.replaceChildren(
           element('p', '', [doc.source, doc.identifier, doc.edition || '版次未知', doc.publisher || '发布单位未知'].filter(Boolean).join(' · ')),
           element('p', '', '权威来源 · ' + (doc.authority || '未知') + '　适用范围 · ' + (scope || '待确认')),

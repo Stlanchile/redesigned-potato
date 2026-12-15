@@ -1,6 +1,7 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {GlassButton} from '@/components/liquid-glass/glass-button';
 import {AgentAvatar, agentName} from './components/AgentRoster';
+import {InspectionCategories, useInspectionLabel} from './InspectionCategories';
 import {MissionControl, captureFeedback} from './components/MissionControl';
 import {WorkspaceHeader} from './components/WorkspaceHeader';
 import {CameraViewport} from './components/CameraViewport';
@@ -60,6 +61,7 @@ function threadEntries(events) {
 }
 
 function ToolCard({event, images, onSelect, point, spatial, onAsset, index, onTarget}) {
+  const label = useInspectionLabel();
   const m = event.payload;
   const data = m.data || {};
   const status = data.waiting_evidence ? event.resolution || '等待人工补证' : outcomes[m.outcome] || toolStates[event.type];
@@ -75,10 +77,10 @@ function ToolCard({event, images, onSelect, point, spatial, onAsset, index, onTa
     <p>{m.requested_by && m.agent !== m.requested_by && (agentName(m.requested_by) || m.requested_by) + ' → '}
       {m.agent && (agentName(m.agent) || m.agent) + ' · '}{m.tool} · {sourceLabels[m.source] || '历史记录'}</p>
     {m.reason && <p>原因 · {m.reason}</p>}
-    {rows.map(([key,value]) => <p key={key}>{fields[key] || key} · {typeof value === 'boolean' ? (value?'是':'否') : value ?? '—'}</p>)}
+    {rows.map(([key,value]) => <p key={key}>{fields[key] || key} · {typeof value === 'boolean' ? (value?'是':'否') : (key==='category' ? label(value) : value) ?? '—'}</p>)}
     {m.tool==='mission.history' && data.historical && <>
-      {data.recurrence && <p>30 天内同类异常 {data.recurrence.occurrences} 次 · {data.recurrence.distinct_missions} 个任务（含本次）</p>}
-      {data.observations.map((o,i)=><p key={i}>{o.date} · {o.result==='normal'?'正常':'异常'} {o.category}</p>)}
+      {data.recurrence && <p>{label(data.recurrence.category)} · 30 天内同类异常 {data.recurrence.occurrences} 次 · {data.recurrence.distinct_missions} 个任务（含本次）</p>}
+      {data.observations.map((o,i)=><p key={i}>{o.date} · {o.result==='normal'?'正常':'异常'} {label(o.category)}</p>)}
       <p>历史工单未验收 · {data.outstanding_work==null?'未知':data.outstanding_work?'是':'否'} · 待复检 {data.outstanding_follow_up?'是':'否'}</p>
     </>}
     {data.semantic && <p>人工登记 · {data.semantic.point_id} · {data.semantic.section_id} · {
@@ -259,7 +261,7 @@ export function LiveWorkspace() {
   const knowledge = events.flatMap(e => e.type === 'knowledge.retrieved' ? e.payload.excerpts : []);
   const sources = [sourceLabels[meta.source_type],knowledge.some(k => k.fixture) && '演练知识',
     knowledge.some(k => !k.fixture) && '已审核知识'].filter(Boolean).join(' · ');
-  return <div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}
+  return <InspectionCategories><div className="rw-workspace" ref={workspace}><WorkspaceHeader workspace={workspace} live incidentId={session?.incident_id}
     missionId={session?.mission_binding?.mission_id}>
     {session?.mission_binding && <MissionControl key={id} session={session} onSelect={select} busy={busy}/>}
   </WorkspaceHeader>
@@ -300,5 +302,5 @@ export function LiveWorkspace() {
         }}>查看验收报告</button>}
         {session?.status==='failed' && <button disabled={busy} onClick={() => act('retry')}>重试失败节点</button>}
         {session && !['cancelled','completed'].includes(session.status) && <button disabled={busy} onClick={() => act('cancel')}>取消会话</button>}
-      </div></div></section></main></div>;
+      </div></div></section></main></div></InspectionCategories>;
 }

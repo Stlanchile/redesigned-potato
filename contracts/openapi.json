@@ -5203,17 +5203,7 @@
               {
                 "anyOf": [
                   {
-                    "type": "string",
-                    "enum": [
-                      "lining_crack",
-                      "water_leak",
-                      "lining_damage",
-                      "road_obstacle",
-                      "fire_facility",
-                      "lighting",
-                      "evacuation_passage",
-                      "other"
-                    ]
+                    "$ref": "#/components/schemas/AnomalyCategory"
                   },
                   {
                     "const": ""
@@ -5294,17 +5284,7 @@
             "pattern": "\\S"
           },
           "category": {
-            "type": "string",
-            "enum": [
-              "lining_crack",
-              "water_leak",
-              "lining_damage",
-              "road_obstacle",
-              "fire_facility",
-              "lighting",
-              "evacuation_passage",
-              "other"
-            ]
+            "$ref": "#/components/schemas/AnomalyCategory"
           },
           "description": {
             "type": "string",
@@ -5441,17 +5421,7 @@
             ]
           },
           "category": {
-            "type": "string",
-            "enum": [
-              "lining_crack",
-              "water_leak",
-              "lining_damage",
-              "road_obstacle",
-              "fire_facility",
-              "lighting",
-              "evacuation_passage",
-              "other"
-            ]
+            "$ref": "#/components/schemas/AnomalyCategory"
           },
           "category_label": {
             "type": "string"
@@ -5950,17 +5920,7 @@
           "category": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": [
-                  "lining_crack",
-                  "water_leak",
-                  "lining_damage",
-                  "road_obstacle",
-                  "fire_facility",
-                  "lighting",
-                  "evacuation_passage",
-                  "other"
-                ]
+                "$ref": "#/components/schemas/AnomalyCategory"
               },
               {
                 "type": "null"
@@ -6895,17 +6855,7 @@
           "category": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": [
-                  "lining_crack",
-                  "water_leak",
-                  "lining_damage",
-                  "road_obstacle",
-                  "fire_facility",
-                  "lighting",
-                  "evacuation_passage",
-                  "other"
-                ]
+                "$ref": "#/components/schemas/AnomalyCategory"
               },
               {
                 "type": "null"
@@ -7848,17 +7798,7 @@
                     "type": "boolean"
                   },
                   "category": {
-                    "type": "string",
-                    "enum": [
-                      "lining_crack",
-                      "water_leak",
-                      "lining_damage",
-                      "road_obstacle",
-                      "fire_facility",
-                      "lighting",
-                      "evacuation_passage",
-                      "other"
-                    ]
+                    "$ref": "#/components/schemas/AnomalyCategory"
                   },
                   "occurrences": {
                     "type": "integer",
@@ -8187,17 +8127,7 @@
           "category": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": [
-                  "lining_crack",
-                  "water_leak",
-                  "lining_damage",
-                  "road_obstacle",
-                  "fire_facility",
-                  "lighting",
-                  "evacuation_passage",
-                  "other"
-                ]
+                "$ref": "#/components/schemas/AnomalyCategory"
               },
               {
                 "type": "null"
@@ -8249,17 +8179,7 @@
               "type": "object",
               "properties": {
                 "category": {
-                  "type": "string",
-                  "enum": [
-                    "lining_crack",
-                    "water_leak",
-                    "lining_damage",
-                    "road_obstacle",
-                    "fire_facility",
-                    "lighting",
-                    "evacuation_passage",
-                    "other"
-                  ]
+                  "$ref": "#/components/schemas/AnomalyCategory"
                 }
               },
               "required": [
@@ -9681,17 +9601,7 @@
             "$ref": "#/components/schemas/Timestamp"
           },
           "category": {
-            "type": "string",
-            "enum": [
-              "lining_crack",
-              "water_leak",
-              "lining_damage",
-              "road_obstacle",
-              "fire_facility",
-              "lighting",
-              "evacuation_passage",
-              "other"
-            ]
+            "$ref": "#/components/schemas/AnomalyCategory"
           },
           "evidence_id": {
             "$ref": "#/components/schemas/EvidenceId"
@@ -13302,6 +13212,24 @@
             ]
           }
         }
+      },
+      "AnomalyCategory": {
+        "type": "string",
+        "enum": [
+          "lining_crack",
+          "water_leak",
+          "lining_damage",
+          "road_obstacle",
+          "fire_facility",
+          "lighting",
+          "evacuation_passage",
+          "environment_anomaly",
+          "equipment_overtemperature",
+          "electrical_anomaly",
+          "meter_reading_anomaly",
+          "indicator_anomaly",
+          "other"
+        ]
       }
     }
   }

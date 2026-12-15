@@ -145,6 +145,43 @@ async function run(mock) {
     const ids = await js("[...document.querySelectorAll('.rw-message-item')].map(el=>el.id)");
     assert(ids.length>3);
     assert.equal(new Set(ids).size,ids.length);
+    await win.loadURL(url+'/index.html#tunnel');
+    const field = selector => 'document.querySelector('+JSON.stringify('[data-missions] '+selector)+')';
+    async function press(selector) {
+      const control = field(selector);
+      await wait(control+' && !'+control+'.closest("[inert]") && !'+control+'.disabled');
+      await js(control+'.click()');
+    }
+    const fill = (selector,value) => js(field(selector)+'.value='+JSON.stringify(value));
+    await press('[data-im=new]');
+    await fill('[name=title]','合成异常分类核对');
+    await press('[name=target][value="P04-SENSOR"]');
+    await press('[data-im-form=plan] [type=submit]');
+    await press('[data-im=activate]');
+    await wait(field('[name=category]')+'?.options.length===14');
+    const codes = await js('[...'+field('[name=category]')+'.options].slice(8,-1).map(o=>o.value)');
+    const labels = ['环境异常','设备温度异常','电气异常','仪表读数异常','机柜指示灯异常'];
+    assert.equal(codes.length,labels.length);
+    for (const [i,code] of codes.entries()) {
+      await fill('[name=category]',code);
+      await fill('[name=note]','合成观察 '+i);
+      await press('[data-im=capture]');
+      await wait(field('.im-photos img')+'?.naturalWidth');
+      await press('[data-im-form=observe] [type=submit]');
+      await press('[data-im-form=report] [type=submit]');
+      await wait('document.querySelectorAll("[data-launch]").length==='+ (i+1));
+    }
+    await win.loadURL(web.getURL());
+    await wait('document.querySelectorAll("[data-launch]").length===5');
+    const observations = await js('[...document.querySelectorAll("[data-missions] details b")].map(b=>b.textContent)');
+    for (const label of labels) assert(observations.some(text=>text.includes(label)),label);
+    await press('[data-history] summary');
+    await wait(field('.im-history')+'?.innerText.includes("未达到重复条件")');
+    for (const width of [1360,390,320]) {
+      win.setContentSize(width,840);
+      await wait('innerWidth==='+width);
+      assert(await js('document.querySelector(".inspection-missions").scrollWidth<=innerWidth+1'));
+    }
     assert(sandboxChecks.length > 0 && sandboxChecks.every(value => value === true),
       'Expected a sandboxed Electron renderer');
     console.log('Electron renderer sandbox verified');
