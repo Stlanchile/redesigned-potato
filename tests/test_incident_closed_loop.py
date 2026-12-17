@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from agent_runtime.runtime import Runtime
-from http_support import running, json_request
+from http_support import running, json_request, request
 from indicator_sample import indicator
 from mock_robot import MockRobot
 from roadwatch_config import load
@@ -78,7 +78,10 @@ class Joint(unittest.TestCase):
         self.app = self.enterContext(running(app))
         self.rt = app.swarm
         self.headers = {'Origin': f'http://127.0.0.1:{app.server_port}',
-                        'Cookie': 'rw_session=' + app.sessions.issue(), 'X-RoadWatch-Capture': '1'}
+                        'X-RoadWatch-Capture': '1'}
+        status, headers, _ = request(app, 'POST', '/auth/login', self.headers, b'password=roadwatch-mock-only')
+        self.assertEqual(status, 303)
+        self.headers['Cookie'] = headers['Set-Cookie'].split(';')[0]
         app.devices.adapter = Mock(wraps=app.devices.adapter)
         capture = app.robot.capture
         self.photos = []
@@ -120,9 +123,9 @@ class Joint(unittest.TestCase):
         self.sid = self.api('swarm/sessions', dict(incident_id=self.event))['session_id']
         return wait(self.rt, self.sid, 'needs_review' if conflict else 'waiting_human')
 
-    def execute(self, stop=4):
-        device = next(d for d in self.api('devices')['devices'] if d['device_id'] == 'sim-success')
-        op = self.api('device-operations', dict(action_id=uuid4().hex, device_id='sim-success',
+    def execute(self, stop=4, device_id='sim-success'):
+        device = next(d for d in self.api('devices')['devices'] if d['device_id'] == device_id)
+        op = self.api('device-operations', dict(action_id=uuid4().hex, device_id=device_id,
             expected_revision=device['revision'], incident_id=self.event,
             capability='set_indicator', parameters={'indicator': 'amber'}), (200, 201, 409))
         for action in ('submit', 'authorize', 'dispatch')[:stop-1]:

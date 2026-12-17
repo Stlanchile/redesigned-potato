@@ -470,3 +470,34 @@ for (const mode of ['success','early','conflict','no ack','ack only','bad readin
     assert.equal(calls,1);
   });
 }
+
+test('runtime probes use listener-scoped bearer and fault settings over HTTP', async t => {
+  const {createServer} = await import('node:http');
+  const {once} = await import('node:events');
+  for (const readinessFault of ['LIVE_DISABLED','MODEL_POLICY_DENIED','CHECK_TIMEOUT','CHECK_FAILED',undefined]) {
+    const server = createServer(createMock({operatorToken:'test-only', readinessFault}));
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const get = (path, headers = {Authorization:'Bearer test-only'}) =>
+      fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {headers});
+    assert.equal((await get('ready?token=test-only', {})).status, 403);
+    assert.equal((await get('ready?fault=x')).status, 400);
+    assert.equal((await get('ready', {Authorization:'Bearer bad'})).status, 403);
+    const ready = await get('ready');
+    assert.equal(ready.status, readinessFault ? 503 : 200);
+    assert.equal(ready.headers.get('x-roadwatch-mock'), 'true');
+    assert.equal(ready.headers.get('cache-control'), 'no-store');
+    const result = await ready.json();
+    assert.equal(result.reason_code, readinessFault ?? 'OK');
+    const status = await get('runtime/status');
+    if (readinessFault === 'CHECK_FAILED') assert.equal(status.status, 503);
+    else {
+      const snapshot = await status.json();
+      assert.deepEqual(snapshot.readiness, result);
+      const capabilities = await (await get('runtime/capabilities')).json();
+      assert.equal(capabilities.swarm.live_enabled, readinessFault !== 'LIVE_DISABLED');
+      if (readinessFault === 'LIVE_DISABLED') assert.equal(snapshot.components.model.configured, null);
+    }
+  }
+});

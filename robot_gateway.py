@@ -376,6 +376,19 @@ class RobotGateway:
             return frame
         return None
 
+    def cached_frame_state(self):
+        if not self.config.enabled:
+            return 'ROBOT_DISABLED'
+        if not self._changed.acquire(blocking=False):
+            return 'ROBOT_UNKNOWN'
+        try:
+            mock = self.config.source == 'mock'
+            if self._available_frame(time.monotonic()):
+                return 'MOCK_FRAME_FRESH' if mock else 'FRAME_FRESH'
+            return 'MOCK_NOT_READY' if mock else 'ROBOT_NOT_READY'
+        finally:
+            self._changed.release()
+
     def status(self):
         with self._changed:
             now = time.monotonic()

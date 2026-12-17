@@ -12,7 +12,7 @@ from roadwatch_rag import IndexNotReady, RagError, RagStore
 from robot_gateway import RobotGateway
 
 from .dashboard import Dashboard
-from .readiness import live_problem
+from .readiness import ERRORS, Readiness, startup
 from .transport import Handler
 
 
@@ -35,7 +35,8 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.evidence = EvidenceStore(evidence_root or s['evidence.data_dir'])
         self.rag_store = rag_store
         self.rag_lock = threading.Lock()
-        self.live_error = live_problem(s)
+        initial = startup(s)
+        self.live_error = ERRORS[initial]
         self.swarm = None
         super().__init__(address, Handler)
         try:
@@ -51,6 +52,7 @@ class RoadWatchServer(ThreadingHTTPServer):
                     if ops is UNAVAILABLE_JOURNAL:
                         raise RuntimeError('设备联动日志暂不可用')
                     recover_links(self.evidence, ops)
+            self.readiness = Readiness(self, initial)
             self.robot.start()
         except BaseException as error:
             try:
@@ -93,3 +95,5 @@ class RoadWatchServer(ThreadingHTTPServer):
                 resources.callback(self.robot.close)
             if self.swarm is not None:
                 resources.callback(self.swarm.close)
+            if hasattr(self, 'readiness'):
+                resources.callback(self.readiness.close)

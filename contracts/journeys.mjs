@@ -11,6 +11,11 @@ const sessions = '/api/swarm/sessions';
 export async function journeys(call) {
   const get = (path, status=200, headers, options) => call('GET', path, undefined, status, headers, options);
   const post = (path, body, status=200, headers) => call('POST', path, body, status, headers);
+  assert.deepEqual(await get('/api/health'), {status:'ok'});
+  await get('/api/health?x=1',400);
+  for (const path of ['/api/ready','/api/runtime/status']) {
+    assert.deepEqual(await get(path+'?token=x',403), {error:'当前操作需要认证'});
+  }
   await get("/api/devices",403);
   const capabilities = await get('/api/runtime/capabilities');
   assert.equal(capabilities.authentication.mode,'session');
@@ -23,6 +28,16 @@ export async function journeys(call) {
   await post('/auth/login', new URLSearchParams({password:'wrong'}), 403);
   await post('/auth/login', new URLSearchParams({password:'roadwatch-mock-only'}), 403, {origin:null});
   await post('/auth/login?next=missions', new URLSearchParams({password:'roadwatch-mock-only'}), 303);
+  for (const path of ['/api/ready','/api/runtime/status']) {
+    await get(path,403,{cookie:'rw_session=expired'});
+    await get(path,403,{origin:'https://invalid.example'});
+    assert.deepEqual(await get(path+'?unused=1',400),{error:'不支持查询参数'});
+  }
+  const runtime = await get('/api/runtime/status');
+  assert.deepEqual(runtime.readiness, await get('/api/ready'));
+  assert.equal(runtime.readiness.ready,true);
+  assert.equal(runtime.components.model.reason_code,'MOCK_MODEL');
+  assert.equal(runtime.components.runtime.state,'ok');
   await get(missions, 403, {cookie:'rw_session=expired'});
   await post('/api/charts', {action:'reset'}, 403, {origin:'https://invalid.example'});
   await post('/api/charts', {action:'reset'}, 403, {origin:null});
