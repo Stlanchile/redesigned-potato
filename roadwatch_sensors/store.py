@@ -49,6 +49,8 @@ class SensorStore:
                 'batch does not match a mock incident')
         self.evidence.read_image(record['evidence_id'])
         with self.evidence._db(write=True) as db:
+            from roadwatch_missions.linkage import register
+            register(self.evidence, db, record, batch)
             existing = db.execute('SELECT * FROM sensor_batches_v1 WHERE digest=?', (batch.digest,)).fetchone()
             if existing:
                 verify(db, existing, record, derive=self._derive)

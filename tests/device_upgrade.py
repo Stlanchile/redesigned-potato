@@ -54,6 +54,49 @@ def old_version(folder, generate):
 
 
 class Upgrade(unittest.TestCase):
+    def test_joint_upgrade(self):
+        from evidence_store import EvidenceStore
+        from roadwatch_devices.service import Operations, Problem
+        from roadwatch_missions.linkage import recover_links
+
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        old = folder / 'old'
+        old.mkdir()
+        archive = folder / 'base.tar'
+        revision = '8b94377579545ea5ca9b8764ce30c89ea69107cf104299a96eb5da42b9bd595b'
+        subprocess.run(['git', 'archive', revision, '-o', archive], cwd=ROOT, check=True)
+        subprocess.run(['tar', '-xf', archive], cwd=old, check=True)
+        generate = """
+import json, shutil, sys
+from pathlib import Path
+from test_mission_device_flow import MissionDeviceFlow
+case = MissionDeviceFlow()
+case.setUp()
+try:
+    case.report()
+    op, body = case.dispatch('sim-success')
+    case.ops.close()
+    shutil.copytree(case.path.parent, Path(sys.argv[1])/'data')
+    print(json.dumps([op, body]))
+finally:
+    case.doCleanups()
+"""
+        receipt, body = json.loads(subprocess.check_output([sys.executable, '-c', generate, str(folder)],
+            cwd=old, env=dict(PATH=os.environ['PATH'], PYTHONPATH='.:tests')))
+        for _ in range(2):
+            store = EvidenceStore(folder / 'data/evidence')
+            recover_links(store, None)
+            adapter = Mock()
+            with closing(Operations(folder / 'data/devices.sqlite3', store, adapter=adapter)) as ops:
+                oid = receipt['operation_id']
+                self.assertEqual(ops.read(oid)['state'], 'verified')
+                self.assertEqual(ops.mutate(oid, body), receipt)
+                with self.assertRaisesRegex(Problem, 'assessment_blocked'):
+                    ops.mutate(None, dict(action_id='again', incident_id=receipt['proposal']['incident_id'],
+                        device_id='sim-mismatch', expected_revision=1, capability='set_indicator',
+                        parameters=dict(indicator='amber')))
+                adapter.execute.assert_not_called()
+
     def test_round_trip(self):
         from roadwatch_devices.service import Operations
 

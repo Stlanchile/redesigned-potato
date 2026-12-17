@@ -20,6 +20,7 @@ from incident_agents.contracts import ContractError, Message, instant, reply
 from roadwatch_config import load
 from roadwatch_config.provider import allowed
 from roadwatch_missions.store import binding
+from roadwatch_missions.assessment import current_plan
 from roadwatch_sensors import SensorService, correlate
 from roadwatch_spatial import SpatialService
 from roadwatch_time import utc_now
@@ -432,12 +433,15 @@ class Runtime:
         try:
             result = fn()
             with ExitStack() as locks, self.db(True) as db:
-                if governed(state) and name in ('analysis', 'handle'):
+                if name in ('analysis', 'handle'):
                     latest = result['messages'][-1]
                     payload = latest['payload']
                     if (latest['kind'] in ('plan', 'no_action') or
                             latest['kind'] == 'work_order' and payload['status'] in ('draft','approved','resolved')):
-                        if not decision_valid(self, locks, state, payload.get('plan', payload)):
+                        plan = payload.get('plan', payload)
+                        if ((governed(state) and not decision_valid(self, locks, state, plan))
+                                or not current_plan(self.evidence, locks, state, plan,
+                                    receipts=payload.get('receipts') if payload.get('status') == 'resolved' else None)):
                             review = reply(Message(**state['messages'][-1]), 'operator', 'needs_review', STALE,
                                            dict(severity='unassessed', evidence_refs=[], gaps=['stale_guidance']))
                             result.update(messages=[*state['messages'], asdict(review)], review_reason=STALE)
@@ -590,12 +594,20 @@ class Runtime:
             state = json.loads(row['initial'])
             if self.settings.profile == 'production' and state['fixture']:
                 raise Conflict('生产环境禁止授权演练工单')
-            if action in ('approve', 'accept') and governed(state):
+            if action in ('approve', 'accept') and (governed(state) or state.get('mission_binding')):
                 state['messages'] = [json.loads(m[0]) for m in db.execute(
                     'SELECT body FROM messages WHERE sid=? ORDER BY rowid', (sid,))]
-                plan = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])['plan']
-                if not decision_valid(self, locks, state, plan):
+                order = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])
+                if governed(state) and not decision_valid(self, locks, state, order['plan']):
                     raise Conflict(STALE)
+                receipts = order['receipts'] if action == 'accept' else None
+                if receipts and state.get('sensor_pin') and state.get('mission_binding'):
+                    latest = db.execute("SELECT command FROM actions WHERE sid=? ORDER BY rowid DESC LIMIT 1",
+                                        (sid,)).fetchone()
+                    if not latest or json.loads(latest[0])['update'] != receipts[-1]:
+                        raise Conflict('回执不是最新处置记录')
+                if not current_plan(self.evidence, locks, state, order['plan'], receipts=receipts):
+                    raise Conflict('当前依据已失效，请重新研判')
             if action in ('approve', 'accept') and state.get('sensor_pin'):
                 batch = self.sensors.resolve(state) if self.sensors else None
                 if not batch:

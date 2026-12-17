@@ -14,7 +14,8 @@ from .store import (MODES, OPERATOR, VERSION, Conflict, binding, canonical, cata
 
 
 class Missions:
-    def __init__(self, evidence, settings, robot: Camera | None = None, operations=None, clock=utc_now):
+    def __init__(self, evidence, settings, robot: Camera | None = None, operations=None, clock=utc_now, *, knowledge=None):
+        self.knowledge = knowledge
         self.store = evidence
         self.settings = settings
         self.robot = robot
@@ -43,7 +44,10 @@ class Missions:
                 return reports.report(db, mid)
             if resource == 'history':
                 from .history import history
-                return history(db, ops, self.store, self.settings, mission, params, self.clock())
+                from .experience import precedents
+                result = history(db, ops, self.store, self.settings, mission, params, self.clock())
+                result['precedents'] = precedents(db, ops, self.store, self.knowledge, mission, result['observation_id'])
+                return result
             return reports.detail(db, ops, mission, self.store, self.settings)
 
     def mutate(self, resource, mid, data):
@@ -82,7 +86,7 @@ class Missions:
             return json.loads(old['response'])
 
     def _commit(self, resource, mid, body, aid, expected, request, photo=None):
-        closing = resource == 'actions' and body.get('action') == 'close'
+        closing = resource == 'actions' and body.get('action') in ('close', 'choose_lesson')
         with (journal(self.operations, serialize=True) if closing else nullcontext()) as ops, \
                 self.store.recording() as (db, files):
             if receipt := self._retry(db, aid, request):
@@ -185,6 +189,9 @@ class Missions:
                 else:
                     mission.update(status='cancelled', ended_at=now)
             return {}
+        if mission['status'] == 'active' and action == 'choose_lesson':
+            from .experience import choose
+            return choose(db, ops, self.store, self.knowledge, mission, body, now)
         if mission['status'] == 'active' and action == 'close':
             fields(body, 'action', 'reason')
             mission.update(status='closed', ended_at=now)

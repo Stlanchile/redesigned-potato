@@ -19,7 +19,7 @@ from .isolated_dev import ROOT, check_checkout, clean_env, local_path
 MODULES = ('frontend', 'agent', 'evidence', 'spatial', 'knowledge', 'missions')
 INTEGRATED_BROWSER_SUITES = {
     'tests/development_browser.cjs', 'tests/missions_browser.cjs', 'tests/robot_camera_browser.cjs',
-    'tests/swarm_browser.cjs', 'tests/swarm_live_browser.cjs',
+    'tests/closed_loop_browser.cjs', 'tests/swarm_browser.cjs', 'tests/swarm_live_browser.cjs',
 }
 PYTHON_TESTS = {
     'agent': ('test_incident_agents', 'test_provider_evaluation', 'test_swarm_api',
@@ -178,7 +178,7 @@ def validate_completion(command, evidence):
         raise ValueError('Incomplete recovery')
     if command[0] == BROWSER[0]:
         suites = ['development'] if 'mock' in command else [
-            'swarm', 'swarm_live', 'robot_camera', 'missions', 'development']
+            'swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop']
         if evidence.get('browser') != [f'tests/{name}_browser.cjs' for name in suites]:
             raise ValueError('Incomplete Electron suites')
     if command[1:3] == ['-m', 'roadwatch_evaluation']:

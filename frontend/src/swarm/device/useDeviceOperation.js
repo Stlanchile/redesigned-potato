@@ -3,7 +3,7 @@ import {devices} from '../../devices';
 import {mergeDetail} from './model';
 
 const conflicts = {action_conflict:'动作编号冲突',revision_conflict:'另一席位已更新操作',device_conflict:'设备已变化或被占用',
-  invalid_transition:'操作阶段已变化',expired:'提案已过期',invalid_evidence:'证据已失效',scope_conflict:'授权范围已变化'};
+  assessment_blocked:'研判未通过或依据已失效',invalid_transition:'操作阶段已变化',expired:'提案已过期',invalid_evidence:'证据已失效',scope_conflict:'授权范围已变化'};
 
 // Never infer a successful creation from its parameters or position in history.
 export async function locateCreation(selection,actionId,signal) {

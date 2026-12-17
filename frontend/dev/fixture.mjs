@@ -38,6 +38,8 @@ export async function fixture(mock, browser = false) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const host = await fixture(process.argv.includes('--mock'), true);
-  process.once('SIGTERM', async () => { await host.close(); process.exit(); });
+  const stop = async () => { await host.close(); process.exit(); };
+  process.once('SIGTERM', stop);
+  process.once('disconnect', stop);
   console.log(host.url);
 }

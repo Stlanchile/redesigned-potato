@@ -57,7 +57,7 @@ class MissionDeviceFlow(unittest.TestCase):
         self.mid, self.revision = result['mission_id'], result['revision']
         return result
 
-    def report(self, point='P04-SENSOR', conflict=False):
+    def report(self, point='P04-SENSOR', conflict=False, sensors=False):
         self.mid, self.revision = None, 0
         self.send('create', mode='exercise', title='Synthetic inspection',
                   targets=[dict(target_id=point, requirement='Check signal')])
@@ -73,6 +73,8 @@ class MissionDeviceFlow(unittest.TestCase):
         self.assertEqual(self.record['mission_id'], self.mid)
         self.assertEqual(self.record['evidence_id'], photo['evidence_id'])
         self.assertEqual(self.record['sha256'], photo['sha256'])
+        if not (sensors or conflict):
+            return
         batch = fixture(binding_for(self.record))
         if conflict:
             second = next(r for r in batch['observations'] if r['observation_id'] == 'SN-A2')
@@ -115,7 +117,7 @@ class MissionDeviceFlow(unittest.TestCase):
         return op, body
 
     def test_reported_event_is_preserved_through_verification(self):
-        self.report()
+        self.report(sensors=True)
         temperature = self.query('environment', 'temperature@P04-SENSOR')
         self.assertEqual(temperature.outcome, 'success')
         self.assertEqual([r.id for r in temperature.readings], ['SN-T1'])
@@ -124,6 +126,9 @@ class MissionDeviceFlow(unittest.TestCase):
         self.assertTrue(any(c['kind'] == 'corroborated' and
                             set(c['evidence_refs']) == {'SN-A1', 'SN-A2'}
                             for c in alarms.data['comparisons']))
+        with self.assertRaisesRegex(Problem, 'assessment_blocked'):
+            self.propose('sim-success')
+        self.report()
         receipt, body = self.dispatch('sim-success')
         self.restart()
         self.assertEqual(self.ops.mutate(receipt['operation_id'], body), receipt)
@@ -133,7 +138,7 @@ class MissionDeviceFlow(unittest.TestCase):
         context = detail['proposal']['context']
         self.assertEqual(context['mission']['mission_id'], self.mid)
         self.assertEqual(context['evidence_id'], self.record['evidence_id'])
-        self.assertEqual(context['sha256'], self.state['sensor_pin']['sha256'])
+        self.assertEqual(context['sha256'], self.record['sha256'])
         self.assertEqual({e['incident_id'] for e in detail['events']}, {self.incident})
         self.assertEqual(detail['readback']['command_id'], receipt['command']['command_id'])
         mission = self.missions.read(self.mid)

@@ -10,6 +10,7 @@ import threading
 
 from roadwatch_missions.store import OPERATOR, canonical, identifier
 from roadwatch_time import utc_now
+from roadwatch_missions.linkage import linked
 from .summary import REVIEWABLE, TIMEOUT, summary
 from .gateway import Gateway
 from .context import resolve, seed
@@ -113,8 +114,9 @@ def finish(db, op, state, now, reason='outcome_unknown'):
 
 class Operations:
     def __init__(self, path, evidence, clock=utc_now, adapter: Adapter | None = None, verifier: Verifier | None = None,
-                 *, delayed: ControlledSimulator | None = None):
+                 *, assessment=None, delayed: ControlledSimulator | None = None):
         self.path, self.evidence, self.clock = path, evidence, clock
+        self.assessment = assessment
         self.adapter = adapter or Simulator()
         self.verifier = verifier or IndicatorVerifier()
         self.delayed = delayed
@@ -290,14 +292,23 @@ class Operations:
                 require(op['revision'] == data['expected_revision'], 'revision_conflict', 409)
                 require(op['state'] == before, 'invalid_transition', 409)
             proposal = op['proposal']
-            if state in ('proposed', 'dispatched'):
+            if state in PENDING or state == 'dispatched':
                 device = load(db, 'devices', proposal['device_id'])
                 require(device['available'] and not device['hold'] and not device['outstanding']
                         and device['revision'] == proposal['expected_revision'], 'device_conflict', 409)
+                guard = locks.enter_context(self.assessment()) if self.assessment else None
                 evidence_db = locks.enter_context(self.evidence._db(write=True))
                 context = resolve(self.evidence, evidence_db, proposal['incident_id'])
                 require(context, 'invalid_evidence', 409)
+                if context['mission'] and linked(evidence_db, proposal['incident_id']):
+                    decision = guard(evidence_db, proposal['incident_id']) if guard else None
+                    require(decision and decision['status'] == 'corroborated', 'assessment_blocked', 409)
+                    context['assessment'] = decision
+                if oid:
+                    require(context == proposal['context'], 'scope_conflict', 409)
                 scope = {k: device[k] for k in ('registration_revision', 'asset_id', 'catalog_version', 'capability')}
+                if oid:
+                    require(scope == proposal['scope'], 'device_conflict', 409)
                 registration = next((item for item in registry() if item['device_id'] == proposal['device_id']), None)
                 require(registration and registration['available'] and device['device_id'] == proposal['device_id']
                         and device['provenance'] == 'simulation' and all(registration[k] == scope[k] for k in scope),

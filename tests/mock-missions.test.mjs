@@ -9,12 +9,12 @@ const target_id = 'P02-LIN';
 const base = '/api/missions';
 const timestamp = date => date + 'T00:00:00.000Z';
 
-function fixture() {
+function fixture(knowledge) {
   let time = Date.parse(timestamp('2024-01-01'));
   const stamp = () => new Date(time++).toISOString();
   let sequence = 0;
   const makeId = (prefix, width = 32) => prefix + '-' + String(++sequence).padStart(width, '0');
-  const missions = makeMissions(makeEvidence(makeId, stamp), makeId, stamp);
+  const missions = makeMissions(makeEvidence(makeId, stamp), makeId, stamp, knowledge);
   const sessions = new Map();
   missions.setSessionLookup(id => sessions.get(id));
 
@@ -176,4 +176,25 @@ test('agent projection and operator pages count the same exact category across t
   assert.deepEqual(summary, {historical: true, truncated: true, recurrence: page.recurrence,
     outstanding_follow_up: true, outstanding_work: false, hazard_verification: 'unverified',
     observations: Array(12).fill({date: '2024-01-03', category: 'lighting', result: 'abnormal'})});
+});
+
+test('only an approved, resolved precedent can be adopted for the same category',async()=>{
+  let approved;
+  const {start,setDate,sessions}=fixture({approved:()=>approved});
+  const source=await start();
+  const photo=await source.capture();
+  const {observation_id}=await source.observe('2024-01-01',{evidence_ids:[photo.evidence_id]});
+  const {event_id}=await source.mutate('incidents',{observation_id,evidence_id:photo.evidence_id});
+  sessions.set(event_id,{session_id:'SWARM-fixture',lesson_id:'EXP-fixture',status:'completed',
+    work_order:{order_id:'WO-fixture',status:'resolved',receipts:[]}});
+  await source.mutate('actions',{action:'close'});
+  setDate('2024-01-02');
+  const next=await start();
+  const current=await next.observe('2024-01-02');
+  assert.deepEqual((await next.history()).precedents,[]);
+  approved={document_id:'EXP-fixture',body:'补拍',incident_id:event_id,work_order_id:'WO-fixture'};
+  assert.equal((await next.history()).precedents[0].body,'补拍');
+  await next.mutate('actions',{action:'choose_lesson',document_id:'EXP-fixture',version:1,
+    observation_id:current.observation_id,adopt:false});
+  assert.equal((await next.detail()).lesson_choices[0].adopt,false);
 });

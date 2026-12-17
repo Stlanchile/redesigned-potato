@@ -37,7 +37,7 @@ function newestObservation(a, b) {
   return b.observed_at.localeCompare(a.observed_at) || b.recorded_at.localeCompare(a.recorded_at);
 }
 
-export function makeMissions(evidence, makeId, stamp) {
+export function makeMissions(evidence, makeId, stamp, knowledge) {
   const missions = new Map();
   const followUps = new Map();
   const receipts = new Map();
@@ -89,7 +89,7 @@ export function makeMissions(evidence, makeId, stamp) {
     const observations = structuredClone(mission.observations);
     return {...publicMission(mission), targets: mission.targets.map(target => ({...target,
       planned: target.sequence !== null, covered: observations.some(o => o.target_id === target.target_id)})),
-    observations, evidence: mission.photos.map(photoInfo),
+    observations, lesson_choices:mission.choices || [], evidence: mission.photos.map(photoInfo),
     incidents: mission.incidents.map(record => {
       const session = getSession(record.event_id);
       return {...record, sensor: null, spatial: null, hazard_verification: 'unverified', session_id: session?.session_id ?? null,
@@ -225,7 +225,25 @@ export function makeMissions(evidence, makeId, stamp) {
       ...o, evidence: missions.get(o.mission_id).photos.filter(photo => photo.observation_id === o.observation_id &&
         photo.purpose === 'observation').map(photoInfo),
     }));
-    const result = {target_id, observation_id: current?.observation_id ?? null, reference_time, observations,
+    const precedents = [];
+    if (mission.mode==='exercise' && current?.result==='abnormal' && current.category!=='other') {
+      for (const o of prior.slice(0,50)) {
+        const source=get(o.mission_id);
+        if (source.status!=='closed' || o.category!==current.category ||
+            source.observations.some(item=>item.supersedes===o.observation_id)) continue;
+        for (const event of source.incidents.filter(i=>i.observation_id===o.observation_id)) {
+          const session=getSession(event.event_id), order=session?.work_order;
+          const item=knowledge?.approved(session?.lesson_id);
+          if (!item || item.incident_id!==event.event_id || order?.status!=='resolved' ||
+              item.work_order_id!==order.order_id) continue;
+          precedents.push({document_id:item.document_id,version:1,body:item.body,event_id:event.event_id,
+            mission_id:o.mission_id,order_id:order.order_id,
+            feedback:order.receipts.filter(r=>r.action==='feedback').flatMap(r=>r.evidence_refs),
+            returns:order.receipts.filter(r=>r.action==='return_for_followup').map(r=>r.note)});
+        }
+      }
+    }
+    const result = {precedents, target_id, observation_id: current?.observation_id ?? null, reference_time, observations,
       recurrence, has_more: prior.length > start + size, historical: true};
     if (current_evidence_id !== undefined || previous_evidence_id !== undefined) {
       const left = current && mission.photos.find(photo => photo.evidence_id === current_evidence_id &&
@@ -253,6 +271,17 @@ export function makeMissions(evidence, makeId, stamp) {
     const mission = get(mid);
     if (resource === 'actions') {
       const {action} = body;
+      if (action === 'choose_lesson' && mission.status==='active') {
+        fields(body,['action','document_id','version','observation_id','adopt']);
+        const {observation_id,adopt}=body;
+        check(typeof adopt==='boolean' && Number.isInteger(body.version));
+        const o=mission.observations.find(o=>o.observation_id===observation_id && !o.superseded_by);
+        const item=o && readHistory(mission,{target_id:o.target_id,observation_id}).precedents
+          .find(p=>p.document_id===body.document_id && p.version===body.version);
+        check(item,'经验不再适用，请刷新历史',409);
+        (mission.choices ??= []).push({...item,observation_id,adopt,at});
+        return [mission,{}];
+      }
       if (action === 'close' && mission.status === 'active') return [mission, close(mission, body, at)];
       check(mission.status === 'planned' && ['activate', 'cancel', 'edit'].includes(action),
         '当前任务状态不允许此操作', 409);

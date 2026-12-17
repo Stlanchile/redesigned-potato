@@ -64,6 +64,19 @@ function DispatchConfirmation({op,device,cancel,send,refresh}) {
         if (signal.aborted) return;
         const current = registry.devices.find(d=>d.device_id===device.device_id);
         if (current?.revision!==device.revision || deviceProblem(current)) return refresh();
+        const context = op.proposal.context;
+        if (context.mission) {
+          const response = await fetch('/api/missions/'+encodeURIComponent(context.mission.mission_id),
+            {signal,cache:'no-store',mode:'same-origin',redirect:'error'});
+          if (!response.ok) return refresh();
+          const mission = await response.json();
+          if (signal.aborted) return;
+          const event = mission.incidents.find(i=>i.event_id===op.proposal.incident_id);
+          const currentObservation = mission.observations.find(o=>o.observation_id===context.mission.observation_id);
+          if (!event || !currentObservation || currentObservation.superseded_by ||
+              event.assessment?.status==='blocked' ||
+              event.assessment?.decision_digest!==context.assessment?.decision_digest) return refresh();
+        }
         timer = setTimeout(check,2000);
       } catch {
         if (!signal.aborted) refresh();
@@ -71,7 +84,7 @@ function DispatchConfirmation({op,device,cancel,send,refresh}) {
     }
     timer = setTimeout(check,2000);
     return ()=>{controller.abort(); clearTimeout(timer);};
-  },[device,refresh]);
+  },[device,op,refresh]);
   return <section className="dw-confirm">
     <h3>确认下发模拟指令</h3>
     <p>{op.proposal.incident_id} · {device.asset_id} · 模拟设备 · {scenarios[device.device_id]}</p>
@@ -106,11 +119,16 @@ export default function OperationPanel({workspace,device,action}) {
   const [confirm,setConfirm] = useState(null);
   const op = data.detail;
   const state = op?.state;
-  const issue = data.issue || (selection.device && deviceProblem(device,data.mission)) ||
+  const decision = data.event?.assessment;
+  const assessmentIssue = decision && decision.status!=='corroborated' ?
+    '研判未通过或依据失效，请核对传感冲突并转人工复核' :
+    op && decision?.decision_digest!==op.proposal.context.assessment?.decision_digest ?
+      '研判依据已变化，请重新创建提案' : '';
+  const issue = data.issue || assessmentIssue || (selection.device && deviceProblem(device,data.mission)) ||
     (actions[state] && scopeProblem(op,device,data));
   const disabled = !!(loading || busy || error || uncertain || data.missing || notice==='认证失效');
   const blocked = disabled || !!issue;
-  const token = JSON.stringify([version,device?.revision,op?.revision,op?.authorization?.authorization_id,data.photo?.sha256]);
+  const token = JSON.stringify([version,decision?.decision_digest,device?.revision,op?.revision,op?.authorization?.authorization_id,data.photo?.sha256]);
   useEffect(()=>{ if (blocked) setConfirm(null); },[blocked]);
   const desired = op?.proposal.parameters.indicator || target;
   return <main className="dw-main">
@@ -126,6 +144,11 @@ export default function OperationPanel({workspace,device,action}) {
         <div>本次回读<Indicator value={op?.readback?.state.indicator}/></div>
         <div>设备当前状态<Indicator value={device?.reported?.indicator}/></div>
       </div> : <p>选择设备后可核对当前灯值、设置目标或查看该设备的历史操作。</p>}
+      {decision && <div>
+        <p>批次 r{decision.revision} · {decision.batch_digest.slice(0,12)} · {decision.status==='corroborated' ?
+          '独立印证 '+decision.evidence_refs.join(' / ') : '执行受阻'}</p>
+        <p>设备 {states[state] || '未执行'} · 工单 {data.event.order?.accepted?'已验收':'未验收'} · 隐患未核实</p>
+      </div>}
       {issue && <p className="dw-warning">{issue}</p>}
       {device?.hold && issue!==deviceProblem(device) && <p className="dw-warning">{deviceProblem(device)}</p>}
       {!selection.operation && device && <div className="dw-buttons">

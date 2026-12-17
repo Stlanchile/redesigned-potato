@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.10.2",
+    "version": "0.10.4",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -7661,6 +7661,34 @@
           },
           "session_created_at": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "assessment": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentDecision"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "const": "blocked"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "batch_digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "status",
+                  "revision",
+                  "batch_digest"
+                ]
+              }
+            ]
           }
         },
         "required": [
@@ -7718,6 +7746,35 @@
               },
               "hazard_verification": {
                 "const": "unverified"
+              },
+              "lesson_choices": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/MissionPrecedent"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "observation_id": {
+                          "$ref": "#/components/schemas/ObservationId"
+                        },
+                        "adopt": {
+                          "type": "boolean"
+                        },
+                        "at": {
+                          "$ref": "#/components/schemas/Timestamp"
+                        }
+                      },
+                      "required": [
+                        "observation_id",
+                        "adopt",
+                        "at"
+                      ]
+                    }
+                  ]
+                }
               }
             },
             "required": [
@@ -8001,6 +8058,12 @@
               "identical",
               "measurements"
             ]
+          },
+          "precedents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissionPrecedent"
+            }
           }
         },
         "required": [
@@ -8209,6 +8272,48 @@
               "action_id",
               "expected_revision",
               "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "\\S"
+              },
+              "expected_revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "action": {
+                "const": "choose_lesson"
+              },
+              "document_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "observation_id": {
+                "$ref": "#/components/schemas/ObservationId"
+              },
+              "adopt": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_revision",
+              "action",
+              "document_id",
+              "version",
+              "observation_id",
+              "adopt"
             ],
             "additionalProperties": false
           }
@@ -12720,6 +12825,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "assessment": {
+                "$ref": "#/components/schemas/AssessmentDecision"
               }
             },
             "required": [
@@ -13359,7 +13467,8 @@
               "device_conflict",
               "scope_conflict",
               "revision_conflict",
-              "storage_unavailable"
+              "storage_unavailable",
+              "assessment_blocked"
             ]
           }
         }
@@ -13720,6 +13829,100 @@
           "quality",
           "checks",
           "differences"
+        ]
+      },
+      "AssessmentDecision": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "const": "corroborated"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "batch_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "status",
+          "revision",
+          "batch_digest",
+          "session_id",
+          "message_id",
+          "decision_digest",
+          "evidence_refs"
+        ]
+      },
+      "MissionPrecedent": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "event_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "mission_id": {
+            "$ref": "#/components/schemas/MissionId"
+          },
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "returns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "document_id",
+          "version",
+          "body",
+          "event_id",
+          "mission_id",
+          "order_id",
+          "feedback",
+          "returns"
         ]
       }
     }
