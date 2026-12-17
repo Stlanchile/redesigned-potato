@@ -214,6 +214,18 @@ class RagStore(Retrieval):
         document['knowledge_refs'] = json.loads(row['knowledge_refs'] or '[]')
         return document
 
+    def precedent(self, document_id, event, order):
+        with self._db() as db:
+            row = db.execute(
+                "SELECT document_id,version,body FROM documents WHERE document_id=? AND incident_id=? "
+                "AND work_order_id=? AND status='approved' AND fixture=1 AND category='experience'",
+                (document_id, event, order)).fetchone()
+            if row:
+                key = f"{document_id}@{row['version']}"
+                eligible, _ = self._eligible(db, {}, include_fixture=True, revisions={key})
+                if key in eligible:
+                    return dict(row)
+
     def pending_lessons(self, after: str = '', limit: int = 50) -> tuple[list[dict], str | None]:
         if not 1 <= limit <= 100:
             raise ValueError('Lesson page size must be between 1 and 100')

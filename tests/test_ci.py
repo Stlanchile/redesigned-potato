@@ -196,6 +196,13 @@ class Sample(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.validate_completion(command, partial)
 
+    def test_joint_browser_completion(self):
+        names = ['swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop']
+        suites = [f'tests/{name}_browser.cjs' for name in names]
+        check.validate_completion(check.BROWSER, dict(browser=suites))
+        with self.assertRaises(ValueError):
+            check.validate_completion(check.BROWSER, dict(browser=suites[:-1]))
+
     def test_nonwriting_build_cannot_reuse_dist(self):
         dist = self.root / 'frontend/dist'
         dist.mkdir(parents=True)

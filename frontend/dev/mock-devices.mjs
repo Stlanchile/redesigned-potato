@@ -245,6 +245,11 @@ export function makeDevices(evidence, missions, makeId, now, deliver, verify) {
       conflict(op.revision===expected_revision,'revision_conflict');
       conflict(op.state===before,'invalid_transition');
       const {proposal} = op;
+      if (['submit','authorize'].includes(action)) {
+        const d=devices.get(proposal.device_id);
+        conflict(d.available && !d.hold && !d.outstanding && d.revision===proposal.expected_revision,'device_conflict');
+        conflict(canonical(context(proposal.incident_id))===canonical(proposal.context),'scope_conflict');
+      }
       if (action==='authorize' || action==='reject') {
         op.authorization = {authorization_id:makeId('AUTH'),actor:operator,decision:state,operation_id:id,
           revision:op.revision,proposal:structuredClone(proposal),at,expires_at:proposal.expires_at,consumed_by:null};

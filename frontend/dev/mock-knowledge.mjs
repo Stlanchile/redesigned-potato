@@ -129,5 +129,8 @@ export function makeKnowledge(makeId, stamp) {
     return send(res, 200, documentInfo(doc));
   }
 
-  return {handle, citations, addLesson};
+  return {handle, citations, addLesson, approved:id=>{
+    const lesson=lessons.get(id);
+    return lesson?.status==='approved' ? lesson : null;
+  }};
 }

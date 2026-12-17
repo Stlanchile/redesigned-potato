@@ -277,6 +277,12 @@ class EvidenceStore:
                     AND purpose='feedback' AND sha256=?
             ''', (ref, event_id, row['sha256'])).fetchone():
                 raise ValueError('回传照片未绑定此任务事件')
+            if row['managed'] and db.execute(
+                    'SELECT 1 FROM mission_assessments_v1 WHERE event_id=?', (event_id,)).fetchone():
+                if row['sha256'] == original['sha256'] or db.execute(
+                        'SELECT 1 FROM evidence_followups JOIN evidence USING(evidence_id) '
+                        'WHERE event_id=? AND sha256=?', (event_id, row['sha256'])).fetchone():
+                    raise ValueError('复拍内容与已有证据相同')
             self._read_original(row)
             if db.execute('SELECT 1 FROM captures.evidence_followups WHERE evidence_id=?', (ref,)).fetchone():
                 raise ValueError('回传证据已有关联，请提供新的抓拍')

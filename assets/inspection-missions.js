@@ -211,6 +211,8 @@
         '><button type="submit">确认结束并生成报告</button></form></details>' : '';
       const observed = m.observations.filter(o=>o.target_id===target);
       const incidents = m.incidents.map(i=>line(row('<b>'+esc(i.target_id)+'</b>'+esc(orderState(i))+
+        (i.assessment?'<small>批次 r'+esc(i.assessment.revision)+' · '+esc(i.assessment.batch_digest.slice(0,12))+
+          (i.assessment.status==='corroborated'?' · 独立印证':' · 禁止执行')+'</small>':'')+
         (i.session_id ? '<a href="'+link(i.session_id)+'">进入 Swarm ↗</a>' :
           '<button type="button" data-launch="'+esc(i.event_id)+'">启动 Swarm</button>')+
           '<a data-device href="/swarm.html?mode=live&amp;mission='+encodeURIComponent(m.mission_id)+
@@ -262,7 +264,16 @@
         '<form data-im-form="compare"><label>本次原图<select name="current">'+options(photos.map(p=>[p.evidence_id,photoLabel(p)]))+
         '</select></label><label>历史原图<select name="previous">'+options(previous.map(p=>[p.evidence_id,photoLabel(p)]))+
         '</select></label><button type="submit">对照原图</button></form><div data-pair></div>':'';
-      area.innerHTML=selectReference+(r?'<p><b>'+(r.recurring?'30 天内重复出现':'未达到重复条件')+'</b> · '+esc(categoryLabel(mission.mode, r.category))+
+      const lessons=(data.precedents || []).map(item=>{
+        const choice=mission.lesson_choices?.findLast(c=>c.document_id===item.document_id && c.observation_id===reference);
+        const decide=(adopt,label)=>'<button type="button" data-lesson="'+esc(item.document_id)+
+          '" data-version="'+esc(item.version)+'" data-adopt="'+adopt+'">'+label+'</button>';
+        return line('<b>已审经验 · 仅供参考</b><p>'+esc(item.body)+'</p><small>'+esc(item.event_id)+' · '+
+          esc(item.document_id)+' v'+esc(item.version)+'</small>'+item.returns.map(note=>'<p>上次退回 · '+esc(note)+'</p>').join('')+
+          (choice?'<p>'+(choice.adopt?'已采纳':'未采纳')+'</p>':mission.status==='active'?
+            row(decide(true,'采纳建议')+decide(false,'不采纳')):''));
+      }).join('');
+      area.innerHTML=selectReference+lessons+(r?'<p><b>'+(r.recurring?'30 天内重复出现':'未达到重复条件')+'</b> · '+esc(categoryLabel(mission.mode, r.category))+
         ' · '+r.occurrences+' 次 / '+r.distinct_missions+' 个任务（含本次）<br>UTC 日期 · '+esc(r.dates.join('、'))+'</p>':'')+
         '<small>截至 '+time(data.reference_time)+' · 同一目标和来源。历史记录不能证明当前状态。</small>'+
         compare+(data.observations.map(o=>line('<b>'+esc(o.title)+'</b> · '+time(o.observed_at)+' · '+
@@ -343,6 +354,8 @@
       if (!el) return;
       run(async ()=>{
         if (el.dataset.pick) {target=el.dataset.pick; render(); return;}
+        if (el.dataset.lesson) return save('actions',{action:'choose_lesson',document_id:el.dataset.lesson,
+          version:Number(el.dataset.version),observation_id:reference,adopt:el.dataset.adopt==='true'},'已记录经验选择');
         if (el.dataset.launch) {
           const result=await request('/api/swarm/sessions',{incident_id:el.dataset.launch},controller.signal);
           if (active()) location.assign(link(result.session_id));

@@ -1,10 +1,12 @@
 import threading
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from http.server import ThreadingHTTPServer
 
 from evidence_store import EvidenceStore
 from roadwatch_config import auth, check_storage, load
 from roadwatch_devices.service import Operations
+from roadwatch_missions.linkage import recover_links
+from roadwatch_missions.operations import journal, UNAVAILABLE_JOURNAL
 from roadwatch_missions.service import Missions
 from roadwatch_rag import IndexNotReady, RagError, RagStore
 from robot_gateway import RobotGateway
@@ -38,12 +40,17 @@ class RoadWatchServer(ThreadingHTTPServer):
         super().__init__(address, Handler)
         try:
             if simulate_devices:
-                self.devices = Operations(self.evidence.root / 'devices.sqlite3', self.evidence)
+                self.devices = Operations(self.evidence.root / 'devices.sqlite3', self.evidence, assessment=self.assessment)
             self.robot = RobotGateway(robot_config)
             if not self.live_error:
                 from agent_runtime.runtime import Runtime
                 self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store,
                                      settings=s, robot=self.robot)
+            if simulate_devices:
+                with journal(self.missions.operations, serialize=True) as ops:
+                    if ops is UNAVAILABLE_JOURNAL:
+                        raise RuntimeError('设备联动日志暂不可用')
+                    recover_links(self.evidence, ops)
             self.robot.start()
         except BaseException as error:
             try:
@@ -52,11 +59,18 @@ class RoadWatchServer(ThreadingHTTPServer):
                 error.add_note(f'Server cleanup failed: {cleanup_error!r}')
             raise
 
+    @contextmanager
+    def assessment(self):
+        from roadwatch_missions.assessment import assessment
+        runtime = self.swarm
+        with journal(runtime.path if runtime and runtime.sensors else None, serialize=True) as ops:
+            yield lambda db, event: assessment(self.evidence, db, ops, event)
+
     @property
     def missions(self):
         runtime = self.swarm
         return Missions(self.evidence, runtime.settings if runtime else self.settings,
-                        self.robot, runtime.path if runtime else None)
+                        self.robot, runtime.path if runtime else None, knowledge=self.knowledge_store)
 
     def knowledge_store(self):
         with self.rag_lock:

@@ -17,7 +17,7 @@ app.on('quit', () => rmSync(profile, {recursive:true, force:true}));
 
 async function run(mock) {
   const child = spawn('node', ['frontend/dev/fixture.mjs', ...(mock ? ['--mock'] : [])], {
-    cwd:root, stdio:['ignore','pipe','inherit'],
+    cwd:root, stdio:['ignore','pipe','inherit','ipc'],
     env:{PATH:process.env.PATH, HOME:profile, PYTHON:mock ? '/unavailable/python' : process.env.PYTHON},
   });
   const stopped = once(child,'exit');
@@ -455,7 +455,7 @@ async function run(mock) {
     console.log((mock?'Node-only mock':'Python session proxy')+' dashboard, Live, map, capture, approvals and narrow layouts passed');
   } finally {
     win?.destroy();
-    child.kill();
+    if (child.connected) child.disconnect();
     await stopped;
   }
 }

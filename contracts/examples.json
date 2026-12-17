@@ -1234,5 +1234,42 @@
       ]
     },
     "valid": false
+  },
+  {
+    "name": "adopt reviewed precedent",
+    "schema": "MissionAction",
+    "valid": true,
+    "value": {
+      "action_id": "choice-1",
+      "action": "choose_lesson",
+      "expected_revision": 5,
+      "document_id": "EXP-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 1,
+      "observation_id": "OBS-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "adopt": true
+    }
+  },
+  {
+    "name": "reject unversioned choice",
+    "schema": "MissionAction",
+    "valid": false,
+    "value": {
+      "action_id": "choice-1",
+      "action": "choose_lesson",
+      "expected_revision": 5,
+      "document_id": "EXP-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 0,
+      "observation_id": "OBS-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "adopt": true
+    }
+  },
+  {
+    "name": "blocked assessment",
+    "schema": "DeviceError",
+    "valid": true,
+    "value": {
+      "error": "assessment_blocked",
+      "code": "assessment_blocked"
+    }
   }
 ]

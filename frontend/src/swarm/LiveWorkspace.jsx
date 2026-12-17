@@ -134,7 +134,9 @@ function Entry({event, ...props}) {
         {data.plan.evidence_refs.filter(id => props.index.has(id)).map(id => <SensorRef key={id} id={id} index={props.index}/>)}
         {data.plan.steps.map(step => <p key={step.id}>{step.owner_role} · {step.action} · {step.completion_check}</p>)}
         <Citations index={props.citations} refs={data.plan.knowledge_refs}/>
-        {data.receipts.map((r,i) => <p key={i}>{r.actor} · {r.fixture ? '演练回执' : '人工回执'} · {r.note} {r.evidence_refs.join(' ')}</p>)}</details>}
+        {data.receipts.map((r,i) => <p key={i}>{labels[r.action]} · {r.actor} · {r.fixture ? '演练回执' : '人工回执'} · {r.note}
+          {r.evidence_refs.map(ref=><a key={ref} target="_blank" rel="noopener"
+            href={'/api/evidence/'+encodeURIComponent(ref)+'/image'}> {ref} · 核对原图</a>)}</p>)}</details>}
       {m.kind === 'knowledge_result' && <Citations index={props.citations} excerpts={data.excerpts} matches={data.matches}/>}
       {['needs_review','no_action'].includes(m.kind) && <Citations index={props.citations} refs={data.knowledge_refs}/>}
       {m.kind === 'needs_review' && data.knowledge_refs && <p>{data.gaps.join(' · ')}</p>}

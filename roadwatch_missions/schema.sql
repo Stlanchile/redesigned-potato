@@ -74,4 +74,20 @@ CREATE TABLE IF NOT EXISTS mission_audit_v1 (
     transition TEXT NOT NULL, request TEXT NOT NULL, response TEXT NOT NULL,
     UNIQUE(mission_id,revision)
 );
+
+CREATE TABLE IF NOT EXISTS mission_assessments_v1 (
+    event_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    digest TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    registered_at TEXT NOT NULL,
+    PRIMARY KEY(event_id, revision)
+);
+
+CREATE TABLE IF NOT EXISTS mission_choices_v1 (
+    mission_id TEXT NOT NULL REFERENCES missions_v1,
+    revision INTEGER NOT NULL,
+    choice TEXT NOT NULL,
+    PRIMARY KEY(mission_id,revision)
+);
 COMMIT;

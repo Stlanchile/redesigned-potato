@@ -1,6 +1,7 @@
 """Mission detail is current. A closure snapshot is created once and read by digest."""
 import json
 
+from .assessment import assessment
 from .operations import UNAVAILABLE_JOURNAL, incident
 from .store import Conflict, canonical, coverage, digest, follow_ups, identifier, rows, text
 
@@ -37,8 +38,14 @@ def detail(db, ops, mission, store, settings):
     for photo in evidence:
         if photo['event_id']:
             refs = {k: photo[k] for k in ('event_id', 'evidence_id', 'observation_id', 'target_id', 'reported_at')}
+            if photo['target_id'] == 'P04-SENSOR':
+                decision = assessment(store, db, ops, photo['event_id'])
+                if decision:
+                    refs['assessment'] = decision
             incidents.append(dict(refs, **incident(ops, photo['event_id'], evidence=store, settings=settings)))
-    return dict(mission, coverage=coverage(db, mid), targets=targets, observations=observations,
+    choices = [json.loads(r[0]) for r in db.execute(
+        'SELECT choice FROM mission_choices_v1 WHERE mission_id=? ORDER BY revision', (mid,))]
+    return dict(mission, lesson_choices=choices, coverage=coverage(db, mid), targets=targets, observations=observations,
                 evidence=evidence, incidents=incidents, follow_ups=follow_ups(db, mid),
                 hazard_verification='unverified')
 

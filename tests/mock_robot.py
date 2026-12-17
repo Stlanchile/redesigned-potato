@@ -50,7 +50,7 @@ class MockHandler(BaseHTTPRequestHandler):
         with mock.lock:
             scenario = mock.scenario
         kind = 2 if scenario == 'png' else 1
-        image = PNG if kind == 2 else JPEG
+        image = getattr(mock, 'image', PNG if kind == 2 else JPEG)
         if self.path == '/api/status':
             if scenario == 'status-error':
                 self.send_data(503, b'{}')

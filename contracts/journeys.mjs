@@ -201,6 +201,10 @@ export async function journeys(call) {
       risk_level:'low',action_id:'report-'+category,expected_revision:4},201);
     assert.equal((await get(root)).observations[0].category,category);
     const history = await get(root+'/history?target_id='+target_id);
+    assert.deepEqual(history.precedents,[]);
+    await post(root+'/actions',{action:'choose_lesson',action_id:'invalid-choice-'+category,expected_revision:5,
+      observation_id,document_id:'EXP-'+'0'.repeat(32),version:1,adopt:true},409);
+    assert.deepEqual((await get(root)).lesson_choices,[]);
     assert.equal(history.recurrence.category,category);
     assert.equal(history.recurrence.occurrences,1);
     await post(root+'/actions',{action:'close',action_id:'close-'+category,expected_revision:5});
@@ -249,6 +253,18 @@ async function deviceJourney(get,post,wrongIncident) {
   const proposal = {action_id:'create',incident_id,device_id:'sim-success',expected_revision:1,
     capability:'set_indicator',parameters:{indicator:'amber'}};
   assert.equal((await post(base,{...proposal,incident_id:wrongIncident},409)).code,'invalid_evidence');
+  for (const target_id of ['P04','P04-CAB']) {
+    const mission=await post(missions,{title:'不匹配的设备',mode:'exercise',targets:[{target_id,requirement:'核对'}],
+      action_id:'wrong-'+target_id,expected_revision:0},201);
+    const root=missions+'/'+mission.mission_id;
+    await post(root+'/actions',{action:'activate',action_id:'start-'+target_id,expected_revision:1});
+    const {evidence_id}=await post(root+'/captures',{target_id,action_id:'frame-'+target_id,expected_revision:2},201,capture);
+    const {observation_id}=await post(root+'/observations',{target_id,action_id:'note-'+target_id,expected_revision:3,
+      observed_at:new Date().toISOString(),result:'abnormal',category:'indicator_anomaly',note:'异常',evidence_ids:[evidence_id]},201);
+    const {event_id}=await post(root+'/incidents',{action_id:'report-'+target_id,expected_revision:4,
+      observation_id,evidence_id,risk_level:'low'},201);
+    assert.equal((await post(base,{...proposal,action_id:'deny-'+target_id,incident_id:event_id},409)).code,'invalid_evidence');
+  }
   const target_id = 'P04-SENSOR';
   const mission = await post(missions,{title:'模拟设备',mode:'exercise',targets:[{target_id,requirement:'核对'}],
     action_id:'device-plan',expected_revision:0},201);
