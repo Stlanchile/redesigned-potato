@@ -76,7 +76,7 @@ class Architecture(unittest.TestCase):
         server = RoadWatchServer.__new__(RoadWatchServer)
         startup_error = RuntimeError('startup failed')
         with (patch('roadwatch_app.assembly.RobotGateway') as gateway,
-              patch('roadwatch_app.assembly.live_problem', return_value=''),
+              patch('roadwatch_app.assembly.startup', return_value='OK'),
               patch('agent_runtime.runtime.Runtime') as runtime):
             gateway.return_value.start.side_effect = startup_error
             gateway.return_value.close.side_effect = OSError('gateway cleanup failed')

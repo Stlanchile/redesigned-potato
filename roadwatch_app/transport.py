@@ -16,6 +16,9 @@ from .evidence import EvidenceRoutes
 from .static import StaticRoutes
 
 
+PROBES = ('/api/health', '/api/ready', '/api/runtime/status')
+
+
 class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseHTTPRequestHandler):
     def send_spatial(self, result):
         status, body = result
@@ -24,7 +27,13 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
         return self.send_json(status, body)
 
     def log_request(self, code='-', size='-'):
-        if getattr(self, 'path', '').startswith('/api/missions'):
+        try:
+            path = urlsplit(getattr(self, 'path', '')).path
+        except ValueError:
+            return self.log_message('%s invalid path %s', self.command, code)
+        if path in PROBES:
+            self.log_message('%s %s %s', self.command, path, code)
+        elif getattr(self, 'path', '').startswith('/api/missions'):
             self.log_message('%s /api/missions %s', self.command, code)
         elif getattr(self, 'path', '').startswith('/api/knowledge/'):
             self.log_message('%s /api/knowledge %s', self.command, code)
@@ -52,6 +61,14 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path in PROBES:
+            if path != '/api/health' and not self.operator_authorized():
+                return self.send_json(403, {'error': '当前操作需要认证'})
+            if url.query:
+                return self.send_json(400, {'error': '不支持查询参数'})
+            if path == '/api/health':
+                return self.send_json(200, {'status': 'ok'})
+            return self.send_json(*self.server.readiness.response(path == '/api/ready'))
         if path in ('/api/spatial/replay', '/api/spatial/replay/grid'):
             if url.query:
                 return self.send_json(400, {'error': '不支持查询参数'})

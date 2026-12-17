@@ -29,8 +29,17 @@ function rejectDeviceBody(req, res) {
   req.once('close', () => clearTimeout(timer));
 }
 
-export function createMock({deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
+export function createMock({operatorToken, readinessFault, deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
   if (!integer(sessionSeconds, 1)) throw new TypeError('sessionSeconds must be a positive integer');
+  const faults = {
+    LIVE_DISABLED: ['runtime', 'disabled', '使用 Replay，按需启用 Live。'],
+    MODEL_POLICY_DENIED: ['model', 'unknown', '核对推理端点授权。'],
+    STORAGE_UNAVAILABLE: ['storage', 'unavailable', '检查本地存储。'],
+    CHECK_TIMEOUT: ['storage', 'unknown', '检查锁竞争并重试。'],
+    CHECK_FAILED: null,
+  };
+  if (readinessFault !== undefined && !Object.hasOwn(faults, readinessFault)) throw new TypeError('Invalid fault');
+  if (operatorToken !== undefined && (requireSession || typeof operatorToken !== 'string')) throw new TypeError('Invalid token mode');
   const counters = new Map();
   const makeId = (prefix, width = 32, upper = false) => {
     const count = (counters.get(prefix) ?? 0) + 1;
@@ -54,6 +63,7 @@ export function createMock({deviceDispatch, deviceVerify, requireSession = false
 
   const authorized = req => {
     if (!sameOrigin(req)) return false;
+    if (operatorToken !== undefined) return !!operatorToken && req.headers.authorization === 'Bearer ' + operatorToken;
     if (!requireSession) return directLoopback(req);
     if (req.method !== 'GET' && !validOrigin(req)) return false;
     const key = req.headers.cookie?.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(cookieName + '='));
@@ -64,6 +74,33 @@ export function createMock({deviceDispatch, deviceVerify, requireSession = false
     const path = url.pathname;
     const get = req.method === 'GET';
     const hasAuthorization = () => authorized(req);
+    if (get && ['/api/health', '/api/ready', '/api/runtime/status'].includes(path)) {
+      const reply = (code, body) => send(res, code, body, undefined, {'X-RoadWatch-Mock':'true'});
+      if (path !== '/api/health' && !hasAuthorization()) return reply(403, {error:'当前操作需要认证'});
+      if (url.search) return reply(400, {error:'不支持查询参数'});
+      if (path === '/api/health') return reply(200, {status:'ok'});
+      const readiness = {scope:'live_intake', ready:!readinessFault, reason_code:readinessFault ?? 'OK'};
+      if (path === '/api/ready') return reply(readiness.ready ? 200 : 503, readiness);
+      if (readinessFault === 'CHECK_FAILED') return reply(503, {error:'运行状态暂不可用', code:'CHECK_FAILED'});
+      const components = {
+        runtime:{state:'ok', reason_code:'RUNTIME_ACTIVE'},
+        storage:{state:'ok', reason_code:'LOCAL_READ_OK'},
+        model:{state:'unknown', configured:true, reason_code:'MOCK_MODEL'},
+        knowledge:{state:'ok', reason_code:'SCHEMA_READABLE'},
+        robot:{state:'ok', reason_code:'MOCK_FRAME_FRESH'},
+      };
+      const next_steps = [];
+      if (readinessFault) {
+        const [key, state, step] = faults[readinessFault];
+        Object.assign(components[key], {state, reason_code:readinessFault});
+        if (readinessFault === 'LIVE_DISABLED') {
+          components.model = {state:'unknown', configured:null, reason_code:'NOT_CHECKED'};
+          components.storage = {state:'unknown', reason_code:'NOT_CHECKED'};
+        }
+        next_steps.push(step);
+      }
+      return reply(200, {as_of:new Date(now()).toISOString(), readiness, components, next_steps});
+    }
     if (path === '/auth/login') {
       const mission = url.search === '?next=missions';
       if (get && requireSession) return send(res, 200, loginPage(path + (mission ? '?next=missions' : '')), 'text/html; charset=utf-8');
@@ -80,8 +117,8 @@ export function createMock({deviceDispatch, deviceVerify, requireSession = false
       return res.end();
     }
     if (path === '/api/runtime/capabilities' && get) return send(res, 200, {profile: 'development',
-      swarm: {live_enabled: true, replay_enabled: true, default_mode: 'replay'}, model: {configured: true},
-      rag: {configured: true}, robot: {enabled: true}, authentication: {mode: requireSession ? 'session' : 'local_trusted'}});
+      swarm: {live_enabled: readinessFault !== 'LIVE_DISABLED', replay_enabled: true, default_mode: 'replay'}, model: {configured: true},
+      rag: {configured: true}, robot: {enabled: true}, authentication: {mode: operatorToken !== undefined ? 'token' : requireSession ? 'session' : 'local_trusted'}});
     if (get && ['/api/spatial/replay', '/api/spatial/replay/grid'].includes(path)) return serveSpatial(res, url, replay);
     if (path.startsWith('/api/knowledge/')) {
       check(hasAuthorization(), '维护知识需要操作席认证', 403);

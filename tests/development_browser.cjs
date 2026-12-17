@@ -69,6 +69,9 @@ async function run(mock) {
       assert.equal(web.getURL(),url+'/swarm.html?mode=live');
     }
     await win.loadURL(url+'/?dev=1#knowledge');
+    const status = await js("fetch('/api/runtime/status',{credentials:'same-origin',cache:'no-store'}).then(r=>r.json())");
+    assert.equal(status.readiness.ready, true);
+    assert.equal(status.components.model.reason_code, 'MOCK_MODEL');
     await wait("document.querySelector('.rag-managed summary')");
     await js("document.querySelector('.rag-managed summary').click()");
     await wait("document.querySelector('.rag-document summary')");

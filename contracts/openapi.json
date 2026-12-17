@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.10.4",
+    "version": "0.10.5",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -5062,6 +5062,254 @@
             }
           }
         }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": [
+          "Authentication and capabilities"
+        ],
+        "summary": "HTTP liveness",
+        "description": "No query parameters. No active external probes. Responses are not cacheable.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "public"
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": [
+          "Authentication and capabilities"
+        ],
+        "summary": "Local prerequisites for new Live sessions",
+        "description": "No query parameters. No active external probes. Responses are not cacheable.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          },
+          {
+            "LocalTrustedReferer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "LiveReady",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveReady"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "LiveNotReady",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveNotReady"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator"
+      }
+    },
+    "/api/runtime/status": {
+      "get": {
+        "operationId": "getRuntimeStatus",
+        "tags": [
+          "Authentication and capabilities"
+        ],
+        "summary": "Passive runtime snapshot and guidance",
+        "description": "No query parameters. No active external probes. Responses are not cacheable.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          },
+          {
+            "LocalTrustedReferer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "RuntimeStatus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeStatus"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RuntimeStatusError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeStatusError"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator"
       }
     }
   },
@@ -13924,6 +14172,281 @@
           "feedback",
           "returns"
         ]
+      },
+      "Health": {
+        "const": {
+          "status": "ok"
+        }
+      },
+      "LiveReady": {
+        "const": {
+          "scope": "live_intake",
+          "ready": true,
+          "reason_code": "OK"
+        }
+      },
+      "LiveNotReady": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "ready",
+          "reason_code"
+        ],
+        "properties": {
+          "scope": {
+            "const": "live_intake"
+          },
+          "ready": {
+            "const": false
+          },
+          "reason_code": {
+            "enum": [
+              "LIVE_DISABLED",
+              "DEPENDENCY_MISSING",
+              "MODEL_CONFIG_INVALID",
+              "MODEL_POLICY_DENIED",
+              "KNOWLEDGE_UNINITIALIZED",
+              "RUNTIME_NOT_CREATED",
+              "RUNTIME_CLOSED",
+              "STORAGE_UNAVAILABLE",
+              "CHECK_TIMEOUT",
+              "CHECK_FAILED"
+            ]
+          }
+        }
+      },
+      "LiveReadiness": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LiveReady"
+          },
+          {
+            "$ref": "#/components/schemas/LiveNotReady"
+          }
+        ]
+      },
+      "RuntimeComponent": {
+        "enum": [
+          {
+            "state": "ok",
+            "reason_code": "RUNTIME_ACTIVE"
+          },
+          {
+            "state": "disabled",
+            "reason_code": "LIVE_DISABLED"
+          },
+          {
+            "state": "unavailable",
+            "reason_code": "DEPENDENCY_MISSING"
+          },
+          {
+            "state": "unavailable",
+            "reason_code": "RUNTIME_NOT_CREATED"
+          },
+          {
+            "state": "unavailable",
+            "reason_code": "RUNTIME_CLOSED"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "NOT_CHECKED"
+          }
+        ]
+      },
+      "StorageComponent": {
+        "enum": [
+          {
+            "state": "ok",
+            "reason_code": "LOCAL_READ_OK"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "EVIDENCE_UNINITIALIZED"
+          },
+          {
+            "state": "unavailable",
+            "reason_code": "STORAGE_UNAVAILABLE"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "CHECK_TIMEOUT"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "NOT_CHECKED"
+          }
+        ]
+      },
+      "ModelComponent": {
+        "enum": [
+          {
+            "state": "unknown",
+            "configured": true,
+            "reason_code": "NO_RECENT_RESULT"
+          },
+          {
+            "state": "unknown",
+            "configured": true,
+            "reason_code": "MOCK_MODEL"
+          },
+          {
+            "state": "unknown",
+            "configured": true,
+            "reason_code": "MODEL_POLICY_DENIED"
+          },
+          {
+            "state": "unknown",
+            "configured": false,
+            "reason_code": "MODEL_CONFIG_INVALID"
+          },
+          {
+            "state": "unknown",
+            "configured": null,
+            "reason_code": "NOT_CHECKED"
+          }
+        ]
+      },
+      "KnowledgeComponent": {
+        "enum": [
+          {
+            "state": "ok",
+            "reason_code": "SCHEMA_READABLE"
+          },
+          {
+            "state": "degraded",
+            "reason_code": "NO_REVISIONS"
+          },
+          {
+            "state": "unavailable",
+            "reason_code": "KNOWLEDGE_UNINITIALIZED"
+          },
+          {
+            "state": "unavailable",
+            "reason_code": "STORAGE_UNAVAILABLE"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "CHECK_TIMEOUT"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "NOT_CHECKED"
+          }
+        ]
+      },
+      "RobotComponent": {
+        "enum": [
+          {
+            "state": "disabled",
+            "reason_code": "ROBOT_DISABLED"
+          },
+          {
+            "state": "unknown",
+            "reason_code": "ROBOT_UNKNOWN"
+          },
+          {
+            "state": "ok",
+            "reason_code": "FRAME_FRESH"
+          },
+          {
+            "state": "degraded",
+            "reason_code": "ROBOT_NOT_READY"
+          },
+          {
+            "state": "ok",
+            "reason_code": "MOCK_FRAME_FRESH"
+          },
+          {
+            "state": "degraded",
+            "reason_code": "MOCK_NOT_READY"
+          }
+        ]
+      },
+      "RuntimeStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "as_of",
+          "readiness",
+          "components",
+          "next_steps"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/LiveReadiness"
+          },
+          "components": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "runtime",
+              "storage",
+              "model",
+              "knowledge",
+              "robot"
+            ],
+            "properties": {
+              "runtime": {
+                "$ref": "#/components/schemas/RuntimeComponent"
+              },
+              "storage": {
+                "$ref": "#/components/schemas/StorageComponent"
+              },
+              "model": {
+                "$ref": "#/components/schemas/ModelComponent"
+              },
+              "knowledge": {
+                "$ref": "#/components/schemas/KnowledgeComponent"
+              },
+              "robot": {
+                "$ref": "#/components/schemas/RobotComponent"
+              }
+            }
+          },
+          "next_steps": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "readiness": {
+                  "properties": {
+                    "ready": {
+                      "const": false
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "next_steps": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "RuntimeStatusError": {
+        "const": {
+          "error": "运行状态暂不可用",
+          "code": "CHECK_FAILED"
+        }
       }
     }
   }

@@ -1,6 +1,6 @@
 # RoadWatch HTTP contracts
 
-[openapi.json](openapi.json) defines 55 HTTP operations in V0.10.2, including seven [simulated device interactions](devices.md). Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
+[openapi.json](openapi.json) defines 58 HTTP operations in V0.10.5, including [passive readiness](../docs/runtime-readiness.md), including seven [simulated device interactions](devices.md). Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
 
 | Scope | Meaning |
 |---|---|

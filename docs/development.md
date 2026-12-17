@@ -148,3 +148,7 @@ PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
 ## V0.10.3 设备操作
 
 参见[模拟设备演练](device-workspace.md)和[决策记录](adr/0103-device-workspace.md)。
+
+## Live 接单与运行状态
+
+参见[运行状态与接入指南](runtime-readiness.md)，包括三种认证、现场排障、离线冒烟和性能测量。

@@ -1271,5 +1271,167 @@
       "error": "assessment_blocked",
       "code": "assessment_blocked"
     }
+  },
+  {
+    "name": "Health",
+    "schema": "Health",
+    "value": {
+      "status": "ok"
+    },
+    "valid": true
+  },
+  {
+    "name": "LiveReady",
+    "schema": "LiveReady",
+    "value": {
+      "scope": "live_intake",
+      "ready": true,
+      "reason_code": "OK"
+    },
+    "valid": true
+  },
+  {
+    "name": "RuntimeStatusError",
+    "schema": "RuntimeStatusError",
+    "value": {
+      "error": "运行状态暂不可用",
+      "code": "CHECK_FAILED"
+    },
+    "valid": true
+  },
+  {
+    "name": "LIVE_DISABLED",
+    "schema": "LiveNotReady",
+    "value": {
+      "scope": "live_intake",
+      "ready": false,
+      "reason_code": "LIVE_DISABLED"
+    },
+    "valid": true
+  },
+  {
+    "name": "MODEL_POLICY_DENIED",
+    "schema": "LiveNotReady",
+    "value": {
+      "scope": "live_intake",
+      "ready": false,
+      "reason_code": "MODEL_POLICY_DENIED"
+    },
+    "valid": true
+  },
+  {
+    "name": "CHECK_TIMEOUT",
+    "schema": "LiveNotReady",
+    "value": {
+      "scope": "live_intake",
+      "ready": false,
+      "reason_code": "CHECK_TIMEOUT"
+    },
+    "valid": true
+  },
+  {
+    "name": "CHECK_FAILED",
+    "schema": "LiveNotReady",
+    "value": {
+      "scope": "live_intake",
+      "ready": false,
+      "reason_code": "CHECK_FAILED"
+    },
+    "valid": true
+  },
+  {
+    "name": "inconsistent readiness",
+    "schema": "LiveReadiness",
+    "value": {
+      "scope": "live_intake",
+      "ready": true,
+      "reason_code": "LIVE_DISABLED"
+    },
+    "valid": false
+  },
+  {
+    "name": "invalid state",
+    "schema": "StorageComponent",
+    "value": {
+      "state": "ok",
+      "reason_code": "STORAGE_UNAVAILABLE"
+    },
+    "valid": false
+  },
+  {
+    "name": "policy guidance",
+    "schema": "RuntimeStatus",
+    "value": {
+      "as_of": "2026-12-17T06:30:00.000Z",
+      "readiness": {
+        "scope": "live_intake",
+        "ready": false,
+        "reason_code": "MODEL_POLICY_DENIED"
+      },
+      "components": {
+        "runtime": {
+          "state": "ok",
+          "reason_code": "RUNTIME_ACTIVE"
+        },
+        "storage": {
+          "state": "ok",
+          "reason_code": "LOCAL_READ_OK"
+        },
+        "model": {
+          "state": "unknown",
+          "configured": true,
+          "reason_code": "MODEL_POLICY_DENIED"
+        },
+        "knowledge": {
+          "state": "ok",
+          "reason_code": "SCHEMA_READABLE"
+        },
+        "robot": {
+          "state": "disabled",
+          "reason_code": "ROBOT_DISABLED"
+        }
+      },
+      "next_steps": [
+        "请由部署管理员核对推理端点的信任绑定及证据传输授权。"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "missing guidance",
+    "schema": "RuntimeStatus",
+    "value": {
+      "as_of": "2026-12-17T06:30:00.000Z",
+      "readiness": {
+        "scope": "live_intake",
+        "ready": false,
+        "reason_code": "MODEL_POLICY_DENIED"
+      },
+      "components": {
+        "runtime": {
+          "state": "ok",
+          "reason_code": "RUNTIME_ACTIVE"
+        },
+        "storage": {
+          "state": "ok",
+          "reason_code": "LOCAL_READ_OK"
+        },
+        "model": {
+          "state": "unknown",
+          "configured": true,
+          "reason_code": "MODEL_POLICY_DENIED"
+        },
+        "knowledge": {
+          "state": "ok",
+          "reason_code": "SCHEMA_READABLE"
+        },
+        "robot": {
+          "state": "disabled",
+          "reason_code": "ROBOT_DISABLED"
+        }
+      },
+      "next_steps": []
+    },
+    "valid": false
   }
 ]

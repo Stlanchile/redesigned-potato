@@ -389,5 +389,26 @@
     "path": "/api/device-operations/{id}/reviews",
     "family": "Simulated device operations",
     "level": "consumer"
+  },
+  {
+    "operationId": "getHealth",
+    "method": "GET",
+    "path": "/api/health",
+    "family": "Authentication and capabilities",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getReadiness",
+    "method": "GET",
+    "path": "/api/ready",
+    "family": "Authentication and capabilities",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getRuntimeStatus",
+    "method": "GET",
+    "path": "/api/runtime/status",
+    "family": "Authentication and capabilities",
+    "level": "consumer"
   }
 ]

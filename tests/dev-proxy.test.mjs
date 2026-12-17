@@ -25,6 +25,7 @@ test('the development proxy admits only a session backend and preserves the brow
       Location: '/index.html#tunnel',
       'Set-Cookie': 'rw_session=fixture; HttpOnly; SameSite=Strict; Path=/',
     }).end();
+    if (req.url === '/api/ready') return res.writeHead(503, {'Cache-Control':'no-store'}).end();
     res.writeHead(404).end();
   });
   backend.listen(0, '127.0.0.1');
@@ -68,4 +69,9 @@ test('the development proxy admits only a session backend and preserves the brow
   assert.equal(forwarded.path, path);
   assert.equal(forwarded.headers.host, new URL(origin).host);
   assert.equal(forwarded.headers.origin, origin);
+  const ready = await fetch(origin + '/api/ready', {headers:{Origin:origin, Cookie:'rw_session=fixture'}});
+  assert.equal(ready.status, 503);
+  assert.equal(ready.headers.get('cache-control'), 'no-store');
+  assert.equal(requests.at(-1).headers.cookie, 'rw_session=fixture');
+  assert.equal(requests.at(-1).headers.authorization, undefined);
 });
