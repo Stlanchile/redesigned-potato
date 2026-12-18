@@ -1,105 +1,211 @@
-# 路域智巡 · 隧道巡检与联动 V0.6.0
+# RoadWatch · 路域智巡
 
-### V0.9.4 模块化开发
+**短隧道智能巡检与联动处置中台** · 主线版本 [V0.10.5](https://github.com/Stlanchile/redesigned-potato/pull/9)
 
-[独立工作树、开发模式与组合验证](docs/development.md) · [HTTP 契约与覆盖范围](contracts/README.md) · [模块与存储边界](docs/adr/094-modules.md) · [兼容性决策](docs/adr/094-contracts.md)
+RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记录关联起来。巡检员可以从异常点位上报事件，值班人员在同一事件下核对证据、审批工单、查看现场反馈。验收后，班组可以把审核过的经验带到下一次巡检。
 
-在干净工作树中运行 `npm --prefix frontend ci` 和 `npm --prefix frontend run dev:mock` 即可使用合成数据开发看板和 Swarm，无需启动 Python。运行 `npm --prefix frontend run test:mock` 验证模拟服务，运行 `npm --prefix frontend run test:contracts` 验证临时 Python 服务。
+[快速开始](#快速开始) · [演练路线](#演练路线) · [运行诊断](#运行诊断) · [接口与开发](#接口与开发) · [部署指南](docs/deployment.md)
 
-### 巡检任务与 Live Swarm V0.9.3
+![RoadWatch 协同工作台，左侧显示配电柜原图和隧道点位，右侧展示智能体协同研判过程](artifacts/swarm-spatial-map/map-agent-interaction.png)
 
-「巡检任务中心」支持计划、逐点观察、原图对照、事件上报、任务报告和跨任务复检。启动 Live 会话需要单独操作。手工巡检和报告可在关闭模型与摄像头时使用。任务覆盖、工单验收和现场隐患核实分别显示。升级前请阅读[任务接口、历史授权与一致性备份](docs/missions-v0.9.3.md)。
+*图为配电柜指示灯异常回放，使用演练数据。[查看模拟补证界面](docs/device-workspace/01-live.png) · [查看设备核验界面](docs/device-workspace/05-verified.png)*
 
-维护知识库支持本地分段检索、提取预览和版本审核。现场研判须逐项引用可用证据和已发布、适用的工程依据。方案、工单和报告可展开查看引用时的原文。管理员升级前请先阅读[资料治理、备份和恢复](docs/knowledge-v0.9.2.md)。
+## 快速开始
 
-Live 可为模拟事件绑定本地传感批次。智能体可核对原图、电气告警、环境与设备记录，冲突或缺少独立印证时转人工复核。默认关闭，运行 `.venv/bin/python -m roadwatch_diagnostics sensors` 可先做离线检查。[传感导入、研判演练与恢复](docs/sensors-v0.9.1.md)
+| 你的目标 | 运行方式 | 可以验证什么 |
+| --- | --- | --- |
+| 离线讲解巡检流程 | 用 Chrome 或 Edge 打开根目录的 `index.html`，保留同目录的 `assets/` | 三维巡检、出洞补传、联动推演和模拟工单。直接打开 `swarm.html` 可看回放 |
+| 体验交互和异常分支 | [前端模拟](#前端模拟) | 模拟抓拍、智能体补证、设备授权和回读。无需 Python、机器人或模型密钥 |
+| 联调前后端 | [本地联调](#本地联调) | 会话登录、任务和证据存储、模拟设备操作。默认关闭模型、相机和外部传输 |
+| 接入 TRON1 或模型服务 | [部署与配置](docs/deployment.md) · [实机交接](docs/tron1-v0.8.3.md) | 分别核验相机桥、证据上报、模型端点和传输授权 |
 
-Replay 的团山隧道 P04 局部巡检可切换示意图和栅格地图，按记录时间查看合成轨迹与证据。Live 仅为明确绑定本地导出的模拟事件提供空间快照，实机保留人工点位。运行 `.venv/bin/python -m roadwatch_diagnostics spatial` 可离线检查。[空间数据、试用与验收](docs/spatial-v0.9.0.md)
+以下命令从仓库根目录执行。两种开发模式任选一种，切换前用 Ctrl+C 停止旧服务。使用干净的工作树和独立的浏览器配置，避免不同端口共用登录 Cookie。
 
-智能体可按需查询巡检记录、同点位上报次数、网关缓存和工单状态。展开消息中的工具卡片可查看来源、原图、知识版本和失败原因。[工具注册与离线验收](docs/swarm-v0.8.4.md) · [TRON1 现场交接](docs/tron1-v0.8.3.md)
+### 前端模拟
 
-模型和向量服务支持独立诊断。使用固定夹具运行离线评测或经授权的真实端点评测，检查结构、证据引用、检索排名与人工交接。[模型接入与评测](docs/swarm-v0.8.2.md)
-
-单机展演和多席位部署使用服务端 Profile。配置可通过 `.venv/bin/python -m roadwatch_config check` 检查。[部署说明](docs/deployment.md) · [配置参考](docs/configuration.md)
-
-已上报的机器人证据事件可通过 `/swarm.html?mode=live` 进入 LangGraph 工作台。模型授权、知识索引、人工审批和断点恢复的配置见 [Live Swarm 启动与联调](docs/swarm-langgraph-v0.8.md)。
-
-### 两条演讲路线
-
-打开「巡检任务中心」，选择「施工隧道 · 离线巡检」或「吉坑隧道 · 车辆火灾」。选中后自动从机器人巡检播到反馈核验。上方五个阶段按钮可直接跳转，下方进度条、暂停、倍速和全屏控制适合讲解时使用。「全貌地图」可查看这条路线的设备位置及演练状态。
-
-施工演讲先展示机器人在洞内采集并保存记录，返抵洞口后才将批次送交中台。吉坑演讲展示在线值守机柜出动、途中上传和后续授权回读。吉坑路线是基于公开事故背景的假设推演。两条路线中的设备布置、演示测值、工作记录与岗位授权均为本地演练数据。
-
-联动处置的全线三维地图支持点选设备、切换图层、分区聚焦和沿线拖动。里程沿纵向布置，设备和断面按可读性放大。展开「按线路查找设备」也可用键盘选择。页面下方的岗位卡按演练步骤展示各智能体使用的输入、工具和回执。
-
-## 1. 快速运行
-
-直接使用 Chrome 或 Edge 打开 `index.html`，并保留同目录的 `assets/`。演练照片随目录读取，页面不依赖 CDN。浏览器若禁止本地文件存储，仍可体验当前会话，建议使用下面的本地服务方式。
-
-打开「联动处置」进入吉坑隧道车辆火灾场景。事故位置引用公开通报，节点布置、疏散路线、时间线和联动回执为演练配置。打开右上角「团山隧道巡检联动」可进入 K0+335 桥架接头案例。该演练以喻家湖路侧洞口为 K0+000，向团山路方向取 600 米。
-
-- [新华社报道的吉坑隧道事故地点](https://www.xinhuanet.com/20261205/aed67b22e7824ad484cea6699090f041/c.html)
-- [湖北交通职业技术学院校区地址](https://www.hbctc.edu.cn/)
-- [武汉城建集团东湖通道工程概况](https://www.whucg.cn/municipal-infrastructure/13034.html)
-- [中建三局团山隧道结构与车道说明](https://3bur.cscec.com/zgjzdsgcj/xwzx11/gskx11/201404/2699223.html)
-- [中国建筑业协会报道中的团山路与喻家湖路衔接](https://www.zgjzy.org.cn/menu21/newsDetail/6033.html)
-
-使用 Python 3.11+ 启动本地演示服务。
+项目验证环境使用 Node.js 26.2.0 和 npm 12.0.1。
 
 ```bash
-python server.py
+npm --prefix frontend ci --ignore-scripts --no-audit
+npm --prefix frontend run dev:mock -- --host 127.0.0.1 --port 5183 --strictPort
 ```
 
-浏览器打开 `http://127.0.0.1:8765/`。若操作端处于同一可信隔离局域网，按需指定 `--host 0.0.0.0`，从操作端打开工控机实际局域网地址。巡检任务、知识管理和 Live 接口需要认证。演练服务的其他接口和传输层仍需隔离，不应暴露公网。
+打开 [巡检任务中心](http://127.0.0.1:5183/index.html#tunnel) 或 [协同工作台](http://127.0.0.1:5183/swarm.html?mode=live)。右下角的「模拟数据」表示请求由本地模拟服务处理。即使地址含有 `mode=live`，也不会连接真实模型。重启服务后模拟接口数据重置。
 
-TRON1 接入默认关闭。实时视频配置和验收见 [机器人接入 V0.2](docs/robot-gateway-v0.2.md)。抓拍、原图持久化、证据登记和事件上报见 [巡检证据 V0.3](docs/inspection-evidence-v0.3.md)。
+### 本地联调
 
-[V0.9.3 隔离验证与升级检查](docs/baseline-v0.9.3.md)包含 Linux 依赖校验、离线回放和历史检查点恢复步骤。
-
-### Swarm 工作台前端开发
-
-Swarm 回放使用 React 19、Vite 和 Tailwind CSS 4，回放按钮使用 [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs)。安装 Node.js 22.12 或更新版本后，在仓库根目录运行：
+以下依赖锁适用于 Linux x86_64、CPython 3.11。Node.js 和 npm 版本同上。
 
 ```bash
-npm --prefix frontend ci
-npm --prefix frontend run build
-python3 server.py
+python3.11 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements-swarm-linux-cp311.txt
+npm --prefix frontend ci --ignore-scripts --no-audit
+.venv/bin/python -m scripts.isolated_dev dev --port 5184 --backend-port 8883 --simulate-devices
 ```
 
-打开 `http://127.0.0.1:8765/swarm.html` 查看构建结果。热更新使用本地资源。联调时执行 `.venv/bin/python -m scripts.isolated_dev dev --port 5173 --backend-port 8873`，通过前端的 `/auth/login` 登录。手动运行 `npm --prefix frontend run dev` 时必须显式指定会话后端地址 `ROADWATCH_SERVER_URL`。
+1. 打开 [本机登录页](http://127.0.0.1:5184/auth/login)，使用本工作树 `data/development/session` **第二行**的开发密码。请勿分享或提交该文件。
+2. 从同一端口进入 [任务中心](http://127.0.0.1:5184/index.html#tunnel) 或 [协同工作台](http://127.0.0.1:5184/swarm.html?mode=live)。首次打开「设备操作」时，服务会初始化一条独立的 `P04-SENSOR` 演练事件，手动选中它即可。
+3. 仅调试任务、知识库和回放时，可去掉 `--simulate-devices`。该参数只开启模拟设备，开发启动器仍会关闭服务端 Live 会话。
 
-未构建时，Python 仍会提供原有的 Swarm 回放；直接打开仓库根目录的 `swarm.html` 或 `index.html` 也可继续离线演示。
+开发数据保存在本工作树的 `data/development/`。需要启用服务端 Live 时，请按[配置参考](docs/configuration.md)和 [Live Swarm 联调指南](docs/swarm-langgraph-v0.8.md)单独部署，先运行 `.venv/bin/python -m roadwatch_config check` 核对配置。
+
+## 演练路线
+
+### 从机柜指示灯异常到回读核验
+
+使用**前端模拟**可以从头操作。演练时，先观察正常回读，再制造一次偏差。
+
+1. 在「巡检任务中心」新建演练任务，选中 `P04-SENSOR`，保存并启动。选择「机柜指示灯异常」，填写说明，依次点击「任务抓拍」「记录观察」「上报事件」。
+2. 从「关联事件与当前工单」进入「设备操作」。核对点位和原图，选择「正常回读」和「琥珀色」，创建提案并提交授权。人工授权后核对目标，确认下发。
+3. 查看[核验通过的操作时间线](docs/device-workspace/05-verified.png)。换成「状态偏差」再试一次，目标为琥珀色、回读为绿色时，应显示[核验未通过](docs/device-workspace/06-mismatch.png)。可以追加核查意见，系统会保留原始回读。
+
+**设备回读、工单验收和现场隐患核实分别记录。** 设备确认接收后仍需核对实际回读。结果未知或超时时保留锁定，人工核查不会解锁或重发。详见[模拟设备演练](docs/device-workspace.md)。
+
+### 从证据上报到下一次巡检
+
+服务端 Live 需要已上报的证据事件和单独启动的会话。四个角色通过 LangGraph 协作，操作席可以查看引用、补证并在关键步骤作出决定。
+
+| 角色 | 工作内容 | 人工参与 |
+| --- | --- | --- |
+| Sense · 感知 | 关联原图、任务点位和已绑定的传感记录 | 缺少原图时补拍或转人工复核 |
+| Analysis · 研判 | 检索适用的知识版本，引用证据生成方案 | 依据不足或证据冲突时复核，阻止缺乏依据的关联设备操作 |
+| Handle · 处置 | 跟踪工单审批、签收、反馈和验收 | 工单退回后重新抓拍，设备提案单独授权 |
+| Summarize · 复盘 | 验收后生成报告和待审经验 | 审核后，下一次同点位巡检可选择是否采纳建议 |
+
+Analysis 和 Summarize 调用配置的模型。任务登记和报告可在关闭模型、相机时使用。[联合演练指南](docs/incident-closed-loop.md)提供证据冲突、旧授权、工单退回和跨任务复用的离线验证步骤。
+
+### 离线汇报
+
+在「巡检任务中心」可播放施工隧道和吉坑隧道两条路线。需要逐步讲解时，在「联动处置」切换场景。
+
+| 场景 | 建议观察 |
+| --- | --- |
+| 施工隧道 · 离线巡检 | 洞内保存证据，出洞后补传，中台签收后再研判。可直接打开 `index.html#dispatch/offline/gas` |
+| 吉坑隧道 · 车辆火灾 | 在三维地图上查看火点、入口和横通道，跟随演练时间线核对各岗位回执 |
+| 常规照明线路故障 | 对照 A04 应急灯组的模拟请求、回执与地图状态 |
+| 团山隧道 · K0+335 | 对比实时回传和出洞补传，演练信息牌超时后的人工核验与复检 |
+
+吉坑场景参考公开事故背景。设备布置、演练测值、照片、通知和处置时间线均用于教学演示，不代表真实事故经过。静态演练不会向真实应急部门发送消息。TRON1 接入限于视频预览、状态读取和抓拍取证，模拟设备操作不会控制实机或现场设施。
+
+## 运行诊断
+
+先确认 HTTP 服务可达，再判断能否新建 Live 会话。使用上面的本地联调端口时，可运行 `curl -fsS http://127.0.0.1:8883/api/health`。
+
+| GET 接口 | 访问条件 | 如何解读 |
+| --- | --- | --- |
+| `/api/health` | 公开 | 返回 `{"status":"ok"}` 表示 HTTP 服务能响应 |
+| `/api/runtime/capabilities` | 公开 | 查看配置声明和认证模式 |
+| `/api/ready` | 操作席 | 200 表示可尝试新建 Live 会话。503 时查看首要阻塞原因 |
+| `/api/runtime/status` | 操作席 | 查看组件状态、原因码和处理建议 |
+
+遇到 403，先核对登录状态和请求来源。隔离开发环境返回 `LIVE_DISABLED` 符合预期，可切换到 Replay。就绪检查不会请求模型、抓拍或推进设备状态。实机和模型可用性需要分别验证。详见[运行状态与接入指南](docs/runtime-readiness.md)。
+
+## 接口与开发
+
+后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.10.5 的 [OpenAPI](contracts/openapi.json) 收录 58 个 HTTP 操作，具体测试范围见[契约说明](contracts/README.md)。
+
+| 开发方向 | 主要代码 | 文档 |
+| --- | --- | --- |
+| 看板与协同工作台 | [index.html](index.html) · [assets](assets/) · [frontend](frontend/) | [开发与代理](docs/development.md) · [模块边界](docs/adr/094-modules.md) |
+| 视频与原图证据 | [robot_gateway.py](robot_gateway.py) · [evidence_store.py](evidence_store.py) | [相机桥](docs/robot-gateway-v0.2.md) · [取证上报](docs/inspection-evidence-v0.3.md) |
+| 任务、空间与传感 | [roadwatch_missions](roadwatch_missions/) · [roadwatch_spatial](roadwatch_spatial/) · [roadwatch_sensors](roadwatch_sensors/) | [任务历史](docs/missions-v0.9.3.md) · [空间回放](docs/spatial-v0.9.0.md) · [传感批次](docs/sensors-v0.9.1.md) |
+| 智能体与知识检索 | [agent_runtime](agent_runtime/) · [incident_agents](incident_agents/) · [roadwatch_rag](roadwatch_rag/) | [运行时](docs/swarm-runtime-architecture.md) · [模型评测](docs/swarm-v0.8.2.md) · [工具](docs/swarm-v0.8.4.md) · [资料治理](docs/knowledge-v0.9.2.md) |
+| 设备与事件联动 | [roadwatch_devices](roadwatch_devices/) · [roadwatch_app](roadwatch_app/) | [设备契约](contracts/devices.md) · [跨模块约束](contracts/incident-closed-loop.md) · [回读核验](docs/adr/0102-execution-verification.md) |
 
 ### 维护知识库
 
-在项目 Python 3.11 虚拟环境中使用临时目录试用 12 份演练资料。以下示例适用于 development 配置，管理页面仅信任本机回环连接。退出子 shell 后恢复原配置。
+在干净的开发工作树中，使用临时 SQLite 数据库试用内置演练资料。以下命令依赖 SQLite FTS5，无需向量服务或模型密钥。先停止其他开发服务。
 
 ```bash
 (
+  set -e
+  export ROADWATCH_PROFILE=development
   export ROADWATCH_RAG_DB_PATH="$(mktemp -d)/knowledge.sqlite3"
   export ROADWATCH_SECURITY_MODE=local_trusted
   .venv/bin/python -m roadwatch_rag seed
   .venv/bin/python -m roadwatch_rag index
   .venv/bin/python -m roadwatch_rag search '配电柜红灯亮了，需要核对什么？' --demo
   .venv/bin/python -m roadwatch_diagnostics knowledge
-  .venv/bin/python server.py --host 127.0.0.1
+  .venv/bin/python server.py --host 127.0.0.1 --port 8765
 )
 ```
 
-打开「维护知识库」查看服务端资料、冲突和待审经验。下方本机演练区的计数和编辑仅保存在浏览器。SQLite FTS5 默认返回最多三条摘录，无需向量服务或密钥。演练资料不能用于现场研判。正式接入需完成[导入、审核、核验、发布与分项授权](docs/knowledge-v0.9.2.md)。
+从本机直连 [指挥中心](http://127.0.0.1:8765/)，打开「维护知识库」。浏览器演练区与服务端资料分开保存。演练资料不能用于现场研判。正式资料须经过核验、发布，向模型或向量服务传输前还需按版本和用途分别授权。
 
-## 2. 工作页面
+### 验证与协作
 
-| 页面 | 功能 |
-|---|---|
-| 指挥中心 | 左侧为事件统计、三个智能体、工单调度概要、折线图、雷达图与风险关注提示；右侧为实时检测事件流。「机器人实时感知」显示 TRON1 摄像头视频和链路状态，支持现场抓拍和证据上报 |
-| 巡检任务中心 | 支持按周、月、年对比与筛选指标。点击分区打开 WebGL 3D 窗口，切换剖切与洞内视角，查看部件、模拟温度和形变示意，并在部件侧栏对比异常图与复检图。支持 TRON1 实时预览与原有巡检演示入口。 |
-| 联动处置 | 吉坑隧道火灾、常规照明故障及施工隧道离线巡检。全线里程轴上可查看八条线性设施轨与点位。三维现场、演练影像、机器人本地缓存和中台智能体依演练阶段联动。 |
-| 事件处置 | 现场图像、延迟识别框、分阶段层叠动画、决策工作流、知识引用、历史关联、三个智能体的详细模拟研判摘要与工具记录、工单跳转 |
-| 消息中心 | 决策智能体生成的工单及联动通知台账；筛选、搜索、接收方、消息内容、关联事件、状态及时间线 |
-| 专属维护知识库 | 作业规程、设备知识、处置预案、历史案例、维护经验；分类搜索、审核、新增、人工知识编辑、历史版本及引用记录 |
+从完整 Git 历史创建独立工作树。安装联调依赖后，按[开发指南](docs/development.md)准备 Electron 45.7.0 的 Linux x64 压缩包，将 `ELECTRON_ARCHIVE` 设为它的绝对路径。
 
-## 3. 建议的展演路线
+```bash
+.venv/bin/python -m scripts.check --changed main --dry-run
+.venv/bin/python -m scripts.check --changed main
+.venv/bin/python -m scripts.check --all
+```
+
+[GitHub Actions](.github/workflows/roadwatch.yml) 分别运行后端、前端和集成检查，最后核对提交与前端构建摘要。离线测试使用合成数据和本地服务。商业模型、真实机器人、现场网络与生产授权需要单独验收。
+
+## 附录
+
+<details>
+<summary>图片上报和图表 API 示例</summary>
+
+受保护的写入需要操作席认证。下列图片示例用于兼容旧看板，持久化上报请走[证据登记流程](docs/inspection-evidence-v0.3.md)。
+
+### 图片上报 API
+
+`POST /api/events`，Content-Type: `application/json`。
+
+```json
+{
+  "source": "TRON1-01",
+  "location": "ST-01 · P03 排水设施",
+  "title": "新上报图片 · 待分析",
+  "image": "data:image/jpeg;base64,<完整图片Base64>"
+}
+```
+
+- `image` 为有效 JPEG、PNG 或 WebP data URL，解码后大小不超过 3,200,000 字节。
+- `source`、`location`、`title` 可省略，使用服务默认值。
+- 成功返回 HTTP 201，含 `id`、`status` 和 `mode`。
+- `GET /api/events` 同时返回持久化的巡检证据事件及旧图片接口最近 20 条进程内上报。页面按游标增量轮询。证据库不可读时，旧图片上报仍可查询。
+- `send_image.py` 为图像上传测试脚本。执行 `python send_image.py --help` 查看参数。
+- 真实上报图像仅登记证据和上报元数据，不自动伪造检测分类、模型置信度或风险等级。
+
+### 指挥中心图表 API
+
+`GET /api/charts` 返回 `{"revision": 0, "charts": {}}` 格式的快照。`charts` 存放已上传的数据，缺少的图表使用内置示例。通过本地服务打开指挥中心后，页面约每 2.5 秒读取一次。
+
+`POST /api/charts` 接收 `application/json`，成功返回 HTTP 200 和新快照。以下是更新请求体示例。
+
+```json
+{
+  "action": "update",
+  "revision": 0,
+  "charts": {
+    "day": {
+      "labels": ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "24:00"],
+      "inspections": [0, 4, 11, 18, 15, 22, 16],
+      "anomalies": [0, 1, 3, 5, 4, 8, 5]
+    },
+    "radar": {
+      "labels": ["识别质量", "证据完整", "任务完成", "处置及时", "经验沉淀", "风险关注"],
+      "current": [88, 83, 91, 78, 74, 80],
+      "previous": [72, 77, 82, 67, 58, 64]
+    }
+  }
+}
+```
+
+- `day` 和 `week` 分别对应折线图的“24小时”和“近7日”。各提交 7 个标签与两组整数，范围为 0–1,000,000。`radar` 提交 6 个标签与两组 0–100 的整数评分。标签最长 20 字符。
+- `"action": "update"`（默认）覆盖上传的整组图表数据，其他图表保留当前值。
+- `"action": "reset"` 清除当前图表上传数据，再应用本次提交的 `charts`。省略 `charts` 可恢复全部图表的内置示例。
+- `revision` 可填入上次读取的版本号。版本冲突返回 HTTP 409 和当前快照。加上 `"force": true` 可强制提交旧版本请求。省略 `revision` 时直接提交。
+- 无效图表返回 HTTP 400，整次请求不生效。上传状态在服务进程内共享，重启服务后恢复内置示例。页面上的“重置演示”处理浏览器本地数据，图表上传状态由 API 管理。
+
+</details>
+
+<details>
+<summary>离线讲解脚本、七类施工风险及场景来源</summary>
 
 ### 施工隧道离线巡检
 
@@ -120,6 +226,58 @@ python3 server.py
 | 撤离通道受阻 | 设备占位、通道位置与现场核验 | 清障、通道及接收侧核验、人员清点 |
 
 演练参考 [《隧道施工安全九条规定》](https://www.mem.gov.cn/gk/gwgg/xgxywj/jtys/201409/t20140924_234761.shtml)、[《公路隧道施工技术规范》](https://xxgk.mot.gov.cn/jigou/glj/202006/t20200623_3313246.html)、[公路水运工程重大事故隐患判定标准](https://xxgk.mot.gov.cn/2020/jigou/aqyzljlglj/202504/t20250421_4167302.html)和[关于进一步加强隧道施工安全工作的通知](https://www.mem.gov.cn/gk/zfxxgkpt/fdzdgknr/202609/t20260903_710301.shtml)。实际现场按项目专项方案及现场应急指挥处置。
+
+### 吉坑隧道车辆火灾与照明演练
+
+1. 打开「联动处置」。感知智能体自动接入证据，随后依次演练火情定位、入口禁入、对外通知、路径核验、分区引导、搜救和复通。可用上一步与下一步查阅状态，点击「回到自动值守」回到自动循环。
+2. 点智能体的工具卡查看调用输入、预案编号及输出。每轮调用完成时，线路从智能体流向对应地图区段。左侧「三维联动」自动切换监看、火点、洞口、烟区、横通道和复通镜头。放大 3D 后可手动走查。
+3. 切到「常规照明线路故障」。主回路故障经核验后，执行协调智能体请求本地控制器切换 A04 应急灯组。反馈核验智能体获得回执后，地图和 3D 才显示应急灯点亮。
+4. 预案库在本地匹配演练条件。流式输出、专家模型结果、现场授权、设备回执和第三方终端签收均由本地情景脚本驱动。
+5. 火灾场景按已确认阶段切换演练照片，也可从「全部阶段照片」直接查阅八张图。照明故障使用一张 A04 主灯熄灭画面。右侧执行记录在同一轮累计输出接力、核验范围、工具请求、模拟返回、研判摘要和下一步。
+
+### 团山隧道巡检联动
+
+1. 打开「联动处置」，右侧联动研判智能体自动值守。实时回传演练从正常画面自动演进到 K0+335 接头温升、冒烟和方案生成，镜头自动指向异常接头。出洞补传时，先按提示模拟机器人采集与上传，再核实当前画面，智能体随后自动研判。
+2. 通知电气值班人员核实带电情况及隔离范围，确认洞口指示灯、信息牌和对外通知方案。点击右侧联动对象可切换到洞内或洞口。可变信息牌超时后使用「人工核验」登记回读。
+3. 观察消防灾情受理与交通管理部门反馈，完成班组签收并回传复核图。回执齐备后确认恢复，等待设备状态回读。
+4. 班组回传复核照片后可查看烟雾消散效果。完成恢复、验收和经验审核，开启下一次巡检时检查是否带入柜号全景及信息牌状态核验要求。
+
+24H 值守是浏览器演练里的持续状态展示。智能体使用本地流式脚本输出证据与建议，并随设备和人员回执更新。
+既有团山隧道联动记录和已审核经验可继续查看。
+
+### 浏览器演练中的工单与知识复用
+
+1. 在「隧道总览」点击 P03，在 3D 窗口选择「D-03 右侧排水沟」。可拖动旋转、滚轮或双指缩放，拖动里程条沿区段移动。在洞内将焦点移到模型后可用方向键走查，点「定位」返回当前部件。对比异常图和复检图后，创建该点模拟事件。
+2. 在事件处置页启动协同处置，观察图像扫描动画、检测框随感知阶段出现、决策工作流逐节点点亮（维护知识库与历史记录汇聚到工程研判、任务编排、权限校验）、复盘智能体历史关联与经验预研。协同工作流支持展开长摘要，工具记录标签页展示分阶段模拟调用。
+3. 打开工单，查看现场位置、历史案例和往期模拟图片，点击「生成 AI 派工建议」。建议就绪后，在任务内容框内按 Tab 或点击「采用建议」。已有人工改动时可先看差异，再决定是否替换。确认接收方和任务正文后授权下发。
+4. 模拟接收方签收，填写回执并上传本地照片，也可选择「使用模拟照片」，再登记回执并验收。高关注事件在审批后同时向运维负责人生成模拟通知。
+5. 返回关联事件，观察工单及事件状态同步，复盘智能体根据工单内容、回执和历史记录生成候选经验。
+6. 在维护知识库点击「AI 辅助复盘」查看证据摘要和建议。人工审核通过后，点击「创建下一次同类巡检」。
+7. 新事件完成分析后，再生成派工建议。同一部件有匹配的已审核经验时，建议中会加入追加复检要求。采用并保留该要求、授权下发后，计入「已采纳工单」。
+8. 在新工单登记照片回执，验收时勾选查验追加动作。回到来源经验查看引用次数、已采纳工单、已验收证据和区域异常率趋势。
+
+消防队通信通知为独立模拟演练样本，不对应真实事故、火警或出动指令，不会向任何真实应急部门、团队或个人发送消息。
+
+- [新华社报道的吉坑隧道事故地点](https://www.xinhuanet.com/20261205/aed67b22e7824ad484cea6699090f041/c.html)
+- [湖北交通职业技术学院校区地址](https://www.hbctc.edu.cn/)
+- [武汉城建集团东湖通道工程概况](https://www.whucg.cn/municipal-infrastructure/13034.html)
+- [中建三局团山隧道结构与车道说明](https://3bur.cscec.com/zgjzdsgcj/xwzx11/gskx11/201404/2699223.html)
+- [中国建筑业协会报道中的团山路与喻家湖路衔接](https://www.zgjzy.org.cn/menu21/newsDetail/6033.html)
+
+</details>
+
+<details>
+<summary>演练照片与复检图对照</summary>
+
+演练影像使用 AI 生成。三维视图使用 Three.js（MIT 许可），浏览器没有启用 WebGL2 时可使用简化预览。
+
+| 点位 | 模拟异常图 | 模拟复检图 |
+|---|---|---|
+| P02 衬砌 | [细裂缝](assets/demo-evidence/crack-before.jpg) | [带尺复测](assets/demo-evidence/crack-after.jpg) |
+| P03 排水 | [墙脚积水](assets/demo-evidence/water-before.jpg) | [清理后复拍](assets/demo-evidence/water-after.jpg) |
+| P04 机电 | [柜组红灯](assets/demo-evidence/cabinet-before.jpg) | [复核后绿灯](assets/demo-evidence/cabinet-after.jpg) |
+
+</details>
 
 <details>
 <summary>演练影像生成提示词</summary>
@@ -219,130 +377,3 @@ python3 server.py
 > Use case photorealistic-natural. ONE landscape diptych for a Chinese road tunnel emergency operations DEMONSTRATION dashboard, explicitly invented location with no real signage. Exactly 50:50 vertical split with a clean straight seam and NO labels, letters, numbers, watermark, blood or people. Left half looks like a slightly elevated road-tunnel CCTV still, a heavy brown semi trailer in a highway tunnel with small fire near the trailer roof and a thick dark gray smoke layer starting to collect against the concrete roof, a white coach stopped behind at a safe enough visible distance, realistic physical detail and camera perspective. Right half looks like a daytime traffic management camera still outside a real-looking Chinese twin-bore mountain road tunnel, portal gantry with red X lane signals glowing and blank black amber electronic sign body, empty closed upstream lanes and forested slope. Both halves independently composed for cropping and UI thumbnails, restrained documentary industrial photography, no readable lettering.
 
 </details>
-
-### 吉坑隧道车辆火灾与照明演练
-
-1. 打开「联动处置」。感知智能体自动接入证据，随后依次演练火情定位、入口禁入、对外通知、路径核验、分区引导、搜救和复通。可用上一步与下一步查阅状态，点击「回到自动值守」回到自动循环。
-2. 点智能体的工具卡查看调用输入、预案编号及输出。每轮调用完成时，线路从智能体流向对应地图区段。左侧「三维联动」自动切换监看、火点、洞口、烟区、横通道和复通镜头。放大 3D 后可手动走查。
-3. 切到「常规照明线路故障」。主回路故障经核验后，执行协调智能体请求本地控制器切换 A04 应急灯组。反馈核验智能体获得回执后，地图和 3D 才显示应急灯点亮。
-4. 预案库在本地匹配演练条件。流式输出、专家模型结果、现场授权、设备回执和第三方终端签收均由本地情景脚本驱动。
-5. 火灾场景按已确认阶段切换演练照片，也可从「全部阶段照片」直接查阅八张图。照明故障使用一张 A04 主灯熄灭画面。右侧执行记录在同一轮累计输出接力、核验范围、工具请求、模拟返回、研判摘要和下一步。
-
-### 团山隧道巡检联动
-
-1. 打开「联动处置」，右侧联动研判智能体自动值守。实时回传演练从正常画面自动演进到 K0+335 接头温升、冒烟和方案生成，镜头自动指向异常接头。出洞补传时，先按提示模拟机器人采集与上传，再核实当前画面，智能体随后自动研判。
-2. 通知电气值班人员核实带电情况及隔离范围，确认洞口指示灯、信息牌和对外通知方案。点击右侧联动对象可切换到洞内或洞口。可变信息牌超时后使用「人工核验」登记回读。
-3. 观察消防灾情受理与交通管理部门反馈，完成班组签收并回传复核图。回执齐备后确认恢复，等待设备状态回读。
-4. 班组回传复核照片后可查看烟雾消散效果。完成恢复、验收和经验审核，开启下一次巡检时检查是否带入柜号全景及信息牌状态核验要求。
-
-24H 值守是浏览器演练里的持续状态展示。智能体使用本地流式脚本输出证据与建议，并随设备和人员回执更新。
-既有团山隧道联动记录和已审核经验可继续查看。
-
-### 原有巡检和知识复用
-
-1. 在「隧道总览」点击 P03，在 3D 窗口选择「D-03 右侧排水沟」。可拖动旋转、滚轮或双指缩放，拖动里程条沿区段移动。在洞内将焦点移到模型后可用方向键走查，点「定位」返回当前部件。对比异常图和复检图后，创建该点模拟事件。
-2. 在事件处置页启动协同处置，观察图像扫描动画、检测框随感知阶段出现、决策工作流逐节点点亮（维护知识库与历史记录汇聚到工程研判、任务编排、权限校验）、复盘智能体历史关联与经验预研。协同工作流支持展开长摘要，工具记录标签页展示分阶段模拟调用。
-3. 打开工单，查看现场位置、历史案例和往期模拟图片，点击「生成 AI 派工建议」。建议就绪后，在任务内容框内按 Tab 或点击「采用建议」。已有人工改动时可先看差异，再决定是否替换。确认接收方和任务正文后授权下发。
-4. 模拟接收方签收，填写回执并上传本地照片，也可选择「使用模拟照片」，再登记回执并验收。高关注事件在审批后同时向运维负责人生成模拟通知。
-5. 返回关联事件，观察工单及事件状态同步；复盘智能体根据工单内容、回执和历史记录生成候选经验。
-6. 在维护知识库点击「AI 辅助复盘」查看证据摘要和建议。人工审核通过后，点击「创建下一次同类巡检」。
-7. 新事件完成分析后，再生成派工建议。同一部件有匹配的已审核经验时，建议中会加入追加复检要求。采用并保留该要求、授权下发后，计入「已采纳工单」。
-8. 在新工单登记照片回执，验收时勾选查验追加动作。回到来源经验查看引用次数、已采纳工单、已验收证据和区域异常率趋势。
-
-消防队通信通知为独立模拟演练样本，不对应真实事故、火警或出动指令，不会向任何真实应急部门、团队或个人发送消息。
-
-## 4. 图片上报 API
-
-`POST /api/events`，Content-Type: `application/json`。
-
-```json
-{
-  "source": "TRON1-01",
-  "location": "ST-01 · P03 排水设施",
-  "title": "新上报图片 · 待分析",
-  "image": "data:image/jpeg;base64,<完整图片Base64>"
-}
-```
-
-- `image` 为有效 JPEG、PNG 或 WebP data URL，解码后大小不超过 3,200,000 字节。
-- `source`、`location`、`title` 可省略，使用服务默认值。
-- 成功返回 HTTP 201，含 `id`、`status` 和 `mode`。
-- `GET /api/events` 同时返回持久化的巡检证据事件及旧图片接口最近 20 条进程内上报。页面按游标增量轮询。证据库不可读时，旧图片上报仍可查询。
-- `send_image.py` 为图像上传测试脚本。执行 `python send_image.py --help` 查看参数。
-- 真实上报图像仅登记证据和上报元数据，不自动伪造检测分类、模型置信度或风险等级。
-
-### 指挥中心图表 API
-
-`GET /api/charts` 返回 `{"revision": 0, "charts": {}}` 格式的快照。`charts` 存放已上传的数据，缺少的图表使用内置示例。通过本地服务打开指挥中心后，页面约每 2.5 秒读取一次。
-
-`POST /api/charts` 接收 `application/json`，成功返回 HTTP 200 和新快照。将以下示例保存为 `charts.json` 后即可上传。
-
-```json
-{
-  "action": "update",
-  "revision": 0,
-  "charts": {
-    "day": {
-      "labels": ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "24:00"],
-      "inspections": [0, 4, 11, 18, 15, 22, 16],
-      "anomalies": [0, 1, 3, 5, 4, 8, 5]
-    },
-    "radar": {
-      "labels": ["识别质量", "证据完整", "任务完成", "处置及时", "经验沉淀", "风险关注"],
-      "current": [88, 83, 91, 78, 74, 80],
-      "previous": [72, 77, 82, 67, 58, 64]
-    }
-  }
-}
-```
-
-```bash
-curl -X POST http://127.0.0.1:8765/api/charts \
-  -H 'Content-Type: application/json' --data-binary @charts.json
-```
-
-- `day` 和 `week` 分别对应折线图的“24小时”和“近7日”。各提交 7 个标签与两组整数，范围为 0–1,000,000。`radar` 提交 6 个标签与两组 0–100 的整数评分。标签最长 20 字符。
-- `"action": "update"`（默认）覆盖上传的整组图表数据，其他图表保留当前值。
-- `"action": "reset"` 清除当前图表上传数据，再应用本次提交的 `charts`。省略 `charts` 可恢复全部图表的内置示例。
-- `revision` 可填入上次读取的版本号。版本冲突返回 HTTP 409 和当前快照。加上 `"force": true` 可强制提交旧版本请求。省略 `revision` 时直接提交。
-- 无效图表返回 HTTP 400，整次请求不生效。上传状态在服务进程内共享，重启服务后恢复内置示例。页面上的“重置演示”处理浏览器本地数据，图表上传状态由 API 管理。
-
-## 5. 数据及状态
-
-- 巡检原图和证据元数据保存在 `data/evidence` 或 `EVIDENCE_DATA_DIR`，证据与事件的关联在重启服务后仍可查询。
-- V0.4.3 沿用 V0.4.2 的浏览器存储，可继续查看同一个页面地址下已有的事件、工单、知识和照片回执。
-- 主工单为每事件一个，通知可额外关联事件。工单授权后才能进入签收状态；签收后可登记回执，必须有回执才能验收闭环。
-- 事件与主工单状态联动。复盘经验仅在已闭环且属于已知模拟场景时生成，防止从未知图片中虚构专业结论。
-- 决策时保留匹配知识的版本快照。审核后的知识按已知模拟场景类别匹配，并非真实 RAG 检索；预置历史案例单独用于历史关联分析。人工历史案例暂作为知识条目保存，不计入自动异常频次。
-- 每张工单可登记两张回执照片，支持 JPG、PNG、WebP，单张输入最多 12 MB。页面压缩照片后保存到当前浏览器。
-- 总览用 2026 年 12 月 7 日前的完整周期演示。异常率为异常巡检次数除以总巡检次数，周期变化百分比以上一期异常率计算。经验复用次数来自当前浏览器的演示记录。
-- 「重置演示」清除当前页面地址下的本地演示数据。服务端的证据事件和进程内旧上报记录可再次同步。
-
-## 6. 原型边界
-
-三智能体输出、检测样本、置信度、默认统计折线与雷达评分为演示数据；历史复盘采用同点位同类别历史记录及阈值规则，非真实预测模型。消息投递、团队签收、任务执行与审批均为本地模拟，不会调用真实通信或控制系统。图片上报和 TRON1 摄像头接入接口已实现。实际 LLM、专业视觉模型、向量检索、业务后台和多用户权限待开发。
-
-## 7. 动画及展示说明
-
-- 14 个阶段（感知 4、决策 6、复盘 4），总时长约 7 秒，决策阶段占用最多时间与空间。逐步输出为预先编写的演示摘要与模拟工具返回，不是真实 LLM 推理或内部思维链。
-- 感知智能体在第三步产生示例识别框与置信度；新上传图片没有真实模型结果，不产生标注。
-- 决策阶段匹配已审核知识、记录版本快照，工作流中的知识编号可以跳转独立维护知识库。工程工单含接收对象、复核事项及回执要求。
-- 完成后可展开三智能体的全部阶段摘要。待审批事件可重新分析；已有下发或验收的事件保持原有工单记录。
-- 支持浏览器减少动效设置；演示计时仍按阶段推进。
-- 派工建议与经验复盘在点击后逐段展示模拟专家摘要和建议。3D、现场样本、历史照片、模拟回执和传感器读数均为演示素材与数据。
-- 3D 使用内嵌的 Three.js（MIT 许可），断网可运行。浏览器未启用 WebGL2 时会显示简化预览，仍可点选部件和查看证据图。
-- 现场图和复检图由内置 ImageGen 生成。生成提示要求按同点位、同机位配对，参考竞赛 PPT 里的附属通道、衬砌表观和配电柜，分别模拟墙脚积水与清理、细裂缝与带尺度复测、柜组红灯与复核后绿灯。图片中避免人员、标识和可读编号，页面标注为 AI 模拟素材。
-
-| 点位 | 模拟异常图 | 模拟复检图 |
-|---|---|---|
-| P02 衬砌 | [细裂缝](assets/demo-evidence/crack-before.jpg) | [带尺复测](assets/demo-evidence/crack-after.jpg) |
-| P03 排水 | [墙脚积水](assets/demo-evidence/water-before.jpg) | [清理后复拍](assets/demo-evidence/water-after.jpg) |
-| P04 机电 | [柜组红灯](assets/demo-evidence/cabinet-before.jpg) | [复核后绿灯](assets/demo-evidence/cabinet-after.jpg) |
-
-## 8. 验证范围
-
-- 已在 Edge 文件模式验证日期切换、3D 定位、原有 14 步分析、派工建议与 Tab 采纳、照片回执、经验审核、下一轮复用和刷新后的存储恢复。
-- 已在本地 Python 服务验证页面响应与图片上报 API。演练中的传感器、模型和联动设备状态使用模拟数据。
-- 已在 Edge 验证 WebGL2 剖切旋转、洞内走查、里程跳转、温度及形变图层、异常与复检图切换，以及照片进入工单回执。另验证了 WebGL2 关闭时的简化预览。
-- V0.5 已验证实时回传、出洞补传、洞内与洞口状态联动、信息牌超时和人工核验、设备恢复、刷新续接以及下一轮任务经验带入。
-- V0.5.1 已验证实时场景无点击演进、接头烟雾动画、联动智能体自动研判、人工审批、刷新续接和出洞补传前的中台等待状态。
