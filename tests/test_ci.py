@@ -78,6 +78,72 @@ def sample_sdk():
                 node=node, browser=browser, suites=['tests/sdk_browser.cjs']*4)
 
 
+def sample_qol():
+    """Small independent positive control, with exact observations for every required section."""
+    def doctor(auth):
+        checks = ['platform', 'sdk', 'identity', 'runtime.health', 'runtime.capabilities', 'runtime.ready',
+                  'runtime.status', 'agents.list', 'agents.status']
+        reads = ['getHealth', 'getCapabilities', 'getReadiness', 'getRuntimeStatus', 'listAgents', 'getAgentTeamStatus']
+        return dict(exitCode=0, changed=False, deployment=dict(auth=auth, live=True, replay=True), roles=roles, team=empty, hardware='untested',
+                    sdkVersion=None if auth == 'session' else '0.10.8', components=dict(model={'state':'unknown'}),
+                    checks=[dict(name=name, state='passed', reason='OK' if i in (5, 6) else None)
+                            for i, name in enumerate(checks)],
+                    requests=[dict(operationId=op, attempt=1, status=200, requestId=f'{number:032x}', kind=None,
+                                   durationMs=1, code=None, recovery=None) for number, op in enumerate(reads)])
+
+    def lost(pending):
+        attempts = [dict(operationId=op, attempt=1, requestId=f'{i:032x}', status=200,
+                         kind=None, code=None, recovery=None)
+                    for i, op in enumerate(['getSwarmOverview', 'getSwarmSession', 'getSwarmStream'])]
+        reads = ['overview', 'session', 'stream']
+        if pending:
+            reads.insert(0, 'overview')
+            attempts.insert(0, dict(attempts[0], requestId='a'*32, status=503, kind='http',
+                                    code='STORAGE_BUSY', recovery='RETRY_LATER'))
+            attempts[1]['attempt'] = 2
+        return dict(lost=202, requestId=('c' if pending else 'd')*32, originalPosts=1, replayPosts=int(pending),
+                    reads=reads, attempts=attempts, checked='check_result' if pending else 'registered',
+                    sameBytes=True if pending else None, receipts=1)
+
+    sdk = sample_sdk()
+    roles = ['sense', 'analysis', 'handle', 'summarize']
+    empty = dict(sessions=0, pending=0)
+    data = dict(mode='--mock', sha256=sdk['sha256'], files=19,
+                completed=['documents', 'ide', 'diagnostics', 'manual', 'mock', 'mock-session',
+                           'launch', 'delivery', 'guards'])
+    data['documents'] = dict(guides=8, mapped=sorted(check.sdk.OPERATIONS), original=48)
+    data['ide'] = dict(typescript='5.9.3', negatives=24, browserEntry='浏览器同源', nodeEntry='Node 服务端',
+                       browser=dict(method='overview', completions=['overview'], hover='会话概览'),
+                       node=dict(method='ready', completions=['ready'], hover='接单'))
+    data['diagnostics'] = dict(normal=dict(code=0, reads=6), changed=dict(code=2, reads=6),
+        unavailable=dict(code=1, reads=6), denied=dict(code=3, reads=3), session=dict(code=3, reads=2),
+        active=dict(sessions=1, pending=1), business=dict(examples=3, requestsPerFailure=1, requestIds=[c*32 for c in 'abc']),
+        stop=dict(timeout=1, cancelled=130, closed=2), local=['missing-sdk', 'identity', 'exception'], knownCodes=29,
+        **{name:dict(code=1, reads=1) for name in ('html', 'invalid', 'missing', 'malformed')})
+    data['manual'] = dict(codes=[0, 2, 1, 3]*2, scenarios=['S05', 'S06', 'S06-race', 'S07', 'S07-pending', 'S07-quit'],
+                          states=['registered', 'stale', 'rejected', 'check_result'], refreshFailure='registered',
+                          handoffAfter='9223372036854775807', reopened='no-handle')
+    data['mock'] = dict(
+        S01=dict(code=0, statuses=[200]*6, roles=roles, team=empty, hardware='untested', model='unknown'),
+        S02=dict(code=2, statuses=[200, 200, 503, 200, 200, 503], reason='LIVE_DISABLED', team=None, replay=True),
+        S03=dict(code=1, statuses=[200, 200, 503, 503, 200, 503], reason='CHECK_FAILED', offline=[None], team=None),
+        S04=dict(denied=dict(code=3, last='AUTH_REQUIRED', statuses=[200, 200, 403]),
+                 origin=dict(code=3, last='ORIGIN_REJECTED', statuses=[200, 200, 403])),
+        S05=dict(connects=['21', '22'], sequences=['22', '23'], last='23', pageAfter='2', receipts=['request_review'],
+                 states=['loading', 'connecting', 'open', 'interrupted', 'connecting', 'recovered']),
+        S06=dict(stale='stale', stalePosts=0, racePosts=1, status=409, code='STALE_ACTION_CONTEXT', approvals=1),
+        S07=dict(proof=lost(False), pending=lost(True)))
+    data['mock-session'] = doctor('session')
+    data['launch'] = dict(browser=dict(engine='Electron 45.7.0', displayed=True, profile=True, existingService=True),
+                          mock=dict(port=5198, starts=2, auth='local_trusted', exit=130),
+                          failures=['invalid', 'duplicate', 'missing-browser', 'missing-npm', 'conflict', 'lock'])
+    data['delivery'] = dict(build='a'*16, sha256='b'*64, archiveBytes=50000, sample=sdk['sample'], sharedSession=True,
+                            packageSha256=sdk['sha256'], doctor=doctor('local_trusted'), firstTeamMs=500,
+                            phases=dict(receive=10, extract=20, verify=30, install=350, doctor=90))
+    data['guards'] = ['tamper', 'missing', 'extra', 'symlink', 'inside', 'traversal', 'existing', 'cleanup']
+    return data
+
+
 class Infrastructure(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -143,8 +209,16 @@ class Sample(unittest.TestCase):
             tests=83, passed=83, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
-        valid['checks'][3]['completion'] = dict(sdk=sample_sdk())
+        valid['checks'][3]['completion'] = dict(sdk=sample_sdk(), qol=sample_qol())
         check.validate(valid, checks, 'a'*64, False)
+        self.report.write_text(json.dumps(valid))
+        with patch.dict(os.environ, GITHUB_SHA='a'*64, GITHUB_OUTPUT=str(self.root / 'output'),
+                        GITHUB_STEP_SUMMARY=str(self.root / 'summary')):
+            ci_report.publish('frontend', self.report)
+        summary = (self.root / 'summary').read_text()
+        self.assertIn('QoL 9 checks', summary)
+        self.assertIn('first protected team read 500 ms', summary)
+        self.assertNotIn('requestId', summary)
         for changes in (dict(revision='c'*64), dict(dirty=True), dict(status='cancelled'),
                         dict(build_digest='b'*64+'\nother=value'), dict(checks=valid['checks'][:-1])):
             with self.assertRaises(ValueError):
@@ -240,7 +314,7 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=364, executed=364, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=374, executed=374, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
             (check.MOCK, 'node', dict(tests=83, passed=83, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
@@ -254,7 +328,7 @@ class Sample(unittest.TestCase):
 
     def test_sdk_gate_rejects_skips_missing_build_and_unverified_consumers(self):
         valid = sample_sdk()
-        check.validate_completion(check.sdk.MOCK, {'sdk': valid})
+        check.validate_completion(check.sdk.MOCK, {'sdk': valid, 'qol': sample_qol()})
         for change in (
             lambda s: s.pop('tests'), lambda s: s.pop('sample'), lambda s: s.update(types=None), lambda s: s.update(fresh=False),
             lambda s: s['tests'].update(skipped=1), lambda s: s['tests'].update(tests=0, passed=0),
@@ -273,9 +347,9 @@ class Sample(unittest.TestCase):
             bad = deepcopy(valid)
             change(bad)
             with self.assertRaises(ValueError):
-                check.validate_completion(check.sdk.MOCK, {'sdk': bad})
+                check.validate_completion(check.sdk.MOCK, {'sdk': bad, 'qol': sample_qol()})
         with self.assertRaises(ValueError):
-            check.validate_completion(check.sdk.INTEGRATION, {'sdk': valid})
+            check.validate_completion(check.sdk.INTEGRATION, {'sdk': valid, 'qol': sample_qol()})
         self.assertIn(check.sdk.MOCK, check.GROUPS['frontend'])
         self.assertIn(check.sdk.INTEGRATION, check.GROUPS['integration'])
         self.assertIn(check.sdk.INTEGRATION, check.commands(None, changed=False))
@@ -289,6 +363,112 @@ class Sample(unittest.TestCase):
                 os.environ, ELECTRON_ARCHIVE='fixture'):
             self.assertNotEqual(check.run([check.sdk.MOCK], False, self.report), 0)
         self.assertEqual(json.loads(self.report.read_text())['checks'][0]['status'], 'failed')
+
+    def test_receipt_check_requires_proof_for_every_overview_retry(self):
+        row = sample_qol()['mock']['S07']['pending']
+        verify = check.sdk.qol_verification.receipt_reads
+        verify(row, busy=False)
+        for change in (
+            lambda r: r['reads'].pop(0),
+            lambda r: r.update(reads=['session', 'overview', 'session', 'stream']),
+            lambda r: r['attempts'].pop(0),
+            lambda r: r['attempts'][0].update(status=200, code=None, recovery=None, kind=None),
+            lambda r: r['attempts'][0].update(code='SERVICE_UNAVAILABLE'),
+            lambda r: r['attempts'][0].update(recovery='MANUAL_REVIEW'),
+            lambda r: r['attempts'][0].update(kind='protocol'),
+            lambda r: r['attempts'][0].update(requestId='invalid'),
+            lambda r: r['attempts'][0].update(requestId=r['requestId']),
+            lambda r: r['attempts'][1].update(requestId=r['attempts'][0]['requestId']),
+            lambda r: r['attempts'][1].update(attempt=1),
+            lambda r: r['attempts'][2].update(operationId='postSwarmAction'),
+            lambda r: r['attempts'][-1].update(status=503),
+        ):
+            bad = deepcopy(row)
+            change(bad)
+            with self.assertRaises(ValueError):
+                verify(bad, busy=False)
+        def add_timeout(attempt):
+            row['reads'].insert(attempt - 1, 'overview')
+            row['attempts'].insert(attempt - 1, dict(row['attempts'][0], code='CHECK_TIMEOUT',
+                                                     requestId=f'{attempt + 10:032x}', attempt=attempt))
+            row['attempts'][attempt]['attempt'] = attempt + 1
+
+        add_timeout(2)
+        verify(row, busy=False)
+        add_timeout(3)
+        with self.assertRaises(ValueError):
+            verify(row, busy=False)
+
+    def test_qol_gate_rejects_missing_skipped_inconsistent_or_fabricated_evidence(self):
+        valid = sample_qol()
+        sdk = sample_sdk()
+        check.validate_completion(check.sdk.MOCK, dict(sdk=sdk, qol=valid))
+        for section in valid['completed']:
+            bad = deepcopy(valid)
+            bad.pop(section)
+            with self.subTest(section=section), self.assertRaises(ValueError):
+                check.validate_completion(check.sdk.MOCK, dict(sdk=sdk, qol=bad))
+        for change in (
+            lambda q: q['completed'].pop(),
+            lambda q: q.update(status='passed', skipped=1),
+            lambda q: q['ide'].update(skipped=1),
+            lambda q: q['launch']['mock'].update(status='cancelled'),
+            lambda q: q['mock']['S05'].update(cancelled=True),
+            lambda q: q['delivery']['doctor'].update(changed=True),
+            lambda q: q['mock-session']['checks'][6].update(reason='CHECK_FAILED'),
+            lambda q: q.update(sha256='e'*64),
+            lambda q: q['documents']['mapped'].pop(),
+            lambda q: q['mock'].pop('S06'),
+            lambda q: q['mock']['S04']['origin']['statuses'].append(200),
+            lambda q: q['mock']['S05'].update(sequences=['22', '24']),
+            lambda q: q['mock']['S06'].update(stalePosts=1),
+            lambda q: q['mock']['S07']['proof'].update(receipts=2),
+            lambda q: q['mock']['S07']['pending'].update(sameBytes=False),
+            lambda q: q['mock']['S07']['proof'].pop('attempts'),
+            lambda q: q['mock']['S07']['pending']['attempts'][0].update(code='CHECK_TIMEOUT'),
+            lambda q: q['mock-session']['checks'][5].update(state='skipped'),
+            lambda q: q['mock-session']['requests'].pop(),
+            lambda q: q['ide']['browser'].update(completions=[]),
+            lambda q: q['ide']['node'].update(hover='unverified'),
+            lambda q: q['diagnostics']['business'].update(requestsPerFailure=2),
+            lambda q: q['diagnostics']['business'].update(requestIds=['a'*32]*3),
+            lambda q: q['diagnostics']['stop'].update(cancelled=0),
+            lambda q: q['manual'].update(reopened='restored'),
+            lambda q: q['launch']['browser'].update(displayed=False),
+            lambda q: q['delivery'].update(packageSha256='b'*64),
+            lambda q: q['delivery'].update(sharedSession=False),
+            lambda q: q['delivery'].update(firstTeamMs=900000),
+            lambda q: q['delivery']['phases'].pop('install'),
+            lambda q: q['delivery']['doctor'].update(exitCode=False),
+            lambda q: q['delivery']['doctor']['requests'][-1].update(status=503),
+            lambda q: q['guards'].pop(),
+        ):
+            bad = deepcopy(valid)
+            change(bad)
+            with self.assertRaises(ValueError):
+                check.validate_completion(check.sdk.MOCK, dict(sdk=sdk, qol=bad))
+        for bad in ({}, {'status':'passed'}, valid | {'mode':'--integration'}):
+            with self.assertRaises(ValueError):
+                check.validate_completion(check.sdk.MOCK, dict(sdk=sdk, qol=bad))
+
+    def test_qol_gate_reopens_each_file_and_archive(self):
+        record = sample_qol()
+        read = check.sdk.qol_verification.completion
+        (self.root / 'qol.json').write_text(json.dumps(record))
+        (self.root / 'qol').mkdir()
+        with self.assertRaises(FileNotFoundError):
+            read(self.root, '--mock')
+        for key in record['completed']:
+            (self.root / 'qol' / (key + '.json')).write_text(json.dumps(record[key]))
+        (self.root / 'qol/launcher.json').write_text(json.dumps(record['launch']))
+        (self.root / 'browser').mkdir()
+        (self.root / 'browser/mock-doctor.json').write_text(json.dumps(record['mock-session']))
+        (self.root / 'delivery').mkdir(mode=0o700)
+        with self.assertRaises(FileNotFoundError):
+            read(self.root, '--mock')
+        (self.root / 'qol/diagnostics.json').write_text('{"status":"passed"}')
+        with self.assertRaisesRegex(ValueError, 'diagnostics'):
+            read(self.root, '--mock')
 
     def test_exact_http_counts(self):
         for command, key in ((check.MOCK_CONTRACTS, 'mock'), (check.CONTRACTS, 'proxy')):
@@ -352,7 +532,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=364, executed=364, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=374, executed=374, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))

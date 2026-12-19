@@ -3,17 +3,32 @@
 import argparse
 from contextlib import ExitStack
 import fcntl
+from http.client import HTTPConnection, HTTPException
+import json
 import os
 from pathlib import Path
 import secrets
-from selectors import DefaultSelector, EVENT_READ
+import shutil
 import signal
 import socket
 import subprocess
+import sys
+from threading import Timer
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = '127.0.0.1'
+
+
+class LaunchError(ValueError):
+    """Only fixed local guidance and validated port numbers may be displayed."""
+
+
+class Arguments(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse can echo an untrusted argument (including a misplaced secret).
+        self.print_usage(sys.stderr)
+        self.exit(2, '参数错误。请查看 --help，核对模式、认证和 1 至 65535 的端口。\n')
 
 
 def local_path(root, *parts):
@@ -85,7 +100,6 @@ def backend_env(root, state, env, mode):
             ROADWATCH_SECURITY_LOGIN_PASSWORD=password,
             ROADWATCH_SECURITY_SECURE_COOKIE='false',
         )
-        print(f'Development login password is on line 2 of {credentials.relative_to(root)}.', flush=True)
     return env | settings | paths
 
 
@@ -95,14 +109,14 @@ def owner_only(path, flags):
 
 def assert_available(ports):
     if len(ports) != len(set(ports)):
-        raise ValueError('The frontend and backend need distinct ports')
+        raise LaunchError('前后端端口必须不同，请修改 --backend-port。')
     for port in ports:
         with socket.socket() as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind((HOST, port))
             except OSError as error:
-                raise ValueError(f'{HOST}:{port} is already in use or unavailable') from error
+                raise LaunchError(f'{HOST}:{port} 已占用或不可用，请选择空闲端口。') from error
 
 
 def port_number(value):
@@ -125,71 +139,179 @@ def stop(child):
         child.wait()
 
 
-def start(stack, command, env, *, stdout=None):
-    child = subprocess.Popen(command, cwd=ROOT, env=env, stdout=stdout, start_new_session=True)
+def start(stack, command, env):
+    # The launcher owns the public summary. Do not leave unconsumed pipes or
+    # relay child banners, request logs and arbitrary dependency errors.
+    child = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
     stack.callback(stop, child)
     return child
 
 
-def wait_for_backend(child, port):
-    expected = f'http://{HOST}:{port}/'.encode()
-    with DefaultSelector() as ready, child.stdout:
-        ready.register(child.stdout, EVENT_READ)
-        if ready.select(timeout=10):
-            output = child.stdout.readline()
-            if expected in output and child.poll() is None:
-                print(output.decode().strip(), flush=True)
-                return
-    raise ValueError(f'Backend did not start on {HOST}:{port}')
+def public_get(port, path, deadline):
+    """Use a fixed loopback connection without proxies, credentials or redirects."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError
+    # Socket timeouts only bound individual reads. A broken proxy can send
+    # partial headers forever, so also enforce the overall startup deadline.
+    def expire(sock):
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # The response may have just closed the socket.
+
+    connection = HTTPConnection(HOST, port, timeout=min(1, left))
+    timer = None
+    try:
+        connection.request('GET', path)
+        timer = Timer(max(0, deadline - time.monotonic()), expire, (connection.sock,))
+        timer.daemon = True
+        timer.start()
+        response = connection.getresponse()
+        mime = response.headers.get_content_type()
+        if response.status != 200:
+            raise ValueError
+        if path.startswith('/api/'):
+            if mime != 'application/json':
+                raise ValueError
+            body = response.read(65537)
+            if len(body) > 65536 or time.monotonic() >= deadline:
+                raise ValueError
+            return json.loads(body)
+        if (mime != 'text/html' or b'<html' not in response.read(4 * 1024 * 1024).lower()
+                or time.monotonic() >= deadline):
+            raise ValueError
+    finally:
+        if timer is not None:
+            timer.cancel()
+        connection.close()
+
+
+def alive(children):
+    for child in children:
+        status = child.poll()
+        if status is not None:
+            raise LaunchError(f'子进程提前退出（{status}）。请核对锁定依赖、端口和本工作树的开发配置。')
+
+
+def wait_http(children, port, auth, *, mock=False, swarm=False, timeout=15):
+    deadline = time.monotonic() + timeout
+    pages = ['/index.html']
+    if auth == 'session':
+        pages.append('/auth/login')
+    if swarm:
+        pages.append('/swarm.html?mode=replay')
+    while time.monotonic() < deadline:
+        alive(children)
+        try:
+            if public_get(port, '/api/health', deadline) != {'status': 'ok'}:
+                raise ValueError
+            caps = public_get(port, '/api/runtime/capabilities', deadline)
+            if (caps['profile'] != 'development' or caps['authentication']['mode'] != auth
+                    or caps['swarm']['live_enabled'] is not mock):
+                raise LaunchError('服务声明与启动模式不符，请检查端口和代理目标。')
+            for path in pages:
+                public_get(port, path, deadline)
+        except LaunchError:
+            raise
+        except (OSError, HTTPException, ValueError, TypeError, KeyError):
+            time.sleep(0.05)
+            continue
+        alive(children)
+        return pages
+    alive(children)
+    raise LaunchError(f'{HOST}:{port} 启动超时。请核对依赖、服务监听和公开 HTTP 入口。')
+
+
+def browser(args, state, env):
+    if not shutil.which(args.executable, path=env['PATH']):
+        raise LaunchError('未找到浏览器。请用 --executable 指定本机可执行的 Chromium 浏览器。')
+    url = f'http://{HOST}:{args.port}/'
+    profile = local_path(state, 'browser')
+    command = [args.executable, '--user-data-dir=' + str(profile), '--no-first-run', url]
+    for name in ('DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XAUTHORITY'):
+        if value := os.environ.get(name):
+            env[name] = value
+    print(f'正在启动浏览器，目标 {url}，独立配置 {profile.relative_to(ROOT)}。', flush=True)
+    with ExitStack() as stack:
+        child = start(stack, command, env)
+        try:
+            status = child.wait(timeout=0.3)
+        except subprocess.TimeoutExpired:
+            try:
+                reachable = public_get(args.port, '/api/health', time.monotonic() + 1) == {'status': 'ok'}
+            except (OSError, HTTPException, ValueError):
+                reachable = False
+            if child.poll() is None:
+                http = '目标 HTTP 可达' if reachable else '目标 HTTP 未确认，请另行启动服务'
+                print(f'浏览器进程已启动。{http}。请在窗口核对页面，关闭窗口或按 Ctrl+C 退出。', flush=True)
+            status = child.wait()
+        if status:
+            raise LaunchError(f'浏览器退出（{status}）。请检查图形环境、独立配置及可执行文件。')
+        print('浏览器命令已正常返回。未启动或授权任何后端服务。', flush=True)
+        return 0
 
 
 def run(args, state):
     env = clean_env(local_path(state, 'home'))
     if args.command == 'browser':
-        browser = [args.executable, '--user-data-dir=' + str(local_path(state, 'browser')),
-                   '--no-first-run', f'http://{HOST}:{args.port}/']
-        for name in ('DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XAUTHORITY'):
-            if value := os.environ.get(name):
-                env[name] = value
-        return subprocess.call(browser, cwd=ROOT, env=env)
+        return browser(args, state, env)
 
-    ports = [args.port]
-    if args.command == 'dev':
-        ports.append(args.backend_port)
+    dev = args.command == 'dev'
+    mock = args.command == 'mock'
+    ports = [args.port, args.backend_port] if dev else [args.port]
     with ExitStack() as stack:
         lock = stack.enter_context(local_path(state, 'launch.lock').open('a'))
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise ValueError('A development launcher is already running in this worktree') from None
+            raise LaunchError('本工作树已有启动器。请先在原终端按 Ctrl+C，勿删除锁文件。') from None
         assert_available(ports)
+        if (mock or dev) and (not shutil.which('npm', path=env['PATH'])
+                              or not (ROOT / 'frontend/node_modules/.bin/vite').is_file()):
+            raise LaunchError('缺少 npm 或 Vite。请核对 Node 版本并运行 npm --prefix frontend ci --ignore-scripts。')
+        print(f'正在启动 {args.command}，检查子进程与公开入口…', flush=True)
         children = []
-        if args.command in ('dev', 'backend'):
+        auth = 'local_trusted' if mock else 'session' if dev else args.auth
+        if not mock:
             python = ROOT / '.venv/bin/python'
             if not python.is_file():
-                raise ValueError('Create this worktree’s .venv and install the locked Python dependencies')
-            port = args.backend_port if args.command == 'dev' else args.port
-            mode = args.auth if args.command == 'backend' else 'session'
+                raise LaunchError('缺少 Python 依赖。请按开发指南创建本工作树的 .venv 并安装锁定依赖。')
+            port = args.backend_port if dev else args.port
             command = [str(python), 'server.py', '--port', str(port)]
-            settings = backend_env(ROOT, state, env, mode)
+            settings = backend_env(ROOT, state, env, auth)
             if args.simulate_devices:
                 command.append('--simulate-devices')
                 settings['ROADWATCH_EVIDENCE_DATA_DIR'] = str(local_path(state, 'device-exercise'))
-            backend = start(stack, command, settings,
-                            stdout=subprocess.PIPE if args.command == 'dev' else None)
-            children.append(backend)
-            if args.command == 'dev':
-                wait_for_backend(backend, port)
-                env['ROADWATCH_SERVER_URL'] = f'http://{HOST}:{port}'
-        if args.command in ('mock', 'dev'):
-            script = 'dev:mock' if args.command == 'mock' else 'dev'
+            children.append(start(stack, command, settings))
+            built = (ROOT / 'frontend/dist/swarm.html').is_file()
+            pages = wait_http(children, port, auth, swarm=built and not dev)
+            env['ROADWATCH_SERVER_URL'] = f'http://{HOST}:{port}'
+        if mock or dev:
+            script = 'dev:mock' if mock else 'dev'
             command = ['npm', '--prefix', 'frontend', 'run', script, '--',
                        '--host', HOST, '--port', str(args.port), '--strictPort']
             children.append(start(stack, command, env))
+            pages = wait_http(children, args.port, auth, mock=mock, swarm=True)
+
+        entry = f'http://{HOST}:{args.port}'
+        alive(children)
+        if not mock:
+            print(f'RoadWatch Demo: http://{HOST}:{port}/')
+        source = 'Node Mock · 模拟身份' if mock else 'Vite 前端代理至同工作树 Python' if dev else 'Python 直连'
+        print(f'{source} · HTTP 可达 · 认证 {auth}')
+        print('页面', ' '.join(entry + path for path in pages))
+        print(f'公开 API {entry}/api/health 和 {entry}/api/runtime/capabilities')
+        if auth == 'session':
+            print(f'请在同源 /auth/login 登录，开发密码请读取 {(state / "session").relative_to(ROOT)} 第二行。')
+        if args.command == 'backend' and not built:
+            print('未检测到前端构建。需要 React 工作台时先运行 npm --prefix frontend run build。')
+        devices = '模拟设备' if mock or args.simulate_devices else '设备模拟关闭'
+        live = '模拟 Live，接单条件请由操作席核对 /api/ready' if mock else 'Live 关闭，使用回放'
+        print(f'{devices} · {live} · 未探测外部模型与实机。按 Ctrl+C 停止本次服务。', flush=True)
         while True:
-            for child in children:
-                if (status := child.poll()) is not None:
-                    return status if status >= 0 else 128 - status
+            alive(children)
             time.sleep(0.2)
 
 
@@ -197,8 +319,8 @@ def terminate(signum, _frame):
     raise SystemExit(128 + signum)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, state=None):
+    parser = Arguments(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     for command in ('mock', 'dev', 'backend', 'browser'):
         scope = commands.add_parser(command)
@@ -215,11 +337,15 @@ def main():
     signal.signal(signal.SIGTERM, terminate)
     try:
         check_checkout(ROOT)
-        state = local_path(ROOT, 'data', 'development')
-        return run(args, state)
-    except (OSError, ValueError) as error:
-        parser.error(str(error))
+        return run(args, state or local_path(ROOT, 'data', 'development'))
+    except LaunchError as error:
+        print(error, file=sys.stderr)
+        return 2
+    except (OSError, ValueError):
+        print('启动失败。请检查工作树隔离、文件权限、开发凭据格式与依赖。', file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
+        print('已取消，已停止本次启动的进程。', flush=True)
         return 130
 
 

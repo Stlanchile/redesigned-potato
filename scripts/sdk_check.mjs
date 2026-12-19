@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {buildBrowser,checkBrowser} from '../tests/sdk/browser.mjs';
 import {examples} from '../tests/sdk/examples.mjs';
+import {verifyQol} from '../tests/sdk/qol.mjs';
 import {exerciseNode,host} from '../tests/sdk/hosts.mjs';
 import {command,install,pack,save,types} from '../tests/sdk/package.mjs';
 
@@ -66,6 +67,7 @@ async function run() {
   const injected=JSON.parse(readFileSync(join(directory,'injected.json'),'utf8'));
   const report={mode,injected,sha256:artifact.sha256,files:artifact.files.length,size,
     fresh:true,installed:true,types:compiler,tests:artifact.tests,firstReadMs,node,browser,suites,sample};
+  await verifyQol(directory,consumer,artifact,providers,mode,helper?{...env,RW_ELECTRON_HELPER:helper}:env);
   save(join(directory,'sdk.json'),report);
   console.log('SDK acceptance passed',mode,report.sha256,size.gzip,'bytes gzip');
 }

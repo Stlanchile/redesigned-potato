@@ -10,11 +10,12 @@ import {host} from './hosts.mjs';
 
 // Drive the public CLI with explicit synthetic operator input. In particular,
 // rendering and inspecting must not implicitly send a decision.
-export async function examples(cwd) {
-  cpSync('docs/sdk-examples',join(cwd,'examples'),{recursive:true});
-  const service=await host('mock','token');
-  const setup=fixtures(service.url,{Authorization:'Bearer '+service.token});
-  const env={PATH:process.env.PATH,RW_SDK_URL:service.url,RW_SDK_AUTH:'token',RW_SDK_TOKEN:service.token};
+export async function examples(cwd, {archiveService} = {}) {
+  if (!archiveService) cpSync('docs/sdk-examples',join(cwd,'examples'),{recursive:true});
+  const service=archiveService ?? await host('mock','token');
+  const setup=fixtures(service.url, service.token ? {Authorization:'Bearer '+service.token} : {Origin:service.url});
+  const env={PATH:process.env.PATH, RW_SDK_URL:service.url, ...(service.token
+    ? {RW_SDK_AUTH:'token', RW_SDK_TOKEN:service.token} : {RW_SDK_AUTH:'local_trusted'})};
   const cli=(name,...args)=>promisify(execFile)(process.execPath,['examples/'+name+'.mjs',...args],{cwd,env,timeout:10000});
   let worker, timer;
   try {
@@ -42,6 +43,11 @@ export async function examples(cwd) {
     const initial=await answer('命令 > ','page');
     const sid=initial.match(/SWARM-[0-9a-f]{32}/)?.[0];
     assert(sid);
+    if (archiveService) {
+      const active=await cli('dashboard');
+      assert(active.stdout.includes(sid) && active.stdout.includes(seed.incident));
+      assert.match(active.stdout,/本实例会话 1/);
+    }
     const assistant=await cli('assistant',sid);
     assert.match(assistant.stdout,/下一步 operator/);
     let registered=0;
@@ -71,6 +77,6 @@ export async function examples(cwd) {
       worker.kill();
       await stopped;
     }
-    await service.close();
+    if (!archiveService) await service.close();
   }
 }

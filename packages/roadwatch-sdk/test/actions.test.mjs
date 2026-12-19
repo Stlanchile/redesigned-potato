@@ -17,9 +17,9 @@ function decisionView(action) {
     next_step:{owner:'operator',label:'核对',required_inputs:{[action]:inputs}}};
 }
 
-function proof(id, action=fields.action, seq=72, extra={}) {
+function proof(id, action=fields.action, seq=72, extra={}, updateAction=action) {
   return frame(seq,{type:'approval.received',payload:{action_id:'server',client_action_id:id,action,
-    note:'private',update:{order_id:null,action,actor:'操作席',at:view.as_of,note:'private',fixture:true,evidence_refs:[]}},
+    note:'private',update:{order_id:null,action:updateAction,actor:'操作席',at:view.as_of,note:'private',fixture:true,evidence_refs:[]}},
     ...extra});
 }
 
@@ -146,9 +146,12 @@ async function lost(makeStream, post=()=>reply('{"truncated":',202)) {
 }
 
 test('T13 wrong action, client ID, session, incident, ID, sequence and incomplete events are never proof', async()=>{
+  const foreign='SWARM-'+'2'.repeat(32);
   for (const generate of [()=>proof('another'),id=>proof(id,'reassess'),id=>proof(id,fields.action,73),
     id=>proof(id,fields.action,72,{event_id:sid+'/99'}),id=>proof(id,fields.action,72,{incident_id:'EVT-API-'+'F'.repeat(12)}),
     id=>proof(id,fields.action,72,{session_id:'SWARM-'+'1'.repeat(32)}),id=>proof(id).slice(0,-2),
+    id=>proof(id,fields.action,72,{session_id:foreign,event_id:foreign+'/72'}),
+    id=>proof(id,fields.action,72,{},'reassess'),
     id=>frame(72)+proof(id),id=>proof(id,fields.action,72,{type:'some.other.event'}),
     id=>frame(72,{type:'approval.received',payload:{action:fields.action,client_action_id:id}})]) {
     const {rw,writes,submission}=await lost(id=>stream(generate(id)));

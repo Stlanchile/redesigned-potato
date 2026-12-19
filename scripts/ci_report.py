@@ -27,6 +27,10 @@ def publish(group, path):
                 sdk = proof['sdk']
                 print(f"  - SDK {sdk['tests']['passed']} tests, {sdk['size']['gzip']} bytes gzip, "
                       f"{len(sdk['browser'])} sandbox sessions, SHA-256 `{sdk['sha256']}`", file=summary)
+                delivery = proof['qol']['delivery']
+                print(f"  - QoL {len(proof['qol']['completed'])} checks, build `{delivery['build']}`, "
+                      f"first protected team read {delivery['firstTeamMs']} ms, "
+                      f"archive SHA-256 `{delivery['sha256']}`", file=summary)
             for key in ('python', 'node', 'mock', 'proxy', 'cases', 'citations', 'invalid', 'recovery', 'browser'):
                 if key in proof:
                     count = proof[key]

@@ -29,6 +29,22 @@ await rw.swarm.timeline(sid,{limit:101});
 createRoadWatch({auth:'token',token:'test'});
 // @ts-expect-error node needs a trusted base and token
 nodeClient({auth:'token'});
+// @ts-expect-error even a predeclared options object may not carry a browser token
+createRoadWatch(serviceOptions);
+// @ts-expect-error no token on browser session
+createRoadWatch({auth:'session',token:'forbidden'});
+// @ts-expect-error a Node token requires a value in addition to a base URL
+nodeClient({auth:'token',baseURL:'https://example.invalid'});
+// @ts-expect-error local trust cannot carry a token
+nodeClient({auth:'local_trusted',baseURL:'http://127.0.0.1',token:'forbidden'});
+// @ts-expect-error browser session is not a Node authentication mode
+nodeClient({auth:'session',baseURL:'https://example.invalid'});
+const page = await service.swarm.timeline(sid, {after:'9007199254740993',limit:1});
+const next: bigint = page.next_after;
+// @ts-expect-error do not narrow a lossless sequence to number
+const rounded: number = next;
+// @ts-expect-error fractional limits are invalid
+await service.swarm.timeline(sid, {limit:1.5});
 const decision = await rw.actions.inspect(sid);
 if (decision && decision.pending_action.actions.includes('approve')) {
   // @ts-expect-error immutable basis
@@ -44,10 +60,22 @@ if (decision && decision.pending_action.actions.includes('approve')) {
   if (result.state === 'check_result') {
     const e: RoadWatchError = result.error;
     console.log(e.kind, result.submission.id);
-    await rw.actions.check(result.submission);
+    const checked = await rw.actions.check(result.submission);
+    // @ts-expect-error a receipt cannot be assumed until the state is narrowed
+    console.log(checked.session.session_id);
+    // @ts-expect-error missing confirmation
+    await rw.actions.replay(result.submission, {});
     // @ts-expect-error explicit confirmation is required
     await rw.actions.replay(result.submission,{confirmed:false});
-    await rw.actions.replay(result.submission,{confirmed:true});
+    if (checked.state === 'check_result') await rw.actions.replay(result.submission,{confirmed:true});
+  } else if (result.state === 'registered') {
+    console.log(result.session.session_id, result.refreshError?.recovery);
+    // @ts-expect-error registered has no rejection error
+    console.log(result.error);
+  } else if (result.state === 'rejected') {
+    console.log(result.error.recovery);
+    // @ts-expect-error rejection is not a session receipt
+    console.log(result.session);
   } else if (result.state === 'stale') {
     // @ts-expect-error no submission for a stale decision
     await rw.actions.check(result.submission);

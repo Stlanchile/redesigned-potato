@@ -1,6 +1,6 @@
 # RoadWatch · 路域智巡
 
-**短隧道智能巡检与联动处置中台** · 主线版本 [V0.10.5](https://github.com/Stlanchile/redesigned-potato/pull/9)
+**短隧道智能巡检与联动处置中台** · 主线版本 [V0.10.8](https://github.com/Stlanchile/redesigned-potato/pull/14)
 
 RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记录关联起来。巡检员可以从异常点位上报事件，值班人员在同一事件下核对证据、审批工单、查看现场反馈。验收后，班组可以把审核过的经验带到下一次巡检。
 
@@ -9,6 +9,23 @@ RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记�
 ![RoadWatch 协同工作台，左侧显示配电柜原图和隧道点位，右侧展示智能体协同研判过程](artifacts/swarm-spatial-map/map-agent-interaction.png)
 
 *图为配电柜指示灯异常回放，使用演练数据。[查看模拟补证界面](docs/device-workspace/01-live.png) · [查看设备核验界面](docs/device-workspace/05-verified.png)*
+
+## 选择联调入口
+
+应用 V0.10.8 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.10.7 和 SSE v1。
+[接口对照](docs/sdk-quickstart.md#接口对照)列出 SDK 封装的 14 项和仍沿用 HTTP 的 48 项。
+综合态势只读团队状态。工作台按事件或证据创建或复用会话，人工确认才提交动作。助手按同一服务的 sid 只读概览。
+
+| 你手头的任务 | 第一步 |
+|---|---|
+| 只有离线交付包 | 按[前端接入单](docs/sdk-delivery.md)核对外层摘要，解压后运行 `node verify.mjs` |
+| 开发前端 | 启动[前端模拟](#前端模拟)或选择[七个本机场景](docs/sdk-scenarios.md)，无需真实模型和设备 |
+| 联调 Python | 见[本地联调](#本地联调)。隔离开发默认关闭 Live，本机直连 local_trusted 不能经代理 |
+| 同源浏览器登录 | 用开发实例的 `/auth/login` 登录 session，运行[只读自检](docs/sdk-examples/doctor-browser.mjs)。服务端 token 禁止进入页面 |
+| 定位失败 | 先在原工作台输入 `summary` 保留当次请求编号，再按[排障说明](docs/sdk-troubleshooting.md)判断是否需要重新采样 |
+| 维护、打包和验收 | 按[开发指南](docs/development.md#v0108-轻量-sdk)准备锁定依赖，运行 SDK 验收和组合检查 |
+
+回放使用固定演练数据。Mock 的模拟 Live 只在本机运行。真实 Live 还需操作席读取接单条件，并单独核对授权与外部能力。
 
 ## 快速开始
 
@@ -23,11 +40,11 @@ RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记�
 
 ### 前端模拟
 
-项目验证环境使用 Node.js 26.2.0 和 npm 12.0.1。
+项目验证环境使用 Node.js 26.2.0 和 npm 12.0.1。启动器只需 Python 3.11 标准库。纯 Node 环境可在安装后执行 `npm --prefix frontend run dev:mock -- --host 127.0.0.1 --port 5183 --strictPort`。
 
 ```bash
 npm --prefix frontend ci --ignore-scripts --no-audit
-npm --prefix frontend run dev:mock -- --host 127.0.0.1 --port 5183 --strictPort
+python3.11 -m scripts.isolated_dev mock --port 5183
 ```
 
 打开 [巡检任务中心](http://127.0.0.1:5183/index.html#tunnel) 或 [协同工作台](http://127.0.0.1:5183/swarm.html?mode=live)。右下角的「模拟数据」表示请求由本地模拟服务处理。即使地址含有 `mode=live`，也不会连接真实模型。重启服务后模拟接口数据重置。

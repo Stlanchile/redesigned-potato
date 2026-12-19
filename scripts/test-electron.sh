@@ -31,6 +31,8 @@ run_suite() {
 }
 if [[ ${1:-} == sdk ]]; then
     run_suite tests/sdk_browser.cjs
+elif [[ ${1:-} == sdk-launcher ]]; then
+    xvfb-run -a "$PYTHON" tests/sdk_launcher.py "$tmp/electron" "$2"
 elif [[ ${1:-} == offline ]]; then
     run_suite tests/swarm_browser.cjs --offline-only
 elif [[ ${1:-} == mock ]]; then

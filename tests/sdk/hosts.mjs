@@ -7,11 +7,15 @@ import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
 import {createMock} from '../../frontend/dev/mock.mjs';
 
-export async function host(provider, mode) {
+export async function host(provider, mode, {intercept, requireSession = false} = {}) {
   const token = mode === 'token' ? randomUUID() : undefined;
   if (provider === 'mock') {
-    const server = createServer(createMock({operatorToken:token,
-      readinessFault:({disabled:'LIVE_DISABLED',outage:'CHECK_FAILED'})[mode], log() {}}));
+    const route = createMock({operatorToken:token, requireSession,
+      readinessFault:({disabled:'LIVE_DISABLED',outage:'CHECK_FAILED'})[mode], log() {}});
+    const server = createServer((req, res) => {
+      const proceed = () => route(req, res, () => res.writeHead(404).end());
+      return intercept ? intercept(req, res, proceed) : proceed();
+    });
     server.listen(0, '127.0.0.1');
     await once(server,'listening');
     return {url:'http://127.0.0.1:'+server.address().port, token, close:async()=>{
@@ -24,13 +28,24 @@ export async function host(provider, mode) {
       env:{PATH:process.env.PATH,PYTHONPATH:process.cwd(),PYTHONDONTWRITEBYTECODE:'1'},
       stdio:['pipe','pipe','inherit'],
     });
+  await once(child, 'spawn');
+  child.stdin.on('error', () => child.kill());
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]();
   const exit=once(child,'exit');
   const read=async()=>{
-    const {value,done}=await lines.next();
+    let timer;
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Python SDK fixture timed out')),20000);
+    });
+    const {value,done}=await Promise.race([lines.next(),timeout]).finally(()=>clearTimeout(timer));
     assert(!done,'Python SDK fixture exited');
     return JSON.parse(value);
   };
+  async function stopped() {
+    const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
+    try { return await exit; }
+    finally { clearTimeout(timer); }
+  }
   if (token) child.stdin.write(token+'\n');
   try {
     const {url}=await read();
@@ -40,12 +55,12 @@ export async function host(provider, mode) {
     },close:async()=>{
       if (token) child.stdin.end();
       else child.kill();
-      const [code]=await exit;
+      const [code]=await stopped();
       assert.equal(code,0,'Python SDK fixture did not exit cleanly');
     }};
   } catch(error) {
     child.kill();
-    await exit;
+    await stopped();
     throw error;
   }
 }
