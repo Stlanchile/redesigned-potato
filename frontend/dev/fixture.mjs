@@ -8,11 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-export async function fixture(mock, browser = false, scenario) {
+export async function fixture(mock, browser = false, scenario, middleware) {
   if (mock && scenario) {
     const {createMock} = await import('./mock.mjs');
-    const server = httpServer(createMock({requireSession:true, failFirstSession:scenario==='retry',
-      readinessFault:({disabled:'LIVE_DISABLED',outage:'CHECK_FAILED'})[scenario]}));
+    const route = createMock({requireSession:true, failFirstSession:scenario==='retry',
+      readinessFault:({disabled:'LIVE_DISABLED',outage:'CHECK_FAILED'})[scenario]});
+    const server = httpServer(middleware ? (req,res)=>middleware(req,res,()=>route(req,res)) : route);
     server.listen(0, '127.0.0.1');
     await once(server,'listening');
     return {url:'http://127.0.0.1:'+server.address().port, close:async()=>{
@@ -39,7 +40,10 @@ export async function fixture(mock, browser = false, scenario) {
       const [line] = await Promise.race([once(lines,'line'), stopped.then(() => { throw Error('Fixture exited'); })]);
       process.env.ROADWATCH_SERVER_URL = JSON.parse(line).url;
     }
-    vite = await createServer({root:root+'frontend', mode:mock ? (browser ? 'mock' : 'mock-session') : 'development',
+    const plugins = middleware ? [{name:'fixture-assets',configureServer(server) {
+      server.middlewares.use(middleware);
+    }}] : [];
+    vite = await createServer({root:root+'frontend', plugins, mode:mock ? (browser ? 'mock' : 'mock-session') : 'development',
       server:{port:0}, logLevel:'error'});
     await vite.listen();
     return {url:'http://127.0.0.1:'+vite.httpServer.address().port, close};
@@ -51,7 +55,13 @@ export async function fixture(mock, browser = false, scenario) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const host = await fixture(process.argv.includes('--mock'), true);
-  const stop = async () => { await host.close(); process.exit(); };
+  // Let pending socket close events finish recording the streams' lifetimes.
+  // A forced exit here can drop the final camera record after IPC disconnect.
+  const stop = async () => {
+    process.off('disconnect', stop);
+    if (process.connected) process.disconnect();
+    await host.close();
+  };
   process.once('SIGTERM', stop);
   process.once('disconnect', stop);
   console.log(host.url);

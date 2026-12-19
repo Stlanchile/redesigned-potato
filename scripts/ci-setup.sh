@@ -18,6 +18,7 @@ if [[ $group != backend ]]; then
     export PATH="$tools:$PATH"
     [[ $(npm --version) == 12.0.1 ]]
     npm --prefix frontend ci --ignore-scripts --no-audit
+    npm --prefix packages/roadwatch-sdk ci --ignore-scripts --no-audit
     archive=electron-v45.7.0-linux-x64.zip
     export ELECTRON_ARCHIVE="$tools/$archive"
     curl -fsSL "https://github.com/electron/electron/releases/download/v45.7.0/$archive" -o "$ELECTRON_ARCHIVE"

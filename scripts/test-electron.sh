@@ -29,7 +29,9 @@ run_suite() {
         echo "$1" >> "$RW_CHECK_DIR/browser"
     fi
 }
-if [[ ${1:-} == offline ]]; then
+if [[ ${1:-} == sdk ]]; then
+    run_suite tests/sdk_browser.cjs
+elif [[ ${1:-} == offline ]]; then
     run_suite tests/swarm_browser.cjs --offline-only
 elif [[ ${1:-} == mock ]]; then
     run_suite tests/development_browser.cjs --mock-only

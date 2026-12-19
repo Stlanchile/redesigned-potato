@@ -14,3 +14,6 @@ __pycache__/
 *.pem
 *.key
 /artifacts/evaluations/
+
+/packages/roadwatch-sdk/node_modules/
+/packages/roadwatch-sdk/dist/

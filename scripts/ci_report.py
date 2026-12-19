@@ -23,6 +23,10 @@ def publish(group, path):
         for row in report['checks']:
             print(f"- `{row['command']}` passed in {row['seconds']:.2f}s", file=summary)
             proof = row['completion']
+            if 'sdk' in proof:
+                sdk = proof['sdk']
+                print(f"  - SDK {sdk['tests']['passed']} tests, {sdk['size']['gzip']} bytes gzip, "
+                      f"{len(sdk['browser'])} sandbox sessions, SHA-256 `{sdk['sha256']}`", file=summary)
             for key in ('python', 'node', 'mock', 'proxy', 'cases', 'citations', 'invalid', 'recovery', 'browser'):
                 if key in proof:
                     count = proof[key]

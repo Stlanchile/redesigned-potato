@@ -64,6 +64,13 @@ def run():
     with tempfile.TemporaryDirectory() as temp, running(MockRobot()) as robot:
         path = Path(temp) / 'poses.json'
         security = {'security.mode': 'local_trusted'}
+        sdk = '--sdk-token' in sys.argv
+        if sdk:
+            # Only the fixture parent knows this disposable secret. Never put it on
+            # the command line, in the announced URL or in request diagnostics.
+            token = sys.stdin.readline().strip()
+            assert token and '--session' not in sys.argv
+            security = {'security.mode': 'token', 'security.operator_token': token}
         if '--session' in sys.argv:
             security = {'security.mode': 'session', 'security.secure_cookie': False,
                         'security.session_secret': secrets.token_urlsafe(32),
@@ -92,7 +99,7 @@ def run():
                 category='sop', title='演练提取核对', source='演练资料', edition='试编版',
                 authority='模拟审核', scope={'all': True}, body='## 核对图像\n原文 <b>不可执行</b>'), 'test')
             rag.transition(f'ENG-UI@{version}', 'submit', 'test', '演练送审')
-        if '--session' in sys.argv:
+        if '--session' in sys.argv or sdk:
             rag.import_reviewed(dict(document_id='ENG-MOCK-DRAIN', version=1, fixture=True,
                 category='sop', title='排水观察指引', source='演练资料', edition='试编版',
                 authority='模拟审核', scope={'all': True}, body='排水沟和盖板'), 'test')
@@ -125,10 +132,11 @@ def run():
 
                 server.protect_camera = True
                 server.evidence._db = unavailable
-                server.devices._transaction = unavailable
+                if '--session' in sys.argv:
+                    server.devices._transaction = unavailable
                 server.knowledge_store = unavailable
                 server.readiness.snapshot = unavailable
-            if '--disabled' in sys.argv or '--outage' in sys.argv:
+            if any(flag in sys.argv for flag in ('--disabled', '--outage', '--empty')):
                 if '--disabled' in sys.argv:
                     assert rt is None and server.readiness.initial == 'LIVE_DISABLED'
                 signal.signal(signal.SIGTERM, lambda *_: None)
@@ -139,7 +147,8 @@ def run():
             with urlopen(
                 Request(
                     url + '/api/robots/TRON1-01/capture', data=b'', headers={'X-RoadWatch-Capture': '1', 'Origin': url,
-                    'Cookie': 'rw_session=' + server.sessions.issue()}
+                    **({'Authorization': 'Bearer ' + token} if sdk else
+                       {'Cookie': 'rw_session=' + server.sessions.issue()})}
                 )
             ) as response:
                 ref = json.load(response)['evidence_id']
@@ -169,7 +178,11 @@ def run():
             batch = sensor_fixture(binding_for(rt.evidence.get(second['evidence_id'])))
             next(o for o in batch['observations'] if o['observation_id'] == 'SN-A2')['value'] = 'clear'
             rt.sensors.import_bytes(json.dumps(batch).encode())
-            review = rt.create_session(other['id'])
+            if sdk:
+                from sdk_fixture import controls, long_history
+                review = long_history(rt, other['id'])
+            else:
+                review = rt.create_session(other['id'])
             # Publish the URL only after the seed worker commits the pending review.
             wait(rt, review, 'needs_review')
             print(
@@ -183,8 +196,11 @@ def run():
                 ),
                 flush=True,
             )
-            signal.signal(signal.SIGTERM, lambda *_: None)
-            signal.pause()
+            if sdk:
+                controls(server, review, fixture_model)
+            else:
+                signal.signal(signal.SIGTERM, lambda *_: None)
+                signal.pause()
 
 
 if __name__ == '__main__':

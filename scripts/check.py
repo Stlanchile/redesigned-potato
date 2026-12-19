@@ -13,6 +13,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from . import sdk_verification as sdk
 from .verification import RECOVERY, build_digest, evaluation, git, history, identity, test_count
 from .isolated_dev import ROOT, check_checkout, clean_env, local_path
 
@@ -122,14 +123,14 @@ GROUPS = {
         PYTHON + ['scripts.python_tests', 'discover', '-s', 'tests', '-v'],
         evaluate('all'), RECOVER,
     ],
-    'frontend': [MOCK, BUILD, BROWSER + ['mock']],
-    'integration': [MOCK_CONTRACTS, CONTRACTS, BUILD, BROWSER],
+    'frontend': [MOCK, BUILD, BROWSER + ['mock'], sdk.MOCK],
+    'integration': [MOCK_CONTRACTS, CONTRACTS, BUILD, BROWSER, sdk.INTEGRATION],
 }
 
 
 def commands(selected, *, changed):
     if selected is None:
-        return GROUPS['backend'] + [MOCK, CONTRACTS, BUILD, BROWSER]
+        return GROUPS['backend'] + [MOCK, CONTRACTS, BUILD, BROWSER, sdk.INTEGRATION]
     checks = []
     tests = [name for module in selected for name in PYTHON_TESTS.get(module, ())]
     if tests:
@@ -137,7 +138,7 @@ def commands(selected, *, changed):
     for module in selected:
         checks.extend(evaluate(suite) for suite in EVALUATIONS.get(module, ()))
     if 'frontend' in selected:
-        checks.extend([MOCK, BUILD, CONTRACTS, BROWSER] if changed and tests else GROUPS['frontend'])
+        checks.extend([MOCK, BUILD, CONTRACTS, BROWSER, sdk.INTEGRATION] if changed and tests else GROUPS['frontend'])
     return checks
 
 
@@ -150,6 +151,8 @@ def completion(command, folder):
         return json.loads((folder / name).read_text())
 
     evidence = {}
+    if command in sdk.COMMANDS:
+        evidence['sdk'] = sdk.completion(folder)
     if command[1:3] == ['-m', 'scripts.python_tests']:
         evidence['python'] = read('python.json')
     if command == MOCK:
@@ -207,8 +210,10 @@ def validate_http(evidence, key):
 
 
 def validate_completion(command, evidence):
+    if command in sdk.COMMANDS:
+        sdk.validate(command, evidence.get('sdk', {}))
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 362 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 364 if 'discover' in command else 1)
     if command == MOCK:
         test_count(evidence.get('node', {}), 'node', 83)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
@@ -302,7 +307,8 @@ def run(checks, dry_run, path=None, expected=None):
                 start = time.monotonic()
                 row['status'] = 'failed'
                 try:
-                    if command[0] == BROWSER[0] and 'ELECTRON_ARCHIVE' not in env:
+                    browser = command[0] == BROWSER[0] or command in sdk.COMMANDS
+                    if browser and 'ELECTRON_ARCHIVE' not in env:
                         raise ValueError('Set ELECTRON_ARCHIVE to the pre-fetched Electron zip')
                     evidence = Path(folder) / str(index)
                     evidence.mkdir()
@@ -318,7 +324,7 @@ def run(checks, dry_run, path=None, expected=None):
                         report['build_digest'] = build(env, row)
                     else:
                         child_env = env
-                        if command[0] == BROWSER[0] and 'RW_ELECTRON_HELPER' in os.environ:
+                        if browser and 'RW_ELECTRON_HELPER' in os.environ:
                             child_env = env | {'RW_ELECTRON_HELPER': os.environ['RW_ELECTRON_HELPER']}
                         row['exit_code'] = subprocess.call(invocation, cwd=ROOT, env=child_env)
                     code = row['exit_code']

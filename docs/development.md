@@ -32,6 +32,7 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" python3.11 -m venv .venv
 env -i PATH="$PATH" HOME="$PWD/data/development/home" \
   .venv/bin/python -m pip install --require-hashes -r requirements-swarm-linux-cp311.txt
 env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix frontend ci --ignore-scripts --no-audit
+env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix packages/roadwatch-sdk ci --ignore-scripts --no-audit
 ```
 
 按 [V0.9.3 基线说明](baseline-v0.9.3.md)准备锁定的 Python、Node 和 Electron 依赖。独立前端检查只需 Python 3.11 标准库、Node 依赖和 Electron，无需创建虚拟环境或安装后端包。运行历史恢复或组合检查时，使用有完整 Git 历史的本地验证克隆。共享分支、源码快照、浅克隆以及缺少历史提交的导出包无法提供完整恢复验证。验证克隆须包含待验证代码和基线历史。
@@ -80,7 +81,7 @@ ELECTRON_ARCHIVE=/path/to/electron-v45.7.0-linux-x64.zip \
 
 ## 集成门禁与本地复验
 
-[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和六套 Electron 测试。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
+[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和六套原有 Electron 测试。前端和集成组各自重新构建并独立验证 SDK。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
 
 `--report PATH` 输出 JSON，包含提交、工作树状态、命令、耗时（秒）、退出码、结果、执行计数、完成记录和构建摘要。报告放在工作树外。检查失败时停止，后续步骤标记为 `not_run`，SIGINT 和 SIGTERM 标记为 `cancelled`，崩溃标记为 `failed`。空套件、跳过、取消或未完整执行的回归都不能通过。只有所有必需步骤均为 `passed` 才能通过。普通本地检查允许未提交修改，评测清单保留实际 dirty 值。`--expected-revision` 要求完整 SHA-256 历史、干净工作树和指定提交。PR 使用事件合并提交。三个作业必须分别从验证后的报告导出同一预期提交，前端与集成的全新构建摘要必须一致。
 
@@ -184,3 +185,31 @@ scripts/test-electron.sh parity
 PYTHONPATH=.:tests .venv/bin/python tests/agent_team_perf.py --output data/development/perf/aggregates
 PYTHONPATH=.:tests .venv/bin/python tests/api_errors_perf.py --output data/development/perf/rejections
 ```
+
+## V0.10.8 轻量 SDK
+
+消费端请从[中文快速入门](sdk-quickstart.md)开始。包与应用分别使用锁文件，SDK 没有运行时依赖。
+本地开发安装见上文。以下命令从工作树根目录运行，使用本包固定编译器。
+构建会清空 SDK 自身的 dist，并从冻结的 OpenAPI 生成响应类型、相关校验规则和恢复映射。
+前端应用 dist 保持独立。
+
+```bash
+SDK=packages/roadwatch-sdk
+npm --prefix "$SDK" run build
+npm --prefix "$SDK" run test:types
+npm --prefix "$SDK" test
+: "${ELECTRON_ARCHIVE:?Set verified Electron archive}"
+node scripts/sdk_check.mjs --mock
+: "${REPORT_DIR:?Set a new private directory outside the worktree}"
+PYTHON="$PWD/.venv/bin/python" node scripts/sdk_check.mjs --integration --output "$REPORT_DIR"
+```
+
+前端组在 Node Mock 上运行。集成组和 --all 增加 Python 会话代理、回环令牌、
+真实读锁、合成缺图和运行时重启。两组均从全新外部消费项目离线安装 npm pack 产物，
+验证 Node、TypeScript、全部浏览器导出的生产 ESM 和独立 Electron 沙箱。
+每端分别验证空场、Live 关闭、暂不可用和完整业务旅程。injected.json 单列 SDK 错误分支注入，
+与 sdk.json 中真实请求的状态统计分开。
+设置 --output 保留安装包、清单、体积、外部项目和 sdk.json。请勿提交这些输出。
+运行单独检查时使用不含部署配置和凭据的环境。CI 按组准备并独立复核每项完成记录。
+浏览器生产体积以 Vite 8.4.2 未裁去任何公开导出的全部块逐一 gzip -n -9 -c 后求和，上限 30720 字节。
+只允许本地打包，禁止发布。切换或回退时按快速入门释放资源，保留待核查记录。
