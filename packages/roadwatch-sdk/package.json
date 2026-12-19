@@ -1,0 +1,30 @@
+{
+  "name": "@roadwatch/sdk",
+  "version": "0.10.8",
+  "description": "RoadWatch 同源浏览器与中台服务端客户端",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "node": "./dist/node.js"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test:types": "node node_modules/typescript/bin/tsc --project test/tsconfig.json",
+    "test": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../frontend/dev/test-reporter.mjs --test-reporter-destination=stderr test/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

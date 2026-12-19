@@ -29,7 +29,8 @@ def check_checkout(root):
         for path in directory.glob('.env*'):
             if not path.name.endswith('.example'):
                 raise ValueError(f'Use a clean task worktree without {path.relative_to(root)}')
-    for parts in (('.venv',), ('frontend', 'node_modules'), ('frontend', 'dist')):
+    for parts in (('.venv',), ('frontend', 'node_modules'), ('frontend', 'dist'),
+                  ('packages', 'roadwatch-sdk', 'node_modules'), ('packages', 'roadwatch-sdk', 'dist')):
         local_path(root, *parts)
 
 
