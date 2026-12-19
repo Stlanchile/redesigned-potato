@@ -1,3 +1,4 @@
+import {assistant, dashboard, directory, page} from '../docs/agent-team-example.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -16,6 +17,9 @@ export async function journeys(call) {
   for (const path of ['/api/ready','/api/runtime/status']) {
     assert.deepEqual(await get(path+'?token=x',403), {error:'当前操作需要认证'});
   }
+  const missing = sessions+'/SWARM-'+'0'.repeat(32);
+  const teamPaths = ['/api/agents','/api/agents/status',missing+'/overview',missing+'/timeline'];
+  for (const path of teamPaths) await get(path+'?invalid=x',403);
   await get("/api/devices",403);
   const capabilities = await get('/api/runtime/capabilities');
   assert.equal(capabilities.authentication.mode,'session');
@@ -32,6 +36,30 @@ export async function journeys(call) {
     await get(path,403,{cookie:'rw_session=expired'});
     await get(path,403,{origin:'https://invalid.example'});
     assert.deepEqual(await get(path+'?unused=1',400),{error:'不支持查询参数'});
+  }
+  for (const path of teamPaths) {
+    await get(path,403,{cookie:'rw_session=expired'});
+    await get(path,403,{origin:'https://invalid.example'});
+    await get(path+'?unknown=x',400);
+  }
+  for (const resource of ['/overview','/timeline']) await get(missing+resource,404);
+  for (const query of ['limit=0','limit=101','after=1&after=1','after=9223372036854775808','after=']) {
+    await get(missing+'/timeline?'+query,400);
+  }
+  const roster = await directory(get);
+  assert.deepEqual(roster.agents.map(a=>a.id),['sense','analysis','handle','summarize']);
+  // Python also seeds a separate conflict session, which may still be running at login.
+  let initial = await dashboard(get);
+  for (let i=0; i<100 && initial.human_pending_count<initial.total_sessions; i++) {
+    await pause(50);
+    initial = await dashboard(get);
+  }
+  assert.equal(initial.session_counts.needs_review,initial.total_sessions);
+  for (const item of initial.pending_items) {
+    const review = await assistant(item.session_id,get);
+    assert.equal(review.assessment.finding,'conflict');
+    assert.equal(review.assessment.severity,'unassessed');
+    assert.deepEqual(review.evidence.sensors.filter(s=>s.usage==='conflict').map(s=>s.id),['SN-A1','SN-A2']);
   }
   const runtime = await get('/api/runtime/status');
   assert.deepEqual(runtime.readiness, await get('/api/ready'));
@@ -97,6 +125,17 @@ export async function journeys(call) {
   await spatial(session+'/spatial');
   for(const action of ['supply_photo','approve','acknowledge','feedback','accept']) {
     const {pending_action:p} = await wait(s=>s.pending_action?.actions.includes(action));
+    const view = await assistant(session_id,get);
+    const {reason,...pending} = p;
+    assert.deepEqual(view.pending_action,pending);
+    assert.equal(view.active_agent,null);
+    assert.deepEqual(view.next_step.required_inputs[action],
+      ['supply_photo','feedback'].includes(action)?['note','evidence_refs']:['note']);
+    const load = await dashboard(get);
+    assert.equal(load.human_pending_count,initial.human_pending_count+1);
+    assert(load.pending_items.some(item=>item.session_id===session_id));
+    assert.equal(load.session_counts[view.status],1);
+    assert(view.evidence.photos.some(x=>x.id===event.evidence_id));
     const body = {action,action_id:'test-'+action,note:'人工确认',interrupt_id:p.interrupt_id};
     for(const key of ['expected_version','work_order_id']) if(key in p) body[key]=p[key];
     if(['supply_photo','feedback'].includes(action)) {
@@ -104,7 +143,35 @@ export async function journeys(call) {
     }
     await post(session+'/actions',body,202);
   }
-  await wait(s=>s.status==='completed');
+  const done = await wait(s=>s.status==='completed');
+  const view = await assistant(session_id,get);
+  assert.equal(view.report_id,done.report_id);
+  assert.equal(view.lesson_id,done.lesson_id);
+  assert.equal(view.work_order.accepted,true);
+  assert.equal(view.assessment.decision,'plan');
+  assert.equal(view.pending_action,null);
+  assert.equal(view.next_step.owner,'none');
+  assert.equal(view.provenance.execution,'mock_model');
+  assert(view.evidence.knowledge.some(k=>k.usage==='cited' && k.version));
+  assert(view.evidence.photos.some(p=>p.usage==='receipt'));
+  assert.equal((await dashboard(get)).human_pending_count,initial.human_pending_count);
+  const items = [];
+  let after = 0;
+  for (;;) {
+    const history = await page(session_id,after,3,get);
+    assert.equal(history.last_sequence,view.last_sequence);
+    for (const item of history.items) {
+      assert(item.sequence>after);
+      assert.equal(item.id,session_id+'/'+item.sequence);
+      items.push(item);
+    }
+    assert(history.next_after>after);
+    after = history.next_after;
+    if (!history.has_more) break;
+  }
+  assert.deepEqual(items.filter(i=>i.version).map(i=>i.version),[1,2,3,4,5]);
+  assert.deepEqual(items.slice(-3).map(i=>i.type),['report.created','lesson.pending_review','session.completed']);
+  assert.deepEqual((await page(session_id,after,1,get)).items,[]);
   await get(session+'/stream?after=0');
   await get(session+'/messages');
   await get(session+'/report');
@@ -113,6 +180,7 @@ export async function journeys(call) {
   const cancelled = await post(sessions,{incident_id:accepted.id},201);
   await get(sessions+'/'+cancelled.session_id+'/stream');
   await post(sessions+'/'+cancelled.session_id+'/cancel',{},202);
+  assert.equal((await assistant(cancelled.session_id,get)).status,'cancelled');
   await get(sessions+'/'+cancelled.session_id+'/stream?after=0',200,undefined,{streamUntil:'session.cancelled'});
 
   await get(missions);

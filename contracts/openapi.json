@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.10.5",
+    "version": "0.10.6",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -5311,6 +5311,461 @@
         },
         "x-authorization": "operator"
       }
+    },
+    "/api/agents": {
+      "get": {
+        "operationId": "listAgents",
+        "tags": [
+          "Swarm sessions"
+        ],
+        "summary": "Ordered directory of the four business roles, independent of Live",
+        "description": "Operator only. Reject unknown and repeated query parameters. No side effects or response caching.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          },
+          {
+            "LocalTrustedReferer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AgentDirectory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDirectory"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifier or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator"
+      }
+    },
+    "/api/agents/status": {
+      "get": {
+        "operationId": "getAgentTeamStatus",
+        "tags": [
+          "Swarm sessions"
+        ],
+        "summary": "Listener-local running roles and up to ten human tasks",
+        "description": "Operator only. Reject unknown and repeated query parameters. No side effects or response caching.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          },
+          {
+            "LocalTrustedReferer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AgentTeamStatus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTeamStatus"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifier or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Runtime or bounded storage snapshot unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator"
+      }
+    },
+    "/api/swarm/sessions/{sid}/overview": {
+      "get": {
+        "operationId": "getSwarmOverview",
+        "tags": [
+          "Swarm sessions"
+        ],
+        "summary": "One committed session snapshot. last_sequence is not a version",
+        "description": "Operator only. Reject unknown and repeated query parameters. No side effects or response caching.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          },
+          {
+            "LocalTrustedReferer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SwarmOverview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwarmOverview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifier or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Runtime or bounded storage snapshot unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SessionId"
+            }
+          }
+        ]
+      }
+    },
+    "/api/swarm/sessions/{sid}/timeline": {
+      "get": {
+        "operationId": "getSwarmTimeline",
+        "tags": [
+          "Swarm sessions"
+        ],
+        "summary": "Business events after the exclusive raw sequence, in increasing order",
+        "description": "Operator only. Reject unknown and repeated query parameters. No side effects or response caching.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          },
+          {
+            "LocalTrustedReferer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SwarmTimeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwarmTimeline"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifier or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Runtime or bounded storage snapshot unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "operator",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SessionId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9223372036854775807,
+              "description": "Exclusive raw Swarm sequence. Preserve integer precision.",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5340,6 +5795,1839 @@
       }
     },
     "schemas": {
+      "SwarmCursor": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9223372036854775807,
+        "description": "Exclusive raw Swarm sequence. Preserve integer precision."
+      },
+      "AgentDescriptor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "sense",
+              "analysis",
+              "handle",
+              "summarize"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duty": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 16
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 16
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "duty",
+          "inputs",
+          "outputs"
+        ],
+        "additionalProperties": false
+      },
+      "AgentDirectory": {
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "prefixItems": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentDescriptor"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "sense"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentDescriptor"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "analysis"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentDescriptor"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "handle"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentDescriptor"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "summarize"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "agents"
+        ],
+        "additionalProperties": false
+      },
+      "AgentLoad": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "sense",
+              "analysis",
+              "handle",
+              "summarize"
+            ]
+          },
+          "running_sessions": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "running_sessions"
+        ],
+        "additionalProperties": false
+      },
+      "TeamPendingItem": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "incident_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_review",
+              "waiting_evidence",
+              "waiting_human"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "session_id",
+          "incident_id",
+          "status",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "AgentTeamStatus": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "total_sessions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "session_counts": {
+            "type": "object",
+            "properties": {
+              "queued": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "running": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "needs_review": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "waiting_evidence": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "waiting_human": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cancelled": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "queued",
+              "running",
+              "needs_review",
+              "waiting_evidence",
+              "waiting_human",
+              "failed",
+              "completed",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          },
+          "agents": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "prefixItems": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentLoad"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "sense"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentLoad"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "analysis"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentLoad"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "handle"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentLoad"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "summarize"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "human_pending_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamPendingItem"
+            },
+            "minItems": 0,
+            "maxItems": 10
+          },
+          "pending_truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "as_of",
+          "total_sessions",
+          "session_counts",
+          "agents",
+          "human_pending_count",
+          "pending_items",
+          "pending_truncated"
+        ],
+        "additionalProperties": false
+      },
+      "AgentProgress": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "sense",
+              "analysis",
+              "handle",
+              "summarize"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "running",
+              "completed",
+              "interrupted",
+              "failed",
+              "unknown"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "summary"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewOrder": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "order_id",
+          "version",
+          "status",
+          "accepted"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "accepted": {
+                  "const": true
+                }
+              },
+              "required": [
+                "accepted"
+              ]
+            },
+            "then": {
+              "properties": {
+                "status": {
+                  "const": "resolved"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        ]
+      },
+      "OverviewPhoto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/EvidenceId"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mock_robot",
+                  "real_robot"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "cited",
+              "receipt"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "usage"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewSensor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "metric": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "clear",
+                  "closed",
+                  "light_out",
+                  "no_issue",
+                  "off",
+                  "offline",
+                  "on",
+                  "online",
+                  "open",
+                  "smoke_seen",
+                  "water_seen"
+                ]
+              }
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "",
+              "%",
+              "A",
+              "C",
+              "F",
+              "L/min",
+              "L/s",
+              "V",
+              "W",
+              "cm",
+              "kV",
+              "kW",
+              "lx",
+              "m",
+              "mA",
+              "mm",
+              "ppm"
+            ]
+          },
+          "observed_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "stale",
+              "invalid",
+              "conflicting",
+              "unknown"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "batch_digest": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "usage": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "cited",
+              "conflict"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "asset_id",
+          "metric",
+          "value",
+          "unit",
+          "observed_at",
+          "status",
+          "revision",
+          "batch_digest",
+          "usage"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewKnowledge": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision_digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sha256"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "type": "string",
+            "enum": [
+              "cited",
+              "retrieved"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "document_id",
+          "version",
+          "revision_digest",
+          "usage"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewGap": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "alarm_unchecked",
+              "batch_unavailable",
+              "capture_time_unknown",
+              "conflict",
+              "conflicting",
+              "data_policy_denied",
+              "denied",
+              "empty",
+              "failed",
+              "incompatible",
+              "index_not_ready",
+              "integrity_failure",
+              "invalid",
+              "invalid_arguments",
+              "invalid_lesson",
+              "invalid_quality",
+              "invalid_support",
+              "item_limit",
+              "knowledge_conflict",
+              "latest_unchecked",
+              "missing",
+              "no_corpus",
+              "no_match",
+              "no_readings",
+              "no_samples",
+              "sensor_unavailable",
+              "service_error",
+              "shared_source",
+              "stale",
+              "stale_guidance",
+              "tool_budget",
+              "unaligned",
+              "unavailable",
+              "uncorroborated_alarm",
+              "unknown",
+              "unresolved"
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "photo",
+                  "lidar",
+                  "iot",
+                  "electricity",
+                  "water",
+                  "gis",
+                  "external",
+                  "environment",
+                  "knowledge"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0,
+            "maxItems": 64,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "evidence_refs"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "conflict"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence_refs": {
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "evidence_refs"
+              ]
+            }
+          }
+        ]
+      },
+      "OverviewEvidence": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewPhoto"
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "sensors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewSensor"
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "knowledge": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewKnowledge"
+            },
+            "minItems": 0,
+            "maxItems": 16
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewGap"
+            },
+            "minItems": 0,
+            "maxItems": 16
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "photos",
+          "sensors",
+          "knowledge",
+          "gaps",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewAssessment": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "needs_review",
+              "no_action"
+            ]
+          },
+          "finding": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "conflict",
+              "corroborated",
+              "insufficient"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "unassessed",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "recorded_severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unassessed",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "historical"
+            ]
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0,
+            "maxItems": 64,
+            "uniqueItems": true
+          },
+          "knowledge_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0,
+            "maxItems": 16,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "decision",
+          "finding",
+          "severity",
+          "recorded_severity",
+          "basis",
+          "message_id",
+          "evidence_refs",
+          "knowledge_refs"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "finding": {
+                  "const": "conflict"
+                }
+              },
+              "required": [
+                "finding"
+              ]
+            },
+            "then": {
+              "properties": {
+                "severity": {
+                  "const": "unassessed"
+                },
+                "evidence_refs": {
+                  "minItems": 2
+                }
+              },
+              "required": [
+                "severity",
+                "evidence_refs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "basis": {
+                  "const": "historical"
+                }
+              },
+              "required": [
+                "basis"
+              ]
+            },
+            "then": {
+              "properties": {
+                "severity": {
+                  "const": "unassessed"
+                }
+              },
+              "required": [
+                "severity"
+              ]
+            }
+          }
+        ]
+      },
+      "OverviewOrderAction": {
+        "type": "object",
+        "properties": {
+          "interrupt_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "approve",
+                "reject",
+                "acknowledge",
+                "feedback",
+                "accept",
+                "return_for_followup",
+                "request_review"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true
+          },
+          "work_order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "interrupt_id",
+          "actions",
+          "work_order_id",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewPhotoAction": {
+        "type": "object",
+        "properties": {
+          "interrupt_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "supply_photo",
+                "request_review"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "interrupt_id",
+          "actions"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewReviewAction": {
+        "type": "object",
+        "properties": {
+          "interrupt_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "reassess",
+                "record_review"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "interrupt_id",
+          "actions"
+        ],
+        "additionalProperties": false
+      },
+      "OverviewPending": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OverviewOrderAction"
+          },
+          {
+            "$ref": "#/components/schemas/OverviewPhotoAction"
+          },
+          {
+            "$ref": "#/components/schemas/OverviewReviewAction"
+          }
+        ]
+      },
+      "OverviewNextStep": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "enum": [
+              "runtime",
+              "operator",
+              "none"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "required_inputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "approve": {
+                "const": [
+                  "note"
+                ]
+              },
+              "reject": {
+                "const": [
+                  "note"
+                ]
+              },
+              "acknowledge": {
+                "const": [
+                  "note"
+                ]
+              },
+              "feedback": {
+                "const": [
+                  "note",
+                  "evidence_refs"
+                ]
+              },
+              "return_for_followup": {
+                "const": [
+                  "note"
+                ]
+              },
+              "accept": {
+                "const": [
+                  "note"
+                ]
+              },
+              "request_review": {
+                "const": [
+                  "note"
+                ]
+              },
+              "supply_photo": {
+                "const": [
+                  "note",
+                  "evidence_refs"
+                ]
+              },
+              "reassess": {
+                "const": [
+                  "note"
+                ]
+              },
+              "record_review": {
+                "const": [
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "owner",
+          "label",
+          "required_inputs"
+        ],
+        "additionalProperties": false
+      },
+      "SwarmOverview": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "incident_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "mission_binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "last_sequence": {
+            "$ref": "#/components/schemas/SwarmCursor"
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "execution": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "real_model",
+                      "mock_model"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mock_robot",
+                      "real_robot"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "execution",
+              "evidence"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "waiting_evidence",
+              "waiting_human",
+              "failed",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "assessment",
+              "cancelled",
+              "completed",
+              "evidence_collection",
+              "failed",
+              "human_action",
+              "knowledge_retrieval",
+              "lesson_registration",
+              "manual_review",
+              "processing",
+              "reporting",
+              "scheduling",
+              "unknown",
+              "work_order"
+            ]
+          },
+          "current_step": {
+            "type": "string",
+            "enum": [
+              "sense",
+              "analysis",
+              "handle",
+              "summarize",
+              "rag",
+              "human",
+              "submit_lesson",
+              "between_steps",
+              "queued",
+              "supply_photo",
+              "review",
+              "approve",
+              "acknowledge",
+              "feedback",
+              "accept",
+              "failure_recovery",
+              "reported",
+              "ended",
+              "review_closed",
+              "cancelled",
+              "unknown"
+            ]
+          },
+          "active_agent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sense",
+                  "analysis",
+                  "handle",
+                  "summarize"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agents": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "prefixItems": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProgress"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "sense"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProgress"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "analysis"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProgress"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "handle"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProgress"
+                  },
+                  {
+                    "properties": {
+                      "id": {
+                        "const": "summarize"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "initial_risk": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unassessed",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/OverviewEvidence"
+          },
+          "work_order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_available": {
+            "type": "boolean"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "device_verification": {
+            "const": "unknown"
+          },
+          "hazard_verification": {
+            "const": "unknown"
+          },
+          "pending_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewPending"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_step": {
+            "$ref": "#/components/schemas/OverviewNextStep"
+          }
+        },
+        "required": [
+          "session_id",
+          "incident_id",
+          "mission_binding",
+          "as_of",
+          "last_sequence",
+          "provenance",
+          "status",
+          "stage",
+          "current_step",
+          "active_agent",
+          "summary",
+          "agents",
+          "initial_risk",
+          "assessment",
+          "evidence",
+          "work_order",
+          "report_available",
+          "report_id",
+          "lesson_id",
+          "device_verification",
+          "hazard_verification",
+          "pending_action",
+          "next_step"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "waiting_human"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "pending_action": {
+                  "$ref": "#/components/schemas/OverviewOrderAction"
+                },
+                "work_order": {
+                  "$ref": "#/components/schemas/OverviewOrder"
+                }
+              },
+              "required": [
+                "pending_action",
+                "work_order"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "waiting_evidence"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "pending_action": {
+                  "$ref": "#/components/schemas/OverviewPhotoAction"
+                }
+              },
+              "required": [
+                "pending_action"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "needs_review"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "pending_action": {
+                  "$ref": "#/components/schemas/OverviewReviewAction"
+                }
+              },
+              "required": [
+                "pending_action"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "queued",
+                    "needs_review",
+                    "waiting_evidence",
+                    "waiting_human",
+                    "failed",
+                    "completed",
+                    "cancelled"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "active_agent": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "queued",
+                    "running",
+                    "failed",
+                    "completed",
+                    "cancelled"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "pending_action": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "report_available": {
+                  "const": true
+                }
+              },
+              "required": [
+                "report_available"
+              ]
+            },
+            "then": {
+              "properties": {
+                "report_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "report_id"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "report_available": {
+                  "const": false
+                }
+              },
+              "required": [
+                "report_available"
+              ]
+            },
+            "then": {
+              "properties": {
+                "report_id": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "report_id"
+              ]
+            }
+          }
+        ]
+      },
+      "SwarmTimelineItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "timestamp": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "session.created",
+              "session.started",
+              "session.completed",
+              "session.failed",
+              "session.cancelled",
+              "evidence.requested",
+              "evidence.collected",
+              "knowledge.requested",
+              "knowledge.retrieved",
+              "assessment.plan",
+              "assessment.no_action",
+              "assessment.needs_review",
+              "knowledge.unavailable",
+              "evidence.gap",
+              "evidence.conflict",
+              "approval.required",
+              "approval.received",
+              "review.required",
+              "evidence.required",
+              "workorder.created",
+              "workorder.updated",
+              "report.created",
+              "lesson.pending_review"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "sense",
+              "analysis",
+              "handle",
+              "summarize",
+              "rag",
+              "human",
+              "submit_lesson",
+              "operator",
+              "runtime",
+              "unknown"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0,
+            "maxItems": 64,
+            "uniqueItems": true
+          },
+          "knowledge_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0,
+            "maxItems": 16,
+            "uniqueItems": true
+          },
+          "recipient": {
+            "type": "string",
+            "enum": [
+              "sense",
+              "analysis",
+              "handle",
+              "summarize",
+              "rag",
+              "human",
+              "submit_lesson",
+              "operator",
+              "runtime",
+              "unknown"
+            ]
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "lesson_id": {
+            "$ref": "#/components/schemas/LessonId"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject",
+              "acknowledge",
+              "feedback",
+              "return_for_followup",
+              "accept",
+              "request_review",
+              "supply_photo",
+              "reassess",
+              "record_review"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "timestamp",
+          "type",
+          "actor",
+          "summary"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "evidence.conflict"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "evidence_refs": {
+                  "minItems": 2
+                }
+              },
+              "required": [
+                "evidence_refs"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "approval.received"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "approve",
+                    "reject",
+                    "acknowledge",
+                    "feedback",
+                    "return_for_followup",
+                    "accept",
+                    "request_review",
+                    "supply_photo",
+                    "reassess",
+                    "record_review"
+                  ]
+                }
+              },
+              "required": [
+                "action"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "lesson.pending_review"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "lesson_id": {
+                  "$ref": "#/components/schemas/LessonId"
+                }
+              },
+              "required": [
+                "lesson_id"
+              ]
+            }
+          }
+        ]
+      },
+      "SwarmTimeline": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "incident_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "last_sequence": {
+            "$ref": "#/components/schemas/SwarmCursor"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SwarmTimelineItem"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "next_after": {
+            "$ref": "#/components/schemas/SwarmCursor"
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "incident_id",
+          "last_sequence",
+          "items",
+          "next_after",
+          "has_more"
+        ],
+        "additionalProperties": false
+      },
       "Timestamp": {
         "type": "string",
         "pattern": "^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})$"

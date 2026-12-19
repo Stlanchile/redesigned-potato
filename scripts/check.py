@@ -24,7 +24,7 @@ INTEGRATED_BROWSER_SUITES = {
 PYTHON_TESTS = {
     'agent': ('test_incident_agents', 'test_provider_evaluation', 'test_swarm_api',
               'test_swarm_branches', 'test_swarm_graph', 'test_swarm_model_provider',
-              'test_swarm_recovery', 'test_swarm_runtime', 'test_swarm_tools'),
+              'test_swarm_recovery', 'test_swarm_runtime', 'test_swarm_tools', 'test_agent_team'),
     'evidence': ('test_evidence', 'test_robot_gateway'),
     'spatial': ('test_sensor_runtime', 'test_sensors', 'test_spatial', 'test_spatial_runtime'),
     'knowledge': ('test_knowledge_governance', 'test_knowledge_runtime', 'test_knowledge_web',
@@ -172,7 +172,7 @@ def validate_completion(command, evidence):
         test_count(evidence.get('node', {}), 'node', 27)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
         key = 'proxy' if command == CONTRACTS else 'mock'
-        if type(evidence.get(key)) is not int or evidence[key] != 58:
+        if type(evidence.get(key)) is not int or evidence[key] != 62:
             raise ValueError('Incomplete HTTP contracts')
     if command == RECOVER and evidence.get('recovery') != list(RECOVERY.values()):
         raise ValueError('Incomplete recovery')

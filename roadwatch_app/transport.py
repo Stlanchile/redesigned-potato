@@ -1,9 +1,12 @@
 import json
+import re
 import socket
+import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
+from agent_runtime import overview
 from roadwatch_config import auth
 from roadwatch_devices import api as devices
 from roadwatch_missions import api as missions
@@ -13,9 +16,11 @@ from roadwatch_spatial import spatial_response
 from .camera import CameraRoutes
 from .dashboard import DashboardRoutes
 from .evidence import EvidenceRoutes
+from .probes import reader
 from .static import StaticRoutes
 
 
+TEAM = re.compile(r'/api/(?:agents(?:/status)?|swarm/sessions/(?:(.*)/)?(overview|timeline))')
 PROBES = ('/api/health', '/api/ready', '/api/runtime/status')
 
 
@@ -31,6 +36,9 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
             path = urlsplit(getattr(self, 'path', '')).path
         except ValueError:
             return self.log_message('%s invalid path %s', self.command, code)
+        if route := TEAM.fullmatch(path):
+            label = '/api/swarm/sessions/{sid}/' + route[2] if route[2] else path
+            return self.log_message('%s %s %s', self.command, label, code)
         if path in PROBES:
             self.log_message('%s %s %s', self.command, path, code)
         elif getattr(self, 'path', '').startswith('/api/missions'):
@@ -61,6 +69,8 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if TEAM.fullmatch(path):
+            return self.serve_team(url)
         if path in PROBES:
             if path != '/api/health' and not self.operator_authorized():
                 return self.send_json(403, {'error': '当前操作需要认证'})
@@ -179,6 +189,50 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
 
     def operator_authorized(self):
         return auth.authorized(self)
+
+    def serve_team(self, url):
+        if not self.operator_authorized():
+            return self.send_json(403, {'error': '当前操作需要认证'})
+        match = TEAM.fullmatch(url.path)
+        sid, resource = match.groups()
+        try:
+            if resource and not re.fullmatch(r'SWARM-[0-9a-f]{32}', sid or ''):
+                raise ValueError
+            if resource != 'timeline' and url.query:
+                raise ValueError
+            params = parse_qs(url.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+            if params.keys() - {'after', 'limit'} or any(
+                    len(values) != 1 or not re.fullmatch(r'[0-9]+', values[0]) for values in params.values()):
+                raise ValueError
+            after, limit = (int(params.get(k, [default])[0]) for k, default in (('after', 0), ('limit', 20)))
+            if after >= 2**63 or not 1 <= limit <= 100:
+                raise ValueError
+        except ValueError:
+            return self.send_json(400, {'error': '查询参数无效'})
+        if url.path == '/api/agents':
+            return self.send_json(200, {'agents': overview.AGENTS})
+        runtime = self.server.swarm
+        deadline = time.monotonic() + .150
+        try:
+            if not runtime or runtime.closed:
+                raise OSError
+            with reader(runtime.path, deadline) as db:
+                db.row_factory = sqlite3.Row
+                if resource == 'overview':
+                    result = overview.overview(db, sid, deadline)
+                elif resource == 'timeline':
+                    from agent_runtime.timeline import timeline
+                    result = timeline(db, sid, after, limit, deadline)
+                else:
+                    result = overview.team(db, deadline)
+                overview.check_time(deadline)
+                if runtime.closed:
+                    raise OSError
+        except overview.UnknownSession:
+            return self.send_json(404, {'error': '未知会话'})
+        except (sqlite3.Error, OSError, ValueError, TypeError, LookupError, AttributeError, OverflowError, RecursionError):
+            return self.send_json(503, {'error': '业务快照暂不可用'})
+        return self.send_json(200, result)
 
     def serve_swarm(self):
         if self.server.swarm is None:
