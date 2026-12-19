@@ -1433,5 +1433,786 @@
       "next_steps": []
     },
     "valid": false
+  },
+  {
+    "name": "loopback sensor conflict agents",
+    "schema": "AgentDirectory",
+    "value": {
+      "agents": [
+        {
+          "id": "sense",
+          "name": "感知",
+          "duty": "采集、整理证据并记录缺口",
+          "inputs": [
+            "incident",
+            "evidence_request"
+          ],
+          "outputs": [
+            "evidence_bundle"
+          ]
+        },
+        {
+          "id": "analysis",
+          "name": "研判",
+          "duty": "核对依据、评估风险并提出建议",
+          "inputs": [
+            "evidence_bundle",
+            "knowledge_result"
+          ],
+          "outputs": [
+            "evidence_request",
+            "knowledge_request",
+            "plan",
+            "no_action",
+            "needs_review"
+          ]
+        },
+        {
+          "id": "handle",
+          "name": "处置",
+          "duty": "生成工单并跟踪人工处置进度",
+          "inputs": [
+            "plan",
+            "work_update"
+          ],
+          "outputs": [
+            "work_order"
+          ]
+        },
+        {
+          "id": "summarize",
+          "name": "复盘",
+          "duty": "整理验收结果、生成报告和候选经验",
+          "inputs": [
+            "work_order"
+          ],
+          "outputs": [
+            "incident_report"
+          ]
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "loopback sensor conflict status",
+    "schema": "AgentTeamStatus",
+    "value": {
+      "as_of": "2026-12-19T10:27:54.767Z",
+      "total_sessions": 1,
+      "session_counts": {
+        "queued": 0,
+        "running": 0,
+        "needs_review": 1,
+        "waiting_evidence": 0,
+        "waiting_human": 0,
+        "failed": 0,
+        "completed": 0,
+        "cancelled": 0
+      },
+      "agents": [
+        {
+          "id": "sense",
+          "running_sessions": 0
+        },
+        {
+          "id": "analysis",
+          "running_sessions": 0
+        },
+        {
+          "id": "handle",
+          "running_sessions": 0
+        },
+        {
+          "id": "summarize",
+          "running_sessions": 0
+        }
+      ],
+      "human_pending_count": 1,
+      "pending_items": [
+        {
+          "session_id": "SWARM-3291a02242ac44b98735c931980868e1",
+          "incident_id": "EVT-API-D06905A509E0",
+          "status": "needs_review",
+          "label": "等待人工复核"
+        }
+      ],
+      "pending_truncated": false
+    },
+    "valid": true
+  },
+  {
+    "name": "loopback sensor conflict overview",
+    "schema": "SwarmOverview",
+    "value": {
+      "session_id": "SWARM-3291a02242ac44b98735c931980868e1",
+      "incident_id": "EVT-API-D06905A509E0",
+      "mission_binding": {
+        "mission_id": "MIS-900ee32124024454bfd0003c353c349e",
+        "mode": "exercise",
+        "catalog_version": "tuanshan-v1",
+        "target_id": "P04-SENSOR",
+        "observation_id": "OBS-e8e30a567e4b40388fabf5e1c39286b6",
+        "observed_at": "2026-12-19T10:27:54.714Z",
+        "category": "indicator_anomaly",
+        "evidence_id": "EV-D03E6F925F7E40AF88CAF881682AAA25"
+      },
+      "as_of": "2026-12-19T10:27:54.764Z",
+      "last_sequence": 71,
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "status": "needs_review",
+      "stage": "manual_review",
+      "current_step": "review",
+      "active_agent": null,
+      "summary": "传感观测存在冲突，当前风险尚未确认。核对冲突观测的来源和时间并登记复核结果。",
+      "agents": [
+        {
+          "id": "sense",
+          "state": "completed",
+          "summary": "已整理原图和传感观测"
+        },
+        {
+          "id": "analysis",
+          "state": "completed",
+          "summary": "发现观测冲突，需人工复核"
+        },
+        {
+          "id": "handle",
+          "state": "not_started",
+          "summary": "处置 · 尚无执行记录"
+        },
+        {
+          "id": "summarize",
+          "state": "not_started",
+          "summary": "复盘 · 尚无执行记录"
+        }
+      ],
+      "initial_risk": "medium",
+      "assessment": {
+        "decision": "needs_review",
+        "recorded_severity": "low",
+        "message_id": "94d55beb29a5438cb59664c2837184b0",
+        "evidence_refs": [
+          "SN-A1",
+          "SN-A2",
+          "EV-D03E6F925F7E40AF88CAF881682AAA25",
+          "SN-T1"
+        ],
+        "knowledge_refs": [],
+        "basis": "recorded",
+        "finding": "conflict",
+        "severity": "unassessed"
+      },
+      "evidence": {
+        "photos": [
+          {
+            "id": "EV-D03E6F925F7E40AF88CAF881682AAA25",
+            "source": "mock_robot",
+            "usage": "cited"
+          }
+        ],
+        "sensors": [
+          {
+            "id": "SN-A1",
+            "source_id": "M1",
+            "asset_id": "P04-CAB",
+            "metric": "alarm",
+            "value": "active",
+            "unit": "",
+            "observed_at": "2026-01-01T00:00:12Z",
+            "status": "available",
+            "batch_digest": "d7d7b4f3b8a0ae1f3bcf6fa905e0463d184f489a873f33991f00eb6691db47f2",
+            "revision": 1,
+            "usage": "conflict"
+          },
+          {
+            "id": "SN-A2",
+            "source_id": "M2",
+            "asset_id": "P04-CAB",
+            "metric": "alarm",
+            "value": "clear",
+            "unit": "",
+            "observed_at": "2026-01-01T00:00:12Z",
+            "status": "available",
+            "batch_digest": "d7d7b4f3b8a0ae1f3bcf6fa905e0463d184f489a873f33991f00eb6691db47f2",
+            "revision": 1,
+            "usage": "conflict"
+          },
+          {
+            "id": "SN-T1",
+            "source_id": "AIR",
+            "asset_id": "P04-SENSOR",
+            "metric": "temperature",
+            "value": 77,
+            "unit": "F",
+            "observed_at": "2026-01-01T00:00:12Z",
+            "status": "available",
+            "batch_digest": "d7d7b4f3b8a0ae1f3bcf6fa905e0463d184f489a873f33991f00eb6691db47f2",
+            "revision": 1,
+            "usage": "cited"
+          }
+        ],
+        "knowledge": [
+          {
+            "id": "KB-006@1#s1",
+            "document_id": "KB-006",
+            "version": "1",
+            "revision_digest": "02a772315980338e1d8a4feefc0c07a5145f694672962fd09a03b28359f64ab1",
+            "usage": "retrieved"
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "conflict",
+            "evidence_refs": [
+              "SN-A1",
+              "SN-A2"
+            ],
+            "source": null
+          },
+          {
+            "kind": "missing",
+            "evidence_refs": [],
+            "source": "lidar"
+          },
+          {
+            "kind": "uncorroborated_alarm",
+            "evidence_refs": [
+              "SN-A1"
+            ],
+            "source": null
+          },
+          {
+            "kind": "unknown",
+            "evidence_refs": [],
+            "source": null
+          }
+        ],
+        "truncated": false
+      },
+      "work_order": null,
+      "report_available": false,
+      "report_id": null,
+      "lesson_id": null,
+      "device_verification": "unknown",
+      "hazard_verification": "unknown",
+      "pending_action": {
+        "interrupt_id": "4d4016f6774edf8a9f09e4c89cbb80eb",
+        "actions": [
+          "reassess",
+          "record_review"
+        ]
+      },
+      "next_step": {
+        "owner": "operator",
+        "label": "核对冲突观测的来源和时间并登记复核结果",
+        "required_inputs": {
+          "reassess": [
+            "note"
+          ],
+          "record_review": [
+            "note"
+          ]
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "loopback sensor conflict timeline",
+    "schema": "SwarmTimeline",
+    "value": {
+      "session_id": "SWARM-3291a02242ac44b98735c931980868e1",
+      "incident_id": "EVT-API-D06905A509E0",
+      "last_sequence": 71,
+      "items": [
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/1",
+          "sequence": 1,
+          "timestamp": "2026-12-19T10:27:54.725Z",
+          "type": "session.created",
+          "actor": "runtime",
+          "summary": "已建立协作会话"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/4",
+          "sequence": 4,
+          "timestamp": "2026-12-19T10:27:54.726Z",
+          "type": "session.started",
+          "actor": "runtime",
+          "summary": "开始执行"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/8",
+          "sequence": 8,
+          "timestamp": "2026-12-19T10:27:54.731Z",
+          "type": "evidence.collected",
+          "actor": "sense",
+          "summary": "感知已整理证据并交给研判",
+          "message_id": "0ff2c768b849414282b038f264a7a7c2",
+          "evidence_refs": [
+            "EV-D03E6F925F7E40AF88CAF881682AAA25"
+          ],
+          "recipient": "analysis"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/16",
+          "sequence": 16,
+          "timestamp": "2026-12-19T10:27:54.734Z",
+          "type": "evidence.requested",
+          "actor": "analysis",
+          "summary": "研判请求补充证据",
+          "message_id": "8e60bf98a6214d68a25715529c652d71",
+          "evidence_refs": [],
+          "recipient": "sense"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/24",
+          "sequence": 24,
+          "timestamp": "2026-12-19T10:27:54.736Z",
+          "type": "evidence.gap",
+          "actor": "sense",
+          "summary": "传感核查记录了证据缺口",
+          "evidence_refs": []
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/25",
+          "sequence": 25,
+          "timestamp": "2026-12-19T10:27:54.736Z",
+          "type": "evidence.collected",
+          "actor": "sense",
+          "summary": "感知已整理证据并交给研判",
+          "message_id": "28937b730952412eac3d154db9aa7ad2",
+          "evidence_refs": [
+            "SN-T1"
+          ],
+          "recipient": "analysis"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/32",
+          "sequence": 32,
+          "timestamp": "2026-12-19T10:27:54.741Z",
+          "type": "evidence.requested",
+          "actor": "analysis",
+          "summary": "研判请求补充证据",
+          "message_id": "b1531a8effbb4c888002f69889ca78a4",
+          "evidence_refs": [],
+          "recipient": "sense"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/40",
+          "sequence": 40,
+          "timestamp": "2026-12-19T10:27:54.743Z",
+          "type": "evidence.conflict",
+          "actor": "sense",
+          "summary": "传感观测存在冲突",
+          "evidence_refs": [
+            "SN-A1",
+            "SN-A2"
+          ]
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/41",
+          "sequence": 41,
+          "timestamp": "2026-12-19T10:27:54.744Z",
+          "type": "evidence.collected",
+          "actor": "sense",
+          "summary": "感知已整理证据并交给研判",
+          "message_id": "1a8ea2b038264acc81a2679e2fbca2c8",
+          "evidence_refs": [
+            "SN-A1",
+            "SN-A2"
+          ],
+          "recipient": "analysis"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/50",
+          "sequence": 50,
+          "timestamp": "2026-12-19T10:27:54.747Z",
+          "type": "knowledge.requested",
+          "actor": "analysis",
+          "summary": "研判请求检索资料",
+          "message_id": "cf331bc9de3d4e28afc63aa0237807e3",
+          "evidence_refs": [],
+          "recipient": "rag"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/59",
+          "sequence": 59,
+          "timestamp": "2026-12-19T10:27:54.751Z",
+          "type": "knowledge.retrieved",
+          "actor": "rag",
+          "summary": "已将检索版本交给研判",
+          "message_id": "fa78f907d8cf48469ee3d46e1dcb6c1a",
+          "evidence_refs": [],
+          "knowledge_refs": [
+            "KB-006@1#s1"
+          ],
+          "recipient": "analysis"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/66",
+          "sequence": 66,
+          "timestamp": "2026-12-19T10:27:54.755Z",
+          "type": "assessment.needs_review",
+          "actor": "analysis",
+          "summary": "依据待核实，已转人工复核",
+          "message_id": "94d55beb29a5438cb59664c2837184b0",
+          "evidence_refs": [
+            "EV-D03E6F925F7E40AF88CAF881682AAA25",
+            "SN-T1",
+            "SN-A1",
+            "SN-A2"
+          ],
+          "recipient": "operator"
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/71",
+          "sequence": 71,
+          "timestamp": "2026-12-19T10:27:54.758Z",
+          "type": "review.required",
+          "actor": "operator",
+          "summary": "等待人工复核"
+        }
+      ],
+      "next_after": 71,
+      "has_more": false
+    },
+    "valid": true
+  },
+  {
+    "name": "filtered timeline with more records",
+    "schema": "SwarmTimeline",
+    "value": {
+      "session_id": "SWARM-3291a02242ac44b98735c931980868e1",
+      "incident_id": "EVT-API-D06905A509E0",
+      "last_sequence": 71,
+      "items": [
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/40",
+          "sequence": 40,
+          "timestamp": "2026-12-19T10:27:54.743Z",
+          "type": "evidence.conflict",
+          "actor": "sense",
+          "summary": "传感观测存在冲突",
+          "evidence_refs": [
+            "SN-A1",
+            "SN-A2"
+          ]
+        },
+        {
+          "id": "SWARM-3291a02242ac44b98735c931980868e1/41",
+          "sequence": 41,
+          "timestamp": "2026-12-19T10:27:54.744Z",
+          "type": "evidence.collected",
+          "actor": "sense",
+          "summary": "感知已整理证据并交给研判",
+          "message_id": "1a8ea2b038264acc81a2679e2fbca2c8",
+          "evidence_refs": [
+            "SN-A1",
+            "SN-A2"
+          ],
+          "recipient": "analysis"
+        }
+      ],
+      "next_after": 49,
+      "has_more": true
+    },
+    "valid": true
+  },
+  {
+    "name": "verified work order and pending lesson",
+    "schema": "SwarmOverview",
+    "value": {
+      "session_id": "SWARM-64b4bb33dc7644f581c9ac9ddd9b6cd7",
+      "incident_id": "EVT-API-6E5B10B88E94",
+      "mission_binding": {
+        "mission_id": "MIS-32358ae9e93045869814a2d869e55cb7",
+        "mode": "exercise",
+        "catalog_version": "tuanshan-v1",
+        "target_id": "P04-SENSOR",
+        "observation_id": "OBS-89319cb14d1e4090a84c096276dd5f4a",
+        "observed_at": "2026-12-19T10:27:54.369Z",
+        "category": "indicator_anomaly",
+        "evidence_id": "EV-2BC9564312EE44FC93CE3A0F6CAF5A7F"
+      },
+      "as_of": "2026-12-19T10:27:54.629Z",
+      "last_sequence": 176,
+      "provenance": {
+        "execution": "mock_model",
+        "evidence": "mock_robot"
+      },
+      "status": "completed",
+      "stage": "completed",
+      "current_step": "reported",
+      "active_agent": null,
+      "summary": "工单已验收。查看事件报告。",
+      "agents": [
+        {
+          "id": "sense",
+          "state": "completed",
+          "summary": "已整理原图和传感观测"
+        },
+        {
+          "id": "analysis",
+          "state": "completed",
+          "summary": "已记录相互印证的观测"
+        },
+        {
+          "id": "handle",
+          "state": "completed",
+          "summary": "工单已验收"
+        },
+        {
+          "id": "summarize",
+          "state": "completed",
+          "summary": "已生成事件报告"
+        }
+      ],
+      "initial_risk": "medium",
+      "assessment": {
+        "decision": "plan",
+        "recorded_severity": "low",
+        "message_id": "ca4d2df7cdf944848420f0ff22dbb44f",
+        "evidence_refs": [
+          "EV-2BC9564312EE44FC93CE3A0F6CAF5A7F",
+          "SN-T1",
+          "SN-A1",
+          "SN-A2"
+        ],
+        "knowledge_refs": [
+          "KB-006@1#s1"
+        ],
+        "basis": "recorded",
+        "finding": "corroborated",
+        "severity": "low"
+      },
+      "evidence": {
+        "photos": [
+          {
+            "id": "EV-2BC9564312EE44FC93CE3A0F6CAF5A7F",
+            "source": "mock_robot",
+            "usage": "cited"
+          },
+          {
+            "id": "EV-7A34C55E7BCB411A960699417266B452",
+            "source": "mock_robot",
+            "usage": "receipt"
+          },
+          {
+            "id": "EV-2E96C1286D3D4275BB6EAC5EC1FA16A4",
+            "source": "mock_robot",
+            "usage": "receipt"
+          }
+        ],
+        "sensors": [
+          {
+            "id": "SN-T1",
+            "source_id": "AIR",
+            "asset_id": "P04-SENSOR",
+            "metric": "temperature",
+            "value": 77,
+            "unit": "F",
+            "observed_at": "2026-01-01T00:00:12Z",
+            "status": "available",
+            "batch_digest": "b33f2a6b124304ae26d8a99a45d2d7afa95f4a1809aeb951f46d6a45c4011b2d",
+            "revision": 1,
+            "usage": "cited"
+          },
+          {
+            "id": "SN-A1",
+            "source_id": "M1",
+            "asset_id": "P04-CAB",
+            "metric": "alarm",
+            "value": "active",
+            "unit": "",
+            "observed_at": "2026-01-01T00:00:12Z",
+            "status": "available",
+            "batch_digest": "b33f2a6b124304ae26d8a99a45d2d7afa95f4a1809aeb951f46d6a45c4011b2d",
+            "revision": 1,
+            "usage": "cited"
+          },
+          {
+            "id": "SN-A2",
+            "source_id": "M2",
+            "asset_id": "P04-CAB",
+            "metric": "alarm",
+            "value": "active",
+            "unit": "",
+            "observed_at": "2026-01-01T00:00:12Z",
+            "status": "available",
+            "batch_digest": "b33f2a6b124304ae26d8a99a45d2d7afa95f4a1809aeb951f46d6a45c4011b2d",
+            "revision": 1,
+            "usage": "cited"
+          }
+        ],
+        "knowledge": [
+          {
+            "id": "KB-006@1#s1",
+            "document_id": "KB-006",
+            "version": "1",
+            "revision_digest": "02a772315980338e1d8a4feefc0c07a5145f694672962fd09a03b28359f64ab1",
+            "usage": "cited"
+          }
+        ],
+        "gaps": [
+          {
+            "kind": "missing",
+            "evidence_refs": [],
+            "source": "lidar"
+          }
+        ],
+        "truncated": false
+      },
+      "work_order": {
+        "order_id": "WO-EVT-API-6E5B10B88E94",
+        "version": 7,
+        "status": "resolved",
+        "accepted": true
+      },
+      "report_available": true,
+      "report_id": "RPT-SWARM-64b4bb33dc7644f581c9ac9ddd9b6cd7",
+      "lesson_id": "EXP-4a8fb1316a474b5b974c49b4a0ac1299",
+      "device_verification": "unknown",
+      "hazard_verification": "unknown",
+      "pending_action": null,
+      "next_step": {
+        "owner": "none",
+        "label": "查看事件报告",
+        "required_inputs": {}
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "missing fourth role",
+    "schema": "AgentDirectory",
+    "value": {
+      "agents": [
+        {
+          "id": "sense",
+          "name": "感知",
+          "duty": "采集、整理证据并记录缺口",
+          "inputs": [
+            "incident",
+            "evidence_request"
+          ],
+          "outputs": [
+            "evidence_bundle"
+          ]
+        },
+        {
+          "id": "analysis",
+          "name": "研判",
+          "duty": "核对依据、评估风险并提出建议",
+          "inputs": [
+            "evidence_bundle",
+            "knowledge_result"
+          ],
+          "outputs": [
+            "evidence_request",
+            "knowledge_request",
+            "plan",
+            "no_action",
+            "needs_review"
+          ]
+        },
+        {
+          "id": "handle",
+          "name": "处置",
+          "duty": "生成工单并跟踪人工处置进度",
+          "inputs": [
+            "plan",
+            "work_update"
+          ],
+          "outputs": [
+            "work_order"
+          ]
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "invented role state",
+    "schema": "AgentProgress",
+    "value": {
+      "id": "analysis",
+      "state": "online",
+      "summary": "模拟"
+    },
+    "valid": false
+  },
+  {
+    "name": "missing order version",
+    "schema": "OverviewPending",
+    "value": {
+      "actions": [
+        "approve"
+      ],
+      "interrupt_id": "i",
+      "work_order_id": "WO-1"
+    },
+    "valid": false
+  },
+  {
+    "name": "order context on review",
+    "schema": "OverviewPending",
+    "value": {
+      "actions": [
+        "record_review"
+      ],
+      "interrupt_id": "i",
+      "work_order_id": "WO-1",
+      "expected_version": 3
+    },
+    "valid": false
+  },
+  {
+    "name": "cursor beyond int64",
+    "schema": "SwarmCursor",
+    "value": 10000000000000000000,
+    "valid": false
+  },
+  {
+    "name": "cursor negative",
+    "schema": "SwarmCursor",
+    "value": -1,
+    "valid": false
+  },
+  {
+    "name": "missing second conflict source",
+    "schema": "OverviewGap",
+    "value": {
+      "kind": "conflict",
+      "source": "iot",
+      "evidence_refs": [
+        "SN-A1"
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "conflict presented as low risk",
+    "schema": "OverviewAssessment",
+    "value": {
+      "decision": "needs_review",
+      "recorded_severity": "low",
+      "message_id": "94d55beb29a5438cb59664c2837184b0",
+      "evidence_refs": [
+        "SN-A1",
+        "SN-A2",
+        "EV-D03E6F925F7E40AF88CAF881682AAA25",
+        "SN-T1"
+      ],
+      "knowledge_refs": [],
+      "basis": "recorded",
+      "finding": "conflict",
+      "severity": "low"
+    },
+    "valid": false
   }
 ]

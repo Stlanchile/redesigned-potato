@@ -501,3 +501,68 @@ test('runtime probes use listener-scoped bearer and fault settings over HTTP', a
     }
   }
 });
+
+test('team queries require authorization even with Live disabled', async () => {
+  const mock = createMock({readinessFault:'LIVE_DISABLED'});
+  const {get} = client(mock);
+  const path = swarm+'/SWARM-'+'0'.repeat(32);
+  for (const url of ['/api/agents','/api/agents/status',path+'/overview',path+'/timeline']) {
+    assert.equal((await dispatch(mock,url+'?secret=1')).status,403);
+    assert.equal((await get(url)).status,url==='/api/agents'?200:503);
+  }
+});
+
+test('team projections follow synthetic retry, pending and closure without rounding the cursor', async () => {
+  const {get,post} = client(createMock({failFirstSession:true}));
+  const status = async () => (await get('/api/agents/status')).json();
+  assert.equal((await status()).total_sessions,0);
+  const session = (await post(swarm,{incident_id:seedEventId})).json();
+  const path = swarm+'/'+session.session_id;
+  const overview = async () => (await get(path+'/overview')).json();
+  assert.equal((await overview()).status,'failed');
+  assert.equal((await status()).session_counts.failed,1);
+  await post(path+'/retry',{});
+  assert.equal((await status()).human_pending_count,1);
+  assert.equal((await overview()).active_agent,null);
+  for (const action of ['request_review','record_review']) {
+    const {interrupt_id} = (await overview()).pending_action;
+    assert.equal((await post(path+'/actions',{action,action_id:action,note:'sentinel',interrupt_id})).status,202);
+  }
+  assert.equal((await overview()).current_step,'review_closed');
+  assert.equal((await overview()).report_available,false);
+  assert.equal((await status()).human_pending_count,0);
+  const page = await get(path+'/timeline');
+  assert.equal(page.headers['Cache-Control'],'no-store');
+  assert(!page.bytes.includes('sentinel'));
+  assert.equal(page.json().items.at(-1).type,'session.completed');
+  assert.match((await get(path+'/timeline?after=9223372036854775807')).bytes.toString(),
+    /"next_after":9223372036854775807/);
+  for (const bad of ['after=9223372036854775808','after=1&after=1','limit=1&','after=','limit=0','extra=1']) {
+    assert.equal((await get(path+'/timeline?'+bad)).status,400);
+  }
+});
+
+test('a rejected 17 KB review drains before closing the response so clients receive 413', async () => {
+  const {createServer} = await import('node:http');
+  const {once} = await import('node:events');
+  const mock = createMock({operatorToken:'test-only'});
+  let drained;
+  const server = createServer((req,res) => {
+    res.once('finish', () => { drained = req.readableEnded; });
+    mock(req,res);
+  });
+  server.listen(0,'127.0.0.1');
+  try {
+    await once(server,'listening');
+    const path = '/api/device-operations/DOP-'+'8'.repeat(32)+'/reviews';
+    const reply = await fetch('http://127.0.0.1:'+server.address().port+path, {
+      method:'POST',headers:{authorization:'Bearer test-only','content-type':'application/json'},
+      body:JSON.stringify({note:'x'.repeat(17000)}),
+    });
+    assert.equal(reply.status,413);
+    assert.equal((await reply.json()).code,'body_size');
+    assert.equal(drained,true);
+  } finally {
+    server.close();
+  }
+});

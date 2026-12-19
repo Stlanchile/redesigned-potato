@@ -410,5 +410,33 @@
     "path": "/api/runtime/status",
     "family": "Authentication and capabilities",
     "level": "consumer"
+  },
+  {
+    "operationId": "listAgents",
+    "method": "GET",
+    "path": "/api/agents",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getAgentTeamStatus",
+    "method": "GET",
+    "path": "/api/agents/status",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmOverview",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/overview",
+    "family": "Swarm sessions",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getSwarmTimeline",
+    "method": "GET",
+    "path": "/api/swarm/sessions/{sid}/timeline",
+    "family": "Swarm sessions",
+    "level": "consumer"
   }
 ]

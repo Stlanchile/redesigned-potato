@@ -5,6 +5,7 @@ import {makeEvidence} from './mock-evidence.mjs';
 import {makeKnowledge} from './mock-knowledge.mjs';
 import {makeMissions} from './mock-missions.mjs';
 import {serveSpatial, spatial} from './mock-spatial.mjs';
+import {teamRoute} from './mock-overview.mjs';
 import {makeSwarm} from './mock-swarm.mjs';
 
 const password = 'roadwatch-mock-only';
@@ -15,7 +16,7 @@ const loginPage = action => `<!doctype html><html lang="zh"><meta charset="utf-8
 <button>登录</button><p>开发模拟密码为 roadwatch-mock-only。</p></form></html>`;
 
 // Close rejected device writes after at most 64 KiB or 100 ms of draining.
-function rejectDeviceBody(req, res) {
+function rejectDeviceBody(req, res, status) {
   if (req.method !== 'POST' || req.readableEnded || !req.socket.destroy) return;
   res.shouldKeepAlive = false;
   const socket = req.socket;
@@ -27,6 +28,11 @@ function rejectDeviceBody(req, res) {
     if (remaining <= 0) stop();
   });
   req.once('close', () => clearTimeout(timer));
+  // A close with unread TCP bytes can reset the socket before the 413 reaches
+  // the client. Await only bodies within the existing bounded drain.
+  if (status === 413 && integer(Number(req.headers['content-length']), 1, 65535)) {
+    return new Promise(resolve => req.once('end', resolve).once('close', resolve));
+  }
 }
 
 export function createMock({operatorToken, readinessFault, deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
@@ -57,7 +63,7 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
   const knowledge = makeKnowledge(makeId, stamp);
   const missions = makeMissions(evidence, makeId, stamp, knowledge);
   const devices = makeDevices(evidence, missions, makeId, now, deviceDispatch, deviceVerify);
-  const swarm = makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession});
+  const swarm = makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession, now, readinessFault});
   const replay = spatial();
   missions.setSessionLookup(swarm.getSession);
 
@@ -132,7 +138,7 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
       check(hasAuthorization(), '当前操作需要认证', 403);
       return missions.handle(req, res, url);
     }
-    if (path.startsWith('/api/swarm/')) {
+    if (path.startsWith('/api/swarm/') || (get && teamRoute.test(path))) {
       check(hasAuthorization(), '当前操作需要认证', 403);
       return swarm.handle(req, res, url, hasAuthorization);
     }
@@ -147,11 +153,12 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
   return function mock(req, res, next) {
     const url = new URL(req.url, 'http://localhost');
     if (!/^\/(api|auth)(?:\/|$)/.test(url.pathname)) return next();
-    route(req, res, url).catch(error => {
+    route(req, res, url).catch(async error => {
       if (res.headersSent || res.destroyed) return res.destroy();
       if (!(error instanceof RequestError)) return next(error);
       if (url.pathname === '/api/devices' || url.pathname.startsWith('/api/device-operations')) {
-        rejectDeviceBody(req, res);
+        await rejectDeviceBody(req, res, error.status);
+        if (res.destroyed) return;
         error.code ??= ({413:'body_size',415:'media_type'})[error.status] ?? 'invalid_request';
       }
       send(res, error.status, {error: error.message, ...(error.code && {code: error.code})});

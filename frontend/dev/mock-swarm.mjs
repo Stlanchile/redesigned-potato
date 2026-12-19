@@ -1,3 +1,4 @@
+import {serveTeam, teamRoute} from './mock-overview.mjs';
 import {canonical, check, fields, interval, readJson, send, text} from './mock-http.mjs';
 import {robotId} from './mock-evidence.mjs';
 import {catalog, sensorData, serveSpatial, spatial} from './mock-spatial.mjs';
@@ -5,7 +6,7 @@ import {catalog, sensorData, serveSpatial, spatial} from './mock-spatial.mjs';
 const route = /^\/api\/swarm\/sessions(?:\/(SWARM-[a-f0-9]{32})(?:\/(messages|stream|report|actions|cancel|retry|spatial(?:\/grid)?))?)?$/;
 const operator = '部署授权操作席';
 
-export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession}) {
+export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession, now, readinessFault}) {
   const sessions = new Map();
 
   function snapshot(s) {
@@ -284,6 +285,9 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
   }
 
   async function handle(req, res, url, authorized) {
+    if (req.method === 'GET' && teamRoute.test(url.pathname)) {
+      return serveTeam(res, url, sessions, now, readinessFault);
+    }
     const match = route.exec(url.pathname);
     check(match, '未知 Swarm 接口', 404);
     const [, sid, resource] = match;
