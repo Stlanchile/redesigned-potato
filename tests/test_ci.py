@@ -92,8 +92,17 @@ def sample_qol():
                                    durationMs=1, code=None, recovery=None) for number, op in enumerate(reads)])
 
     def lost(pending):
+        attempts = [dict(operationId=op, attempt=1, requestId=f'{i:032x}', status=200,
+                         kind=None, code=None, recovery=None)
+                    for i, op in enumerate(['getSwarmOverview', 'getSwarmSession', 'getSwarmStream'])]
+        reads = ['overview', 'session', 'stream']
+        if pending:
+            reads.insert(0, 'overview')
+            attempts.insert(0, dict(attempts[0], requestId='a'*32, status=503, kind='http',
+                                    code='STORAGE_BUSY', recovery='RETRY_LATER'))
+            attempts[1]['attempt'] = 2
         return dict(lost=202, requestId=('c' if pending else 'd')*32, originalPosts=1, replayPosts=int(pending),
-                    reads=['overview', 'session', 'stream'], checked='check_result' if pending else 'registered',
+                    reads=reads, attempts=attempts, checked='check_result' if pending else 'registered',
                     sameBytes=True if pending else None, receipts=1)
 
     sdk = sample_sdk()
@@ -305,7 +314,7 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=373, executed=373, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=374, executed=374, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
             (check.MOCK, 'node', dict(tests=83, passed=83, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
@@ -355,6 +364,41 @@ class Sample(unittest.TestCase):
             self.assertNotEqual(check.run([check.sdk.MOCK], False, self.report), 0)
         self.assertEqual(json.loads(self.report.read_text())['checks'][0]['status'], 'failed')
 
+    def test_receipt_check_requires_proof_for_every_overview_retry(self):
+        row = sample_qol()['mock']['S07']['pending']
+        verify = check.sdk.qol_verification.receipt_reads
+        verify(row, busy=False)
+        for change in (
+            lambda r: r['reads'].pop(0),
+            lambda r: r.update(reads=['session', 'overview', 'session', 'stream']),
+            lambda r: r['attempts'].pop(0),
+            lambda r: r['attempts'][0].update(status=200, code=None, recovery=None, kind=None),
+            lambda r: r['attempts'][0].update(code='SERVICE_UNAVAILABLE'),
+            lambda r: r['attempts'][0].update(recovery='MANUAL_REVIEW'),
+            lambda r: r['attempts'][0].update(kind='protocol'),
+            lambda r: r['attempts'][0].update(requestId='invalid'),
+            lambda r: r['attempts'][0].update(requestId=r['requestId']),
+            lambda r: r['attempts'][1].update(requestId=r['attempts'][0]['requestId']),
+            lambda r: r['attempts'][1].update(attempt=1),
+            lambda r: r['attempts'][2].update(operationId='postSwarmAction'),
+            lambda r: r['attempts'][-1].update(status=503),
+        ):
+            bad = deepcopy(row)
+            change(bad)
+            with self.assertRaises(ValueError):
+                verify(bad, busy=False)
+        def add_timeout(attempt):
+            row['reads'].insert(attempt - 1, 'overview')
+            row['attempts'].insert(attempt - 1, dict(row['attempts'][0], code='CHECK_TIMEOUT',
+                                                     requestId=f'{attempt + 10:032x}', attempt=attempt))
+            row['attempts'][attempt]['attempt'] = attempt + 1
+
+        add_timeout(2)
+        verify(row, busy=False)
+        add_timeout(3)
+        with self.assertRaises(ValueError):
+            verify(row, busy=False)
+
     def test_qol_gate_rejects_missing_skipped_inconsistent_or_fabricated_evidence(self):
         valid = sample_qol()
         sdk = sample_sdk()
@@ -380,6 +424,8 @@ class Sample(unittest.TestCase):
             lambda q: q['mock']['S06'].update(stalePosts=1),
             lambda q: q['mock']['S07']['proof'].update(receipts=2),
             lambda q: q['mock']['S07']['pending'].update(sameBytes=False),
+            lambda q: q['mock']['S07']['proof'].pop('attempts'),
+            lambda q: q['mock']['S07']['pending']['attempts'][0].update(code='CHECK_TIMEOUT'),
             lambda q: q['mock-session']['checks'][5].update(state='skipped'),
             lambda q: q['mock-session']['requests'].pop(),
             lambda q: q['ide']['browser'].update(completions=[]),
@@ -486,7 +532,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=373, executed=373, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=374, executed=374, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))

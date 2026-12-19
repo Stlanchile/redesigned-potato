@@ -214,7 +214,7 @@ def validate_completion(command, evidence):
     if command in sdk.COMMANDS:
         sdk.validate(command, evidence.get('sdk', {}), evidence.get('qol', {}))
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 373 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 374 if 'discover' in command else 1)
     if command == MOCK:
         test_count(evidence.get('node', {}), 'node', 83)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):

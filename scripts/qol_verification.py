@@ -117,6 +117,27 @@ def doctor(row, auth):
                     and re.fullmatch('[a-f0-9]{32}', r['requestId']) for r in requests), auth + ' doctor')
 
 
+def receipt_reads(row, *, busy):
+    attempts = row['attempts']
+    retries = len(attempts) - 3
+    require(0 <= retries <= 2 and row['reads'] == ['overview'] * (retries + 1) + ['session', 'stream'],
+            'S07 receipt reads')
+    if busy:
+        require(retries == 1 and attempts[0]['code'] == 'STORAGE_BUSY', 'S07 busy fixture')
+    ids = {row['requestId']}
+    operations = ['getSwarmOverview'] * (retries + 1) + ['getSwarmSession', 'getSwarmStream']
+    for i, (op, trace) in enumerate(zip(operations, attempts, strict=True)):
+        request_id = trace['requestId']
+        require(re.fullmatch('[a-f0-9]{32}', request_id) and request_id not in ids, 'S07 request ID')
+        ids.add(request_id)
+        expected = dict(operationId=op, attempt=i + 1 if i <= retries else 1, requestId=request_id,
+                        status=200, kind=None, code=None, recovery=None)
+        if i < retries:
+            require(trace['code'] in ('STORAGE_BUSY', 'CHECK_TIMEOUT'), 'S07 transient error')
+            expected.update(status=503, kind='http', code=trace['code'], recovery='RETRY_LATER')
+        require(same(trace, expected), 'S07 receipt attempt')
+
+
 def scenarios(rows, provider):
     require(set(rows) == {f'S0{i}' for i in range(1, 8)}, 'scenario list')
     empty, off, failed, denied = (rows[f'S0{i}'] for i in range(1, 5))
@@ -145,9 +166,10 @@ def scenarios(rows, provider):
     for case in ('proof', 'pending'):
         row = lost[case]
         pending = case == 'pending'
+        receipt_reads(row, busy=provider == 'mock' and pending)
         require(re.fullmatch('[a-f0-9]{32}', row['requestId']) and row['lost'] == 202
                 and row['checked'] == ('check_result' if pending else 'registered')
-                and same(row['originalPosts'], 1) and row['reads'] == ['overview', 'session', 'stream']
+                and same(row['originalPosts'], 1)
                 and same(row['replayPosts'], int(pending)) and row['sameBytes'] is (True if pending else None)
                 and same(row['receipts'], 1), 'S07 ' + case)
 

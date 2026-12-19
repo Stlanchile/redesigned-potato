@@ -158,17 +158,66 @@ async function raceCase(create, options, sid, setup, seed) {
   } finally { a.close(); b.close(); }
 }
 
-async function lostCase(create, options, sid, pending) {
-  const posts = [], reads = [], accepted = [];
-  let checking = false;
+// Simulate a busy store once on the first receipt check after a lost 202.
+// Serve the retry and any later requests normally, including the replay refresh.
+function busyAfterSubmit() {
+  let submitted = false, served = false;
+  return {intercept(req, res, route) {
+    if (req.method === 'POST' && req.url.endsWith('/actions')) submitted = true;
+    if (submitted && !served && req.method === 'GET' && req.url.endsWith('/overview')) {
+      served = true;
+      return res.writeHead(503, {'Content-Type':'application/json',
+        'X-Request-ID':crypto.randomUUID().replaceAll('-', ''),
+        'X-RoadWatch-Error-Code':'STORAGE_BUSY', 'X-RoadWatch-Recovery':'RETRY_LATER'})
+        .end(JSON.stringify({error:'Storage busy'}));
+    }
+    return route();
+  }};
+}
+
+function verifyReceiptReads(reads, attempts, responses, busy, postId) {
+  // Only a trusted, transient overview error can precede the three successful GETs.
+  const retries = attempts.length - 3;
+  assert(retries >= 0 && retries <= 2);
+  if (busy) {
+    assert.equal(retries, 1);
+    assert.equal(attempts[0].code, 'STORAGE_BUSY');
+  }
+  assert.deepEqual(reads, [...Array(retries).fill('overview'), 'overview', 'session', 'stream']);
+  assert.deepEqual(attempts.map(t => [t.status, t.requestId, t.code, t.recovery]), responses);
+  const ids = new Set([postId]);
+  const operations = {overview:'getSwarmOverview', session:'getSwarmSession', stream:'getSwarmStream'};
+  for (const [i, trace] of attempts.entries()) {
+    const {requestId, code} = trace;
+    assert.match(requestId, /^[a-f0-9]{32}$/);
+    assert(!ids.has(requestId));
+    ids.add(requestId);
+    const retry = i < retries;
+    if (retry) assert(['STORAGE_BUSY', 'CHECK_TIMEOUT'].includes(code));
+    assert.deepEqual(trace, {operationId:operations[reads[i]], attempt:i <= retries ? i + 1 : 1,
+      requestId, status:retry ? 503 : 200, kind:retry ? 'http' : null,
+      code:retry ? code : null, recovery:retry ? 'RETRY_LATER' : null});
+  }
+}
+
+async function lostCase(create, options, sid, pending, busy) {
+  const posts = [], reads = [], attempts = [], responses = [], accepted = [];
+  const base = options.baseURL + '/api/swarm/sessions/' + sid;
+  let checking;
   const rw = create({...options, async fetch(url, init) {
     if (checking) {
       assert.equal(init.method, 'GET');
-      reads.push(url.endsWith('/overview') ? 'overview' : url.includes('/stream?') ? 'stream' : 'session');
-      if (pending && url.includes('/stream?')) return withholdReceipt(await fetch(url, init));
+      const operation = checking.get(url);
+      reads.push(operation);
+      assert(operation, 'Unexpected receipt check URL');
+      const response = await fetch(url, init);
+      const {headers} = response;
+      responses.push([response.status, headers.get('X-Request-ID'),
+        headers.get('X-RoadWatch-Error-Code'), headers.get('X-RoadWatch-Recovery')]);
+      return pending && operation === 'stream' ? withholdReceipt(response) : response;
     }
     if (init.method === 'POST') {
-      assert(url.endsWith('/actions'));
+      assert.equal(url, base + '/actions');
       posts.push(init.body);
       if (posts.length === 1) return truncate(url, init, accepted);
     }
@@ -184,11 +233,13 @@ async function lostCase(create, options, sid, pending) {
     assert.equal(JSON.parse(posts[0]).action_id, submission.id);
     await assert.rejects(reopened.actions.check(submission), {kind:'input'});
     await assert.rejects(reopened.actions.replay({...submission}, {confirmed:true}), {kind:'input'});
-    checking = true;
-    const checked = await rw.actions.check(submission);
-    checking = false;
+    checking = new Map([[base + '/overview', 'overview'], [base, 'session'],
+      [base + '/stream?after=' + submission.after, 'stream']]);
+    const checked = await rw.actions.check(submission, {onTrace:t => attempts.push(t)});
+    checking = undefined;
     assert.equal(checked.state, pending ? 'check_result' : 'registered');
-    assert.deepEqual(reads, ['overview', 'session', 'stream']);
+    if (pending) assert.equal(checked.error.kind, 'network');
+    verifyReceiptReads(reads, attempts, responses, busy, result.error.requestId);
     assert.equal(posts.length, 1);
     if (pending) {
       await assert.rejects(rw.actions.replay(submission, {confirmed:false}), {kind:'input'});
@@ -202,7 +253,7 @@ async function lostCase(create, options, sid, pending) {
     const receipts = (await timeline(reopened, sid)).filter(i => i.type === 'approval.received');
     assert.deepEqual(receipts.map(i => i.action), [review.action]);
     return {lost:result.error.status, requestId:result.error.requestId, checked:checked.state,
-      originalPosts:1, reads, replayPosts:posts.length - 1, sameBytes:pending ? posts[0] === posts[1] : null,
+      originalPosts:1, reads, attempts, replayPosts:posts.length - 1, sameBytes:pending ? posts[0] === posts[1] : null,
       receipts:receipts.length};
   } finally { rw.close(); reopened.close(); }
 }
@@ -213,7 +264,8 @@ export async function verifyScenarios(create, provider, signal) {
   for (const [id, mode] of Object.entries({S01:'empty', S02:'disabled', S03:'outage', S04:'token',
     S05:'token', S06:'token', proof:'token', pending:'token'})) {
     signal?.throwIfAborted();
-    const service = await host(provider, mode);
+    const busy = provider === 'mock' && id === 'pending';
+    const service = await host(provider, mode, busy ? busyAfterSubmit() : {});
     const {url, token} = service;
     try {
       signal?.throwIfAborted();
@@ -257,7 +309,7 @@ export async function verifyScenarios(create, provider, signal) {
         const {seed, sid} = await session(create, options, setup);
         if (id === 'S05') rows.S05 = await streamCase(create, options, sid);
         else if (id === 'S06') rows.S06 = await raceCase(create, options, sid, setup, seed);
-        else (rows.S07 ??= {})[id] = await lostCase(create, options, sid, id === 'pending');
+        else (rows.S07 ??= {})[id] = await lostCase(create, options, sid, id === 'pending', busy);
       }
     } finally { await service.close(); }
     // A fresh listener must be able to bind the exact address after shutdown.
