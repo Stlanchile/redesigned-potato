@@ -210,7 +210,7 @@ def validate_completion(command, evidence):
     if command[1:3] == ['-m', 'scripts.python_tests']:
         test_count(evidence.get('python', {}), 'python', 362 if 'discover' in command else 1)
     if command == MOCK:
-        test_count(evidence.get('node', {}), 'node', 81)
+        test_count(evidence.get('node', {}), 'node', 83)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
         validate_http(evidence, 'proxy' if command == CONTRACTS else 'mock')
     if command == RECOVER and evidence.get('recovery') != list(RECOVERY.values()):

@@ -87,7 +87,7 @@ class Sample(unittest.TestCase):
                      checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
                              for c in checks])
         valid['checks'][0]['completion'] = dict(mock=62, branches=sample_branches(), node=dict(
-            tests=81, passed=81, skipped=0, cancelled=0, todo=0, failed=0))
+            tests=83, passed=83, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
         check.validate(valid, checks, 'a'*64, False)
@@ -188,7 +188,7 @@ class Sample(unittest.TestCase):
         for command, language, counts in (
             (check.GROUPS['backend'][3], 'python', dict(total=362, executed=362, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
-            (check.MOCK, 'node', dict(tests=81, passed=81, skipped=0, cancelled=0, failed=0, todo=0)),
+            (check.MOCK, 'node', dict(tests=83, passed=83, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
             evidence = {language: counts, 'mock': 62, 'branches': sample_branches()}
             check.validate_completion(command, evidence)

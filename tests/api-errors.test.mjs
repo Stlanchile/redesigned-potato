@@ -232,10 +232,13 @@ test('T11 T12 stream failures after the first frame never append JSON or expose 
   assert.deepEqual(first.subarray(5),jpeg);
   fault=true;
   await assert.rejects(reader.read());
-  await t.waitFor(()=>records.some(row=>row.request_id===rid && row.phase==='stream_closed'));
-  const rows = records.filter(row=>row.request_id===rid);
-  assert.deepEqual(rows.map(row=>row.phase),['handshake','stream_closed']);
-  assert(rows[1].interrupted && rows[1].lifetime_ms>=0);
+  // The peer may observe the disconnect before the server's close callback.
+  // waitFor retries a thrown assertion, while a returned false resolves immediately.
+  await t.waitFor(()=>{
+    const rows = records.filter(row=>row.request_id===rid);
+    assert.deepEqual(rows.map(row=>row.phase),['handshake','stream_closed']);
+    assert(rows[1].interrupted && rows[1].lifetime_ms>=0);
+  });
   const early = await get('/api/agents',{cookie});
   expect(early,500,'UNCLASSIFIED_ERROR','NONE');
   assert.doesNotMatch(await early.text()+JSON.stringify(records),/sentinel|rw_session|Bearer/);
@@ -263,6 +266,78 @@ const view = {...identity,status:'waiting_human',last_sequence:7,as_of:'yesterda
   pending_action:{interrupt_id:'interruption',actions:['approve'],work_order_id:'order',expected_version:3},
   next_step:{owner:'operator',required_inputs:{approve:['note']}},evidence:{photos:[{id:ref}]}};
 const jsonReply = (data,status=200) => new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
+
+function readRejection(reason='STORAGE_BUSY', action='RETRY_LATER', type='application/json', status=503, rid=fake) {
+  return new Response('{"error":"busy"}',{status,headers:{'content-type':type,[code]:reason,[recovery]:action,[id]:rid}});
+}
+
+test('T06 T10 only a fresh overview after bounded lock contention can authorize the next step',async()=>{
+  const reads = [];
+  const changed = {...view,assessment:{severity:'high'}};
+  const replies = [jsonReply(view),readRejection(),readRejection('CHECK_TIMEOUT'),jsonReply(changed)];
+  const client = actionClient(async (path,init)=>{
+    assert.equal(path,'/api/swarm/sessions/'+sid+'/overview');
+    reads.push(init);
+    return replies.shift();
+  });
+  const decision = await client.inspectAction(sid);
+  const result = await client.submitAction(decision,approval);
+  assert.equal(result.state,'stale');
+  assert.equal(result.overview.assessment.severity,'high');
+  assert.deepEqual(reads.map(r=>r.method??'GET'),['GET','GET','GET','GET']);
+  assert.equal(new Set(reads.slice(1).map(r=>r.signal)).size,1,'one deadline across all attempts');
+
+  let writes=0, refreshes=0;
+  const active = actionClient(async (path,init)=>{
+    if (init.method==='POST') {
+      writes++;
+      return jsonReply(identity,202);
+    }
+    if (writes && ++refreshes===1) return readRejection();
+    return jsonReply(view);
+  });
+  const registered = await active.submitAction(await active.inspectAction(sid),approval);
+  assert.equal(registered.state,'registered');
+  assert.equal(registered.overview.session_id,sid);
+  assert.equal(refreshes,2);
+  assert.equal(writes,1);
+});
+
+test('T08 T10 stop on exhaustion, cancellation, malformed guidance, or an ambiguous write',async()=>{
+  for (const [reply,expected] of [
+    [()=>readRejection(),3],
+    [()=>readRejection('STORAGE_UNAVAILABLE','MANUAL_REVIEW'),1],
+    [()=>readRejection('STORAGE_BUSY','FIX_INPUT'),1],
+    [()=>readRejection('STORAGE_BUSY','RETRY_LATER','text/html'),1],
+    [()=>readRejection('STORAGE_BUSY','RETRY_LATER','application/json',403),1],
+    [()=>readRejection('STORAGE_BUSY','RETRY_LATER','application/json',503,'bad'),1],
+  ]) {
+    let calls=0;
+    const client=actionClient(async()=>{ calls++; return reply(); });
+    await assert.rejects(client.inspectAction(sid));
+    assert.equal(calls,expected);
+  }
+  for (const mode of ['cancel','deadline']) {
+    const stop = new AbortController();
+    let calls=0;
+    const client=actionClient(async()=>{
+      calls++;
+      if (mode==='cancel') setTimeout(()=>stop.abort(new Error('sentinel')),10);
+      return readRejection();
+    },mode==='cancel'?5000:40);
+    await assert.rejects(client.inspectAction(sid,{signal:stop.signal}),err=>!err.message.includes('sentinel'));
+    assert.equal(calls,1);
+  }
+  const calls=[];
+  const client=actionClient(async (path,init)=>{
+    calls.push(init.method??'GET');
+    return path.endsWith('/overview') ? jsonReply(view) : readRejection();
+  });
+  const result=await client.submitAction(await client.inspectAction(sid),approval);
+  assert.equal(result.state,'check_result');
+  assert.equal((await client.checkAction(result.submission)).state,'check_result');
+  assert.deepEqual(calls,['GET','GET','POST','GET','GET']);
+});
 
 test('T05 every published pair is accepted, a different action is never trusted',()=>{
   const registry = spec['x-roadwatch-recovery'];

@@ -137,25 +137,47 @@ async function received(response, submission, signal) {
   }
 }
 
+function waitForRead(ms,signal) {
+  return new Promise(resolve=>{
+    const timer = setTimeout(finish,ms);
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort',finish);
+      resolve();
+    }
+    signal.addEventListener('abort',finish,{once:true});
+    if (signal.aborted) finish();
+  });
+}
+
 export function actionClient(send = (path,init)=>fetch(path,init), timeoutMs = 5000) {
   const decisions = new WeakSet(), submissions = new WeakSet();
   const deadline = signal => AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]);
   const request = (path,options) => send(path,{credentials:'same-origin',cache:'no-store',redirect:'error',...options});
 
-  async function get(path, signal) {
-    let response;
-    try {
-      response = await request(path,{signal});
-      if (response.ok && response.headers.get('Content-Type')?.split(';')[0]==='application/json') {
-        return parseJSON(await response.text());
+  async function get(path, signal, delays = []) {
+    for (let attempt=0; ; attempt++) {
+      let response;
+      try {
+        response = await request(path,{signal});
+        if (response.ok && response.headers.get('Content-Type')?.split(';')[0]==='application/json') {
+          return parseJSON(await response.text());
+        }
+      } catch { /* Translate connection and parse errors below. */ }
+      discard(response);
+      const error = parseError(response);
+      if (attempt < delays.length && error.status===503 && error.requestId &&
+          error.recovery==='RETRY_LATER' && response.headers.get('Content-Type')?.split(';')[0]==='application/json') {
+        await waitForRead(delays[attempt],signal);
+        if (!signal.aborted) continue;
       }
-    } catch { /* Translate connection and parse errors below. */ }
-    discard(response);
-    const error = parseError(response);
-    throw Object.assign(new Error(error.message),error);
+      throw Object.assign(new Error(error.message),error);
+    }
   }
 
-  const overview = (sid,signal) => assistant(sid,path=>get(path,signal));
+  // Only this passive snapshot opts into backoff. Keep the original deadline
+  // and compare the fresh decision again before making any write.
+  const overview = (sid,signal) => assistant(sid,path=>get(path,signal,[250,500]));
   async function inspectAction(sid,{signal}={}) {
     const view = await overview(sid,deadline(signal));
     if (view.session_id!==sid || typeof view.incident_id!=='string' || !view.incident_id) throw new Error('会话或事件编号不符');

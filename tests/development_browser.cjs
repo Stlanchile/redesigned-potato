@@ -23,16 +23,22 @@ const consumer = moduleUrl(example('api-actions-example').replace("'./agent-team
   JSON.stringify(moduleUrl(example('agent-team-example')))));
 
 async function independentActions(module) {
-  const {actionClient} = await import(module);
+  const {actionClient,parseError} = await import(module);
   const ids = new Set();
   async function request(path,init) {
     const response = await fetch(path,init);
     const id = response.headers.get('X-Request-ID');
-    if (!response.ok || !/^[0-9a-f]{32}$/.test(id) || ids.has(id) ||
-        response.headers.has('X-RoadWatch-Error-Code') || response.headers.has('X-RoadWatch-Recovery')) {
+    if (!/^[0-9a-f]{32}$/.test(id) || ids.has(id)) throw Error('Invalid or repeated request ID');
+    ids.add(id);
+    if (!response.ok) {
+      // Let the example handle a real temporary snapshot failure, including its retry limit.
+      if ((init?.method??'GET')==='GET' && path.endsWith('/overview') && response.status===503 &&
+          parseError(response).recovery==='RETRY_LATER') return response;
+      throw Error('Unexpected action response status');
+    }
+    if (response.headers.has('X-RoadWatch-Error-Code') || response.headers.has('X-RoadWatch-Recovery')) {
       throw Error('Unexpected action response headers');
     }
-    ids.add(id);
     return response;
   }
   const post = async (path,data,method='POST') => (await request(path,{method,
