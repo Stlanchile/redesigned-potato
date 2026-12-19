@@ -51,6 +51,11 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix packages/road
 | 直接测试回环本机认证 | `.venv/bin/python -m scripts.isolated_dev backend --port 8875 --auth local_trusted` |
 | 打开该工作树的独立 Chromium 配置 | `python3 -m scripts.isolated_dev browser --port 5174 --executable chromium` |
 
+启动器先检查子进程，再用回环 GET 验证公开 health、能力声明和列出的页面。HTTP 可达只说明这些检查通过。
+它不会自动登录或读取受保护的接单状态。缺少前端构建时，独立后端只列已验证的入口。
+browser 模式打开独立配置，不代替服务启动。系统找不到 chromium 时用 --executable 指定本机已安装的兼容浏览器。
+端口或工作树冲突时选择空闲端口或先在原终端 Ctrl+C，不删除锁文件。启动超时或提前退出时核对依赖与本工作树配置。
+
 纯 Node 工作可直接运行 `npm --prefix frontend run dev:mock -- --port 5173 --strictPort`。从干净的工作树和环境启动。模拟状态保存在当前 Vite 进程，重启后恢复初始数据。代理模式会启动同工作树的后端，使用回环地址及会话认证。打开前端地址下的 `/auth/login`，按启动器提示从 `data/development/session` 第二行读取该工作树的开发密码。浏览器 Cookie 不按端口隔离。每棵工作树使用独立浏览器配置，避免同一主机上的会话互相覆盖。
 
 模拟页面右下角标有“模拟数据”。访问 `/swarm.html?mode=live`，选择首条事件并启动会话。首次事件流会主动断开，浏览器会从上次序号继续。按提示补拍时，在看板相机抓拍后登记任务 `M-04` 和点位 `P04`，将新证据编号填入会话。现场回执需要另一张新抓拍。任务内的事件可使用“任务补拍”。
@@ -188,6 +193,10 @@ PYTHONPATH=.:tests .venv/bin/python tests/api_errors_perf.py --output data/devel
 
 ## V0.10.8 轻量 SDK
 
+应用 V0.10.8 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.10.7 和 SSE v1。
+[前端接入单](sdk-delivery.md)与[完整清单](sdk-quickstart.md#接口对照)说明 14 项映射、48 项原 HTTP 操作及三个入口的共享会话。
+浏览器使用已登录的同源 session，Node 使用服务端 token 或独占回环直连 local_trusted。
+
 消费端请从[中文快速入门](sdk-quickstart.md)开始。包与应用分别使用锁文件，SDK 没有运行时依赖。
 本地开发安装见上文。以下命令从工作树根目录运行，使用本包固定编译器。
 构建会清空 SDK 自身的 dist，并从冻结的 OpenAPI 生成响应类型、相关校验规则和恢复映射。
@@ -211,5 +220,27 @@ PYTHON="$PWD/.venv/bin/python" node scripts/sdk_check.mjs --integration --output
 与 sdk.json 中真实请求的状态统计分开。
 设置 --output 保留安装包、清单、体积、外部项目和 sdk.json。请勿提交这些输出。
 运行单独检查时使用不含部署配置和凭据的环境。CI 按组准备并独立复核每项完成记录。
+sdk.json 保留原门槛，qol.json 记录独立消费、IDE、诊断、场景与启动器结果。仅 --integration 使用双端夹具。
+`firstReadMs` 从已启动的空场夹具安装到首次读取，`delivery.firstTeamMs` 覆盖接收归档、解压、校验、离线安装和 Doctor 受保护读取。
+两项自动化门槛均为 900000 毫秒以内。真人接入另填[记录模板](sdk-troubleshooting.md)。
 浏览器生产体积以 Vite 8.4.2 未裁去任何公开导出的全部块逐一 gzip -n -9 -c 后求和，上限 30720 字节。
 只允许本地打包，禁止发布。切换或回退时按快速入门释放资源，保留待核查记录。
+
+### 生成离线交付与复现场景
+
+安装依赖后，在工作树外的已存在父目录下选择全新输出名。生成器需要完整 Git 检出、Node/npm 和 GNU tar、sha256sum。
+默认以当前 HEAD 为基线，也可用已核实的完整祖先 `BASE`。version.json 记录实际 HEAD、dirty 和相关源文件摘要。
+交付时核对 `qol.json` 中本次验收的包与归档摘要。直接分发验收目录中 delivery 下的归档及独立摘要即可。
+单独生成时也会重新打包并独立验收，同版本的不同内容按构建标识区分。不要外发验收目录或内部报告。
+
+```bash
+: "${DELIVERY_DIR:?Set a new output directory outside the worktree}"
+PYTHON="$PWD/.venv/bin/python" node scripts/sdk_delivery.mjs --output "$DELIVERY_DIR"
+node scripts/sdk_scenarios.mjs list
+node scripts/sdk_scenarios.mjs run S01
+# Ctrl+C 停止本次演练后再运行
+PYTHON="$PWD/.venv/bin/python" node scripts/sdk_scenarios.mjs verify --all
+```
+
+[七场景指南](sdk-scenarios.md)区分人工客户端与自动化模拟输入。仅合成回环夹具提供故障注入。
+修改 SDK 源码后先重新构建。验收目录中的外部工程只用于验证，不得复制到交付包。

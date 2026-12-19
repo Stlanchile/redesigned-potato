@@ -1,3 +1,4 @@
+export {browserDoctor} from './examples/doctor-browser.mjs';
 import {createRoadWatch, RoadWatchError} from '@roadwatch/sdk';
 import {audit, dashboard, journey} from './journey.mjs';
 import {fixtures, withholdReceipt} from './fixtures.mjs';

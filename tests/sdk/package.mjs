@@ -111,7 +111,7 @@ export function install(root,env,artifact) {
 
 export function types(root,env) {
   copyFileSync(join(sdk,'test/consumer.ts'),join(root,'consumer.mts'));
-  save(join(root,'tsconfig.json'),{...read(join(sdk,'test/tsconfig.json')), files:['consumer.mts']});
+  save(join(root,'tsconfig.json'),{...read(join(sdk,'test/tsconfig.json')), files:['consumer.mts','examples/team.mts']});
   assert(!readdirSync(root).includes('src'));
   command(root,env,process.execPath,[join(sdk,'node_modules/typescript/bin/tsc'),'-p','tsconfig.json']);
   return ts.version;

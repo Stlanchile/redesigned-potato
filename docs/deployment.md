@@ -1,14 +1,28 @@
-# RoadWatch V0.9.3 部署
+# RoadWatch V0.10.8 部署与开发边界
+
+应用 V0.10.8 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.10.7 和 SSE v1。
+此处说明配置与历史升级路径。独立部署、长稳、现场硬件及商业模型仍需各自验证。
+开发联调按[隔离启动](development.md#启动与隔离)进行。只拿到私有包时参阅[接入单](sdk-delivery.md)。
+[接口清单](sdk-quickstart.md#接口对照)区分 14 项 SDK 映射与 48 项原 HTTP 操作。升级 SDK 无需迁移数据库。
+从含设备记录的版本升级或回退时，同时参照[设备库与风险锁](development.md#v0102-核验摘要核查及数据库回退)，
+保留完整业务回执、数据库伴随文件及证据原图。仅在隔离副本演练。
+
+## V0.9.3 历史迁移适用范围
+
+以下备份提示适用于跨越 V0.9.3 任务历史访问保护的升级。
 
 升级前请按[巡检任务与运行历史](missions-v0.9.3.md)整体备份证据、操作日志、检查点、知识、空间导出及传感记录。旧版缺少任务数据的访问保护，回退必须同时恢复对应的旧版备份。
 
 受管知识的模型和向量传输均须绑定各自受信端点并按版本授权。配置迁移、诊断与评测命令见 [模型接入与评测](swarm-v0.8.2.md)。
 
-在 Linux 上使用 Python 3.11+ 和项目虚拟环境。在仓库根目录执行：
+## 当前环境准备
+
+使用 Linux x86_64、Python 3.11.16、Node 26.2.0 和 npm 12.0.1。在独立部署副本的仓库根目录准备环境。
 
 ```sh
-uv pip install --python .venv/bin/python -r requirements-swarm.txt
-npm --prefix frontend ci
+python3.11 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements-swarm-linux-cp311.txt
+npm --prefix frontend ci --ignore-scripts --no-audit
 npm --prefix frontend run build
 (umask 077 && cp -n .env.example .env)
 .venv/bin/python -m roadwatch_config check

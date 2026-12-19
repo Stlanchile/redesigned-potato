@@ -44,11 +44,21 @@ async function run() {
     assert.equal(cookies[0].httpOnly,true);
     const result=await web.executeJavaScript('window.runSDK('+JSON.stringify(provider)+','+JSON.stringify(mode)+')');
     assert.equal(apiRequests,result.sdk.requests+result.fixtureRequests);
+    const originalRequests=apiRequests;
+    if (mode==='empty') {
+      const {report,text}=await web.executeJavaScript('window.doctor()');
+      assert.equal(report.exitCode,0);
+      assert.match(text,/当前空场/);
+      assert.equal(report.deployment.auth,'session');
+      assert.equal(report.requests.length,6);
+      assert.equal(apiRequests-originalRequests,6);
+      writeFileSync(join(directory,provider+'-doctor.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
+    }
     assert.deepEqual(violations,[]);
     assert.equal(await web.executeJavaScript('document.querySelector("main").textContent'),
       mode==='business'?'演练已完成 · 5 次人工登记':'综合态势 · '+mode);
     writeFileSync(join(directory,provider+'-'+mode+'-browser.json'),JSON.stringify({...result,
-      sandbox:true,httpOnly:true,apiRequests,fixtureLogins:1,electron:process.versions.electron,
+      sandbox:true,httpOnly:true,apiRequests:originalRequests,fixtureLogins:1,electron:process.versions.electron,
       chrome:process.versions.chrome},null,2)+'\n',{flag:'wx'});
     console.log('Sandboxed installed SDK session passed',provider,mode,apiRequests);
   } finally {

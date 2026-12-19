@@ -153,6 +153,7 @@ def completion(command, folder):
     evidence = {}
     if command in sdk.COMMANDS:
         evidence['sdk'] = sdk.completion(folder)
+        evidence['qol'] = sdk.qol_verification.completion(folder, command[-1])
     if command[1:3] == ['-m', 'scripts.python_tests']:
         evidence['python'] = read('python.json')
     if command == MOCK:
@@ -211,9 +212,9 @@ def validate_http(evidence, key):
 
 def validate_completion(command, evidence):
     if command in sdk.COMMANDS:
-        sdk.validate(command, evidence.get('sdk', {}))
+        sdk.validate(command, evidence.get('sdk', {}), evidence.get('qol', {}))
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 364 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 373 if 'discover' in command else 1)
     if command == MOCK:
         test_count(evidence.get('node', {}), 'node', 83)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):

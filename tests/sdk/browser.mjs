@@ -41,7 +41,7 @@ export async function buildBrowser(root) {
   writeFileSync(join(root,'page.js'),page[0].code);
   writeFileSync(join(root,'sdk.html'),`<!doctype html><html lang="zh"><meta charset="utf-8">
 <title>RoadWatch SDK 同源消费</title><main>合成演练</main>
-<script type="module">import {check} from './page.js'; window.runSDK=check;</script></html>\n`);
+<script type="module">import {check,browserDoctor} from './page.js'; window.runSDK=check; window.doctor=browserDoctor;</script></html>\n`);
   return {vite:vite.version,command:'gzip -n -9 -c',chunks,gzip,raw:chunks.reduce((sum,c)=>sum+c.bytes,0)};
 }
 

@@ -1,34 +1,40 @@
 # RoadWatch 轻量 SDK 快速入门
 
-`@roadwatch/sdk@0.10.8` 是私有 ESM 包，面向 RoadWatch V0.10.7 的 HTTP 契约和 SSE v1。
-综合态势、智能体工作台和全局助手共用同一监听实例的会话。SDK 不保存业务副本，不改变审批和设备权限。
-只安装本地压缩包，运行时第三方依赖为零。公开声明随包提供。请勿从 `dist` 深层导入。
+`@roadwatch/sdk@0.10.8` 是 RoadWatch V0.10.8 的私有 ESM 包，适配 HTTP V0.10.7 与 SSE v1。
+对照 [版本与回退](sdk-compatibility.md) 核实 `version.json` 中的 QoL 构建标识。运行时第三方依赖为零，公开声明随包提供。
+请勿从 `dist` 深层导入。三个入口共用同一服务实例的会话，SDK 不保存业务副本。
 
 ## 从空目录接通
 
-准备 Node 26、npm 12、交付目录、已运行的隔离服务、对应的操作席授权和已上报的演练事件编号。
-在交付目录设置 `DELIVERY`，再到一个新目录安装。压缩包和校验文件要放在一起。
+按交付根目录 README 校验外层摘要并解压，在解压后的根目录执行下列命令。仅首次安装前运行 `verify.mjs`。
+使用 Node 26.2.0、npm 12.0.1。向维护者领取隔离演练地址和已上报的合成事件号。
+下例为已授权的本机直连模式，端口以[场景启动信息](sdk-scenarios.md)为准。
 
 ```bash
-export DELIVERY="$PWD"
-(cd "$DELIVERY/package" && sha256sum -c SHA256SUMS)
-mkdir "$HOME/roadwatch-consumer"
-cd "$HOME/roadwatch-consumer"
+node verify.mjs
 npm init -y
-npm install --offline --ignore-scripts --no-audit --no-fund "$DELIVERY/package/roadwatch-sdk-0.10.8.tgz"
-cp -R "$DELIVERY/examples" ./examples
-node --input-type=module -e "import {createRoadWatch} from '@roadwatch/sdk'; console.log(typeof createRoadWatch)"
-```
-
-应输出 `function`。在已授权的 Node 服务端设置固定的 `RW_SDK_URL` 和 `RW_SDK_AUTH=token`，
-通过服务的密钥注入机制提供 `RW_SDK_TOKEN`。勿将令牌写入命令行、网页、日志或版本库。
-在本机演练时，也可选择后端已启用的回环直连模式。以下端口仅为演练示例。
-
-```bash
-export RW_SDK_URL=http://127.0.0.1:8889
+npm install --offline --ignore-scripts --no-audit --no-fund ./package/roadwatch-sdk-0.10.8.tgz
+export RW_SDK_URL=http://127.0.0.1:8899
 export RW_SDK_AUTH=local_trusted
 unset RW_SDK_TOKEN
+node examples/doctor.mjs
+node examples/doctor.mjs --summary --json
 node examples/dashboard.mjs
+```
+
+[Doctor](sdk-examples/doctor.mjs) 使用有时限的六个 GET。先看公开 health、capabilities，再看操作席 ready、status、角色目录和团队状态。
+首次 403 即停止，认证不匹配不会尝试换身份。服务声明与单次读取均不能证明全部 62 项操作兼容。
+自检成功返回 0，环境、协议、网络或服务失败返回 1，预期降级返回 2，认证或来源不符返回 3，取消返回 130。
+`CHECK_FAILED` 表示检查失败。`LIVE_DISABLED` 可按服务声明使用回放。仅成功读取团队状态时判断空场。
+模型能力未知，硬件未测。遇到前后状态变化请重新核对。详见[排障说明](sdk-troubleshooting.md)。
+
+浏览器在已登录的同源页面打包导入[自检模块](sdk-examples/doctor-browser.mjs)，与 Node 复用判定规则。
+浏览器不读取安装目录，版本未知时请查看构建清单。TypeScript 服务端最小示例见[团队读取](sdk-examples/team.mts)。
+
+```js
+import {browserDoctor} from './examples/doctor-browser.mjs';
+const {report, text} = await browserDoctor();
+document.querySelector('pre').textContent = text;
 ```
 
 ### 身份选择
@@ -59,6 +65,14 @@ try {
 ```
 
 ## 三个入口
+
+综合态势只读。工作台按事件或照片会创建或复用会话，按 sid 只连接已有会话。助手按同一实例的 sid 只读概览。先设置演练事件编号。
+
+```bash
+node examples/workbench.mjs --incident "$INCIDENT_ID"
+# 在另一终端进入同一交付目录，沿用同一实例和身份，将工作台显示的会话号赋给 SID。
+node examples/assistant.mjs "$SID"
+```
 
 | 示例与命令 | 权限与预期 | 失败及清理 |
 |---|---|---|
@@ -108,7 +122,7 @@ if (decision?.pending_action.actions.includes('supply_photo')) {
 刷新失败时另有 `refreshError`。`rejected` 按错误表处理。`stale` 要求重读并重新确认。
 
 若超时、断网、发送后取消或成功响应被截断，`check_result` 表示送达结果不确定。
-工作台输入 `check` 只读核查。只有连续事件中的会话、事件、序号、`event_id`、`approval.received`、
+工作台提示“结果未知，先核查，请勿重复提交”。未决期间禁止覆盖原句柄。输入 `check` 只读核查。只有连续事件中的会话、事件、序号、`event_id`、`approval.received`、
 `client_action_id` 与动作都吻合才能确认。核查默认总时限 5 秒。若仍不确定，操作员核实后可输入
 `replay` 并再次输入 `REPLAY`。SDK 复用完全相同的请求字节和动作编号，拒绝并发重放和登记后的重放。
 
@@ -122,8 +136,12 @@ if (result.state === 'check_result') {
 }
 ```
 
+输入 `handoff` 仅向授权操作席显示原 sid、incident、业务动作 id、action 和无损十进制 after。请勿将这些信息加入分享日志。
+输入 `summary` 查看本次脱敏请求记录。受控退出 `quit` 会提示未决操作，崩溃或断电无法保证提示。
 决定和原始正文仅保存在原客户端内存中。刷新、关闭或换设备后无法自动恢复。
-先通过授权记录核对 sid、事件、中断、动作编号和时间，再核查会话详情及从提交前水位开始的原始事件。
+重开后使用 `--sid` 定位，仅按授权记录人工核对详情、原事件、动作与水位。核查原始 SSE 时从 after + 1 开始逐帧检查连续序号、
+会话与事件归属、`event_id = sid + "/" + sequence`。只认 `approval.received` 内与原编号一致的 `client_action_id`，
+且 `action` 和 `update.action` 必须都匹配。时间线可能过滤帧，不能单独用作证明。禁止从交接字段重建句柄。
 若缺失精确证明，交由操作席查阅原始业务记录。禁止从页面片段重建请求、仅凭相似工单状态确认或换号重发。
 创建会话响应丢失时，先用 `swarm.list()` 按事件定位，再以 `swarm.get(sid)` 核实。
 

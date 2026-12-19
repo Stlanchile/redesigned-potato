@@ -115,8 +115,8 @@ class IsolationTests(unittest.TestCase):
         with patch.object(isolated_dev.socket, 'socket') as socket:
             probe = socket.return_value.__enter__.return_value
             probe.bind.side_effect = OSError('address in use')
-            with self.assertRaisesRegex(ValueError, 'already in use'):
+            with self.assertRaisesRegex(isolated_dev.LaunchError, '已占用.*空闲端口'):
                 isolated_dev.assert_available([8765])
             probe.bind.assert_called_once_with((isolated_dev.HOST, 8765))
-            with self.assertRaisesRegex(ValueError, 'distinct ports'):
+            with self.assertRaisesRegex(isolated_dev.LaunchError, '端口必须不同.*--backend-port'):
                 isolated_dev.assert_available([8765, 8765])

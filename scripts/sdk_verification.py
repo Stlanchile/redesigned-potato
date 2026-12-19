@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 
+from . import qol_verification
 from .isolated_dev import ROOT
 from .verification import test_count
 
@@ -121,7 +122,7 @@ def journey(row, routes, browser):
                 raise ValueError('Incomplete SDK storage evidence')
 
 
-def validate(command, result):
+def validate(command, result, qol):
     try:
         providers = ['mock'] if command == MOCK else ['mock', 'python']
         test_count(result['tests'], 'node', 50)
@@ -166,5 +167,6 @@ def validate(command, result):
                 journey(row, routes, True)
             else:
                 dashboard(row, True)
+        qol_verification.validate(qol, command[-1], result, OPERATIONS)
     except (AttributeError, KeyError, TypeError) as error:
         raise ValueError('Missing SDK completion evidence') from error

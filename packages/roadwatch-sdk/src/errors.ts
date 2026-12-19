@@ -14,7 +14,9 @@ const messages = {
   callback: '消费端回调异常',
 };
 
+/** 安全错误。按 kind、HTTP 状态、机器码与 recovery 分支，切勿记录正文或原始异常。 */
 export class RoadWatchError extends Error {
+  /** 恢复建议。CHECK_RESULT 需先核查原提交，REFRESH_STATE 需重读后重新决定。 */
   readonly recovery: RecoveryAction;
   constructor(readonly kind: ErrorKind, readonly status = 0,
               readonly requestId: string | null = null,

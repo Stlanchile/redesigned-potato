@@ -2,6 +2,11 @@
 
 本文面向综合态势、智能体工作台和全局助手的接入开发者。先看 [62 项操作及请求、响应定义](../contracts/openapi.json)，再按下文处理并发、失败和人工核查。[只读示例](agent-team-example.mjs)与[人工动作示例](api-actions-example.mjs)可一起复制到接入站点。两个模块仅使用平台 API，无需 React、构建步骤或 SDK。
 
+应用 V0.10.8 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.10.7 和 SSE v1。
+[SDK 与原 HTTP 入口](sdk-quickstart.md#接口对照)逐项列出 14 项映射和其余 48 项。
+综合态势只读团队，工作台按事件创建或复用会话，助手按同一实例的 sid 只读概览。人工审批需另行确认。
+在原工作台用 `summary` 查看当次失败，另一次 [Doctor 采样](sdk-troubleshooting.md)会产生新请求编号。
+
 ## 接入清单
 
 1. 在服务端确认部署的认证方式。先查公开的 `GET /api/health` 和 `GET /api/runtime/capabilities`，使用操作席身份读取 `GET /api/ready`。要了解降级原因，再读 `GET /api/runtime/status`。详见[运行状态指南](runtime-readiness.md)。
