@@ -121,7 +121,10 @@ async function run(station=false) {
     await enter('新抓拍证据编号',await capture());
     await click('提交补拍证据');
     await wait(photoStatus + "?.includes('已提交新抓拍')");
-    await wait(btn('审批')+' !== undefined');
+    // The session snapshot can enable approval before SSE delivers the draft work order.
+    const draftReady = btn('审批')+' !== undefined && '+
+      `[...document.querySelectorAll('.rw-message-item details > summary')].some(el=>el.textContent.endsWith(' · 待审批'))`;
+    await wait(draftReady);
     const count = await js("document.querySelectorAll('.rw-message-item').length");
     assert(count>3);
     await wait("document.querySelector('.rw-map-inspector')?.textContent.includes("+JSON.stringify(config.incident)+")");
@@ -190,7 +193,7 @@ async function run(station=false) {
     await wait(`document.querySelector('.rw-camera[data-mode=evidence] .rw-stack-image')?.naturalWidth > 0`);
     await wait("document.querySelector('.rw-map-inspector')?.textContent.includes("+JSON.stringify(config.incident)+")");
     await win.loadURL(await js('location.href'));
-    await wait(btn('审批')+' !== undefined && document.querySelectorAll(".rw-message-item").length === '+count);
+    await wait(draftReady+' && document.querySelectorAll(".rw-message-item").length === '+count);
     assert.deepEqual(await calls(), seen);
     assert.equal(await js(citation+'.textContent'),snapshot);
     for (const action of ['审批','签收','提交现场回执','确认验收']) {
