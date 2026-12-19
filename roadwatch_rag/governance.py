@@ -28,6 +28,10 @@ from .extraction import (
 )
 
 
+class UnknownRevision(ValueError):
+    """A well-formed revision ID has no stored entry."""
+
+
 class ReviewConflict(RagError):
     """The requested transition is incompatible with the recorded revision."""
 
@@ -135,7 +139,7 @@ def event(db, row, action, actor, reason):
 def revision_row(db, key):
     row = db.execute('SELECT * FROM revisions WHERE revision=?', (key,)).fetchone()
     if not row:
-        raise ValueError('Unknown revision')
+        raise UnknownRevision('Unknown revision')
     return row
 
 

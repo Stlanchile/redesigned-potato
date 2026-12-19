@@ -4,7 +4,7 @@ import sqlite3
 from roadwatch_rag import RagError
 from .assessment import validate_feedback
 from .operations import incident, UNAVAILABLE_JOURNAL
-from .store import binding, canonical, Conflict, fields, rows
+from .store import binding, InvalidRequest, canonical, Conflict, fields, rows
 
 
 def precedents(db, ops, store, knowledge, mission, observation):
@@ -55,10 +55,10 @@ def precedents(db, ops, store, knowledge, mission, observation):
 def choose(db, ops, store, knowledge, mission, body, now):
     fields(body, 'action', 'observation_id', 'document_id', 'version', 'adopt')
     if type(body.get('adopt')) is not bool or type(body.get('version')) is not int:
-        raise ValueError('请选择经验版本和采纳决定')
+        raise InvalidRequest('请选择经验版本和采纳决定')
     oid = body.get('observation_id')
     if not isinstance(oid, str) or not isinstance(body.get('document_id'), str):
-        raise ValueError('请选择观察与经验')
+        raise InvalidRequest('请选择观察与经验')
     for lesson in precedents(db, ops, store, knowledge, mission, oid):
         if lesson['document_id'] == body['document_id'] and lesson['version'] == body['version']:
             db.execute('INSERT INTO mission_choices_v1 VALUES (?,?,?)',

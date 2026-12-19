@@ -69,13 +69,13 @@ export function makeKnowledge(makeId, stamp) {
 
   async function handle(req, res, url) {
     const match = /^\/api\/knowledge\/(search|lessons|documents)(?:\/([^/]+)(?:\/(review|conflict))?)?$/.exec(url.pathname);
-    check(match, '未知知识接口', 404);
+    check(match, '未知知识接口', 404, 'NOT_FOUND');
     const [, resource, key, operation] = match;
     const pattern = resource === 'lessons' ? lessonPattern : revisionPattern;
     check(!key || pattern.test(key), '请检查知识请求、编号或审核意见');
     if (req.method === 'GET' && !operation && ['lessons', 'documents'].includes(resource)) {
       const {after, offset} = query(url, key ? ['offset'] : ['after']);
-      check(!after || pattern.test(after), '无效游标');
+      check(!after || pattern.test(after), '无效游标', 400, 'INVALID_CURSOR');
       if (resource === 'lessons') {
         check(!key, '经验编号无效');
         return send(res, 200, {lessons: [...lessons.values()].filter(item => item.status === 'pending_review' &&
@@ -83,7 +83,7 @@ export function makeKnowledge(makeId, stamp) {
       }
       if (!key) return send(res, 200, {documents: docs.filter(doc => doc.revision > (after ?? '')).map(documentInfo), next_cursor: null});
       const doc = docs.find(item => item.revision === key);
-      check(doc, '维护知识服务不可用', 503, 'knowledge_unavailable');
+      check(doc, '维护知识服务不可用', 503, 'NOT_FOUND', 'knowledge_unavailable');
       const start = queryNumber(offset ?? null, 0, 0, 10000, '分页参数无效');
       return send(res, 200, {...documentInfo(doc), intact: true, chunks: start ? [] : [doc.chunk],
         next_offset: null, history: history.filter(event => event.revision.split('@')[0] === doc.document_id).toReversed(),
@@ -98,12 +98,13 @@ export function makeKnowledge(makeId, stamp) {
       const {excerpts: results, matches, outcome} = citations(phrase);
       return send(res, 200, {results, matches, outcome});
     }
+    res.writeStarted = true;
     const stale = '版本、审核状态或完整性已变化，请刷新';
     if (resource === 'lessons' && operation === 'review') {
       fields(body, ['action', 'reviewer']);
       check(['approve', 'reject'].includes(body.action));
       const item = lessons.get(key);
-      check(item?.status === 'pending_review', stale, 409, 'review_conflict');
+      check(item?.status === 'pending_review', stale, 409, 'REVIEW_CONFLICT', 'review_conflict');
       item.status = body.action === 'approve' ? 'approved' : 'rejected';
       return send(res, 200, {document_id: key, status: item.status});
     }
@@ -113,16 +114,16 @@ export function makeKnowledge(makeId, stamp) {
     check(['approve', 'reject', 'conflict'].includes(action) && (operation === 'conflict' || action !== 'conflict'));
     const reason = text(body.reason, 500);
     const doc = docs.find(item => item.revision === key);
-    check(doc && body.digest === doc.digest, stale, 409, 'review_conflict');
+    check(doc && body.digest === doc.digest, stale, 409, 'REVIEW_CONFLICT', 'review_conflict');
     if (action === 'conflict') {
       check(typeof body.other === 'string' && revisionPattern.test(body.other) && body.other !== key);
       const other = docs.find(item => item.revision === body.other);
       check(other && !conflicts.some(pair => [pair.revision, pair.other].includes(key) &&
-        [pair.revision, pair.other].includes(body.other)), stale, 409, 'review_conflict');
+        [pair.revision, pair.other].includes(body.other)), stale, 409, 'REVIEW_CONFLICT', 'review_conflict');
       conflicts.push({revision: key, other: body.other});
       doc.conflict = other.conflict = true;
     } else {
-      check(doc.status === 'pending_review', stale, 409, 'review_conflict');
+      check(doc.status === 'pending_review', stale, 409, 'REVIEW_CONFLICT', 'review_conflict');
       doc.status = action === 'approve' ? 'approved' : 'rejected';
     }
     history.push({revision: key, digest: doc.digest, action, actor: operator, at: stamp(), reason});

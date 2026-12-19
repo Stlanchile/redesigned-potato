@@ -1,4 +1,4 @@
-# RoadWatch V0.9.5 开发与验证
+# RoadWatch 开发与验证
 
 ## 创建独立工作树
 
@@ -156,3 +156,31 @@ PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
 ## V0.10.6 智能体团队与会话概览
 
 参见[接入指南](agent-team-overview.md)和[同源示例](agent-team-example.mjs)。双端旅程各校验 62 个 HTTP 操作。
+
+## V0.10.7 请求追踪和错误恢复
+
+查看[第三方接入指南](api-integration.md)、[独立动作示例](api-actions-example.mjs)和[契约说明](../contracts/README.md)。
+应用请求记录脱敏 JSON 行。请将 HTTP 请求编号与业务动作编号分开。不要把 URL、凭据、备注、证据或原始异常写入日志。
+增加拒绝分支时在判定处给出类型化原因，同时更新 Python、Node Mock、OpenAPI、独立消费者和契约样本。
+对可能产生副作用的操作先核查结果，禁止自动补发。
+
+在独立工作树内按顺序运行下列专项，再按上文执行模块和组合检查。
+
+```bash
+.venv/bin/python -m unittest discover -s tests -p 'test_api_errors*.py' -v
+node --test tests/api-errors.test.mjs
+npm --prefix frontend run test:mock-contracts
+npm --prefix frontend run test:contracts
+scripts/test-electron.sh parity
+```
+
+两个契约命令均使用回环夹具。检查报告的 `completion.branches` 记录实际收到的状态和原因。
+手工调试时可将 `RW_CHECK_DIR` 指向本次检查独有的空目录以单独保存分支记录。Mock 无需 Python。
+沙箱浏览器在各自独立的合成事件上测试页面和独立示例。存储故障、事务、重启恢复及投递次数以 Python 测试为准。
+
+性能复测只使用合成夹具，每次选择新的输出目录。错误样本记录客户端往返、日志调用本身及独立 SQL 计数。
+
+```bash
+PYTHONPATH=.:tests .venv/bin/python tests/agent_team_perf.py --output data/development/perf/aggregates
+PYTHONPATH=.:tests .venv/bin/python tests/api_errors_perf.py --output data/development/perf/rejections
+```

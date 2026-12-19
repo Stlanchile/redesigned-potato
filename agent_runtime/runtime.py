@@ -15,7 +15,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 from langsmith import tracing_context
 
-from evidence_store import EvidenceImageError
+from evidence_store import EvidenceImageError, InvalidEvidence
 from incident_agents.contracts import ContractError, Message, instant, reply
 from roadwatch_config import load
 from roadwatch_config.provider import allowed
@@ -33,6 +33,16 @@ from .tools import build_registry
 
 
 class Conflict(ValueError):
+    def __init__(self, message, reason='STATE_CONFLICT'):
+        self.reason = reason
+        super().__init__(message)
+
+
+class InvalidAction(ValueError):
+    pass
+
+
+class MissingResource(KeyError):
     pass
 
 
@@ -130,13 +140,13 @@ class Runtime:
     def row(db, sid):
         row = db.execute('SELECT * FROM sessions WHERE id=?', (sid,)).fetchone()
         if not row:
-            raise KeyError('未知会话')
+            raise MissingResource('未知会话')
         return row
 
     def create_session(self, incident):
         record = self.evidence.incident_record(incident)
         if not record:
-            raise KeyError('需要已上报的机器人证据事件')
+            raise MissingResource('需要已上报的机器人证据事件')
         if not self.models:
             for name in ('analysis', 'summarize'):
                 Multimodal(name, None, settings=self.settings)
@@ -154,7 +164,7 @@ class Runtime:
                         or bound['target_id'] != state['location']
                         or bound['mission_id'] != record['mission_id']
                         or (bound['mode'] == 'exercise') != state['fixture']):
-                    raise Conflict('任务证据关联无效')
+                    raise Conflict('任务证据关联无效', 'EVIDENCE_CONFLICT')
                 self.evidence._read_original(record)
                 state['mission_binding'] = bound
             pin = self.spatial.pin(record)
@@ -226,7 +236,7 @@ class Runtime:
             if table == 'report':
                 row = db.execute('SELECT body FROM reports WHERE sid=?', (sid,)).fetchone()
                 if not row:
-                    raise KeyError('报告尚未生成')
+                    raise MissingResource('报告尚未生成')
                 return json.loads(row[0])
             return [
                 json.loads(row[0])
@@ -248,7 +258,7 @@ class Runtime:
     def incident_for(self, evidence_id):
         record = self.evidence.get(evidence_id)
         if not record or not record['event_id']:
-            raise KeyError('证据尚未上报')
+            raise MissingResource('证据尚未上报')
         return record['event_id']
 
     def events(self, sid, after):
@@ -560,13 +570,13 @@ class Runtime:
     def resume_session(self, sid, body):
         aid = body.get('action_id')
         if not isinstance(aid, str) or not 1 <= len(aid) <= 100:
-            raise ValueError('需要 action_id')
+            raise InvalidAction('需要 action_id')
         with self.lock, ExitStack() as locks, self.db(True) as db:
             row = self.row(db, sid)
             previous = db.execute('SELECT body FROM actions WHERE sid=? AND id=?', (sid, aid)).fetchone()
             if previous:
                 if json.loads(previous[0]) != body:
-                    raise Conflict('操作编号冲突')
+                    raise Conflict('操作编号冲突', 'ACTION_ID_CONFLICT')
                 return
             pending = json.loads(row['pending'] or 'null')
             if (
@@ -575,48 +585,48 @@ class Runtime:
                 or pending['interrupt_id'] != body.get('interrupt_id')
                 or any(pending.get(k) != body.get(k) for k in ('expected_version', 'work_order_id'))
             ):
-                raise Conflict('中断或工单版本已变化')
+                raise Conflict('中断或工单版本已变化', 'STALE_ACTION_CONTEXT')
             if 'expected_version' in pending and type(body.get('expected_version')) is not int:
-                raise ValueError('工单版本无效')
+                raise InvalidAction('工单版本无效')
             action, note, refs = body.get('action'), body.get('note'), body.get('evidence_refs', [])
             if (
                 action not in pending['actions']
                 or not isinstance(note, str)
                 or not note.strip()
                 or len(note) > 2000
-                or not isinstance(refs, list)
-                or any(not isinstance(r, str) for r in refs)
-                or len(set(refs)) != len(refs)
             ):
-                raise ValueError('操作、说明或证据编号无效')
+                raise InvalidAction('操作、说明或证据编号无效')
+            if (not isinstance(refs, list) or any(not isinstance(r, str) for r in refs)
+                    or len(set(refs)) != len(refs)):
+                raise InvalidEvidence('操作、说明或证据编号无效')
             if bool(refs) != (action in ('feedback', 'supply_photo')):
-                raise ValueError('补拍和处置反馈需要新的现场证据')
+                raise InvalidEvidence('补拍和处置反馈需要新的现场证据')
             state = json.loads(row['initial'])
             if self.settings.profile == 'production' and state['fixture']:
-                raise Conflict('生产环境禁止授权演练工单')
+                raise Conflict('生产环境禁止授权演练工单', 'AUTHORIZATION_INVALID')
             if action in ('approve', 'accept') and (governed(state) or state.get('mission_binding')):
                 state['messages'] = [json.loads(m[0]) for m in db.execute(
                     'SELECT body FROM messages WHERE sid=? ORDER BY rowid', (sid,))]
                 order = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])
                 if governed(state) and not decision_valid(self, locks, state, order['plan']):
-                    raise Conflict(STALE)
+                    raise Conflict(STALE, 'AUTHORIZATION_INVALID')
                 receipts = order['receipts'] if action == 'accept' else None
                 if receipts and state.get('sensor_pin') and state.get('mission_binding'):
                     latest = db.execute("SELECT command FROM actions WHERE sid=? ORDER BY rowid DESC LIMIT 1",
                                         (sid,)).fetchone()
                     if not latest or json.loads(latest[0])['update'] != receipts[-1]:
-                        raise Conflict('回执不是最新处置记录')
+                        raise Conflict('回执不是最新处置记录', 'STALE_ACTION_CONTEXT')
                 if not current_plan(self.evidence, locks, state, order['plan'], receipts=receipts):
-                    raise Conflict('当前依据已失效，请重新研判')
+                    raise Conflict('当前依据已失效，请重新研判', 'AUTHORIZATION_INVALID')
             if action in ('approve', 'accept') and state.get('sensor_pin'):
                 batch = self.sensors.resolve(state) if self.sensors else None
                 if not batch:
-                    raise Conflict('绑定的传感记录不可用，请恢复原批次或转人工复核')
+                    raise Conflict('绑定的传感记录不可用，请恢复原批次或转人工复核', 'ASSESSMENT_BLOCKED')
                 # Orders drafted by older versions could omit newer readings.
                 records = {o['id']: o for (raw,) in db.execute('SELECT body FROM messages WHERE sid=?', (sid,))
                            for o in json.loads(raw)['payload'].get('observations', [])}
                 if correlate(state['sensor_pin'], records.values(), (), batch=batch)['gaps']:
-                    raise Conflict('传感核查尚未完成，请转人工复核')
+                    raise Conflict('传感核查尚未完成，请转人工复核', 'ASSESSMENT_BLOCKED')
             if refs:
                 at = db.execute(
                     "SELECT at FROM events WHERE sid=? AND type='approval.required' ORDER BY seq DESC LIMIT 1",
@@ -635,11 +645,11 @@ class Runtime:
                 order = json.loads(db.execute('SELECT body FROM orders WHERE sid=?', (sid,)).fetchone()[0])
                 latest_feedback = order['receipts'][-1]
                 if latest_feedback['action'] != 'feedback' or not latest_feedback['evidence_refs']:
-                    raise Conflict('缺少有效回执')
+                    raise Conflict('缺少有效回执', 'EVIDENCE_CONFLICT')
                 linked = self.evidence.related_ids(row['incident'])
                 for ref in latest_feedback['evidence_refs']:
                     if ref not in linked or self.evidence.read_image(ref) is None:
-                        raise Conflict('回执证据无效')
+                        raise Conflict('回执证据无效', 'EVIDENCE_CONFLICT')
             command = dict(
                 action_id=uuid4().hex,
                 client_action_id=aid,

@@ -12,6 +12,8 @@ const sessions = '/api/swarm/sessions';
 export async function journeys(call) {
   const get = (path, status=200, headers, options) => call('GET', path, undefined, status, headers, options);
   const post = (path, body, status=200, headers) => call('POST', path, body, status, headers);
+  const reject = (method,path,body,status,expectedCode,headers) =>
+    call(method,path,body,status,headers,{expectedCode});
   assert.deepEqual(await get('/api/health'), {status:'ok'});
   await get('/api/health?x=1',400);
   for (const path of ['/api/ready','/api/runtime/status']) {
@@ -29,6 +31,12 @@ export async function journeys(call) {
   assert.equal(capabilities.model.configured,true);
   await get('/auth/login');
   await get(missions, 403);
+  // A protected lookup cannot disclose resource existence to an anonymous seat.
+  for (const path of [sessions,missing, ...['stream','messages','report','spatial','spatial/grid'].map(s=>missing+'/'+s),
+    missions+'/catalog', missions+'/follow-ups',knowledge+'/documents',knowledge+'/lessons',
+    '/api/device-operations']) {
+    await reject('GET',path,undefined,403,'AUTH_REQUIRED');
+  }
   await post('/auth/login', new URLSearchParams({password:'wrong'}), 403);
   await post('/auth/login', new URLSearchParams({password:'roadwatch-mock-only'}), 403, {origin:null});
   await post('/auth/login?next=missions', new URLSearchParams({password:'roadwatch-mock-only'}), 303);
@@ -71,7 +79,16 @@ export async function journeys(call) {
   await post('/api/charts', {action:'reset'}, 403, {origin:null});
   const {revision} = await get('/api/charts');
   assert.equal((await post('/api/charts', {action:'reset',revision})).revision, revision+1);
-  await post('/api/charts', {action:'reset',revision}, 409);
+  const stale = await reject('POST','/api/charts',{action:'reset',revision},409,'REVISION_CONFLICT');
+  assert.deepEqual(stale,{...await get('/api/charts'),error:'chart revision changed'});
+  await reject('POST','/api/charts',{},403,'ORIGIN_REJECTED',{origin:'https://invalid.example'});
+  await reject('POST','/api/charts',{},403,'AUTH_REQUIRED',{cookie:null});
+  await reject('GET','/api/evidence?limit=0',undefined,400,'INVALID_CURSOR');
+  await reject('GET',knowledge+'/documents?after=bad',undefined,400,'INVALID_CURSOR');
+  await reject('GET',knowledge+'/lessons?after=bad',undefined,400,'INVALID_CURSOR');
+  await reject('GET','/api/spatial/replay/grid?unknown=1',undefined,400,'INVALID_REQUEST');
+  await reject('GET','/api/spatial/replay?unknown=1',undefined,400,'INVALID_REQUEST');
+  await reject('GET','/api/device-operations?limit=0',undefined,400,'INVALID_CURSOR');
   await get('/api/events?after=-1',400);
   const feed = await get('/api/events?after=0&limit=1');
   assert(feed.events.length);
@@ -80,7 +97,7 @@ export async function journeys(call) {
   await get(robot+'/status');
   await get(robot+'/stream');
   await get(robot+'/frame');
-  await post(robot+'/capture', undefined, 403);
+  await reject('POST',robot+'/capture',undefined,403,'CAPTURE_HEADER_REQUIRED');
   const photo = async fields => {
     const {evidence_id:id} = await post(robot+'/capture', undefined, 201, capture);
     await call('PATCH','/api/evidence/'+id,fields,200);
@@ -96,6 +113,8 @@ export async function journeys(call) {
   const report = {evidence_id:id,...fields};
   const accepted = await post('/api/events',report,201);
   assert.equal((await post('/api/events',report)).id,accepted.id);
+  await reject('POST','/api/events',{...report,description:'修改已锁定证据'},409,'EVIDENCE_CONFLICT');
+  await reject('PATCH','/api/evidence/'+id,fields,409,'EVIDENCE_CONFLICT');
 
   async function spatial(path) {
     const {grid} = await get(path);
@@ -109,6 +128,7 @@ export async function journeys(call) {
   const {session_id} = await post(sessions,{incident_id:event.id},201);
   assert.equal((await post(sessions,{evidence_id:event.evidence_id},201)).session_id,session_id);
   const session = sessions+'/'+session_id;
+  await rejectionMatrix(call,session,id,report);
   const wait = async (check, path=session) => {
     for(let i=0;i<100;i++) {
       const current = await get(path);
@@ -118,6 +138,9 @@ export async function journeys(call) {
     }
     assert.fail('Session did not reach expected decision');
   };
+  await reject('GET',session+'/stream?after=-1',undefined,400,'INVALID_CURSOR');
+  await reject('GET',session+'/stream',undefined,400,'INVALID_CURSOR',{'Last-Event-ID':'bad'});
+  await reject('GET',session+'/spatial?bad=1',undefined,400,'INVALID_REQUEST');
   const first = await get(session+'/stream');
   assert.equal(first.sequence,1);
   const next = await get(session+'/stream?after=0',200,{'Last-Event-ID':'1'});
@@ -139,9 +162,18 @@ export async function journeys(call) {
     const body = {action,action_id:'test-'+action,note:'人工确认',interrupt_id:p.interrupt_id};
     for(const key of ['expected_version','work_order_id']) if(key in p) body[key]=p[key];
     if(['supply_photo','feedback'].includes(action)) {
+      await reject('POST',session+'/actions',body,400,'INVALID_EVIDENCE');
+      await reject('POST',session+'/actions',{...body,evidence_refs:[event.evidence_id]},400,'INVALID_EVIDENCE');
       body.evidence_refs = [await photo({mission_id:'M-04',inspection_point_id:event.location})];
     }
+    if (action==='approve') {
+      await reject('POST',session+'/actions',{...body,expected_version:p.expected_version+1},409,'STALE_ACTION_CONTEXT');
+    }
     await post(session+'/actions',body,202);
+    if (action==='approve') {
+      await reject('POST',session+'/actions',{...body,note:'不同决定'},409,'ACTION_ID_CONFLICT');
+      await reject('POST',session+'/actions',{...body,action_id:'other-seat'},409,'STALE_ACTION_CONTEXT');
+    }
   }
   const done = await wait(s=>s.status==='completed');
   const view = await assistant(session_id,get);
@@ -201,6 +233,10 @@ export async function journeys(call) {
     const receipt = await post(missions,request,201);
     assert.deepEqual(await post(missions,request,201),receipt);
     const mission = missions+'/'+receipt.mission_id;
+    await reject('POST',missions,{...request,title:'操作编号已用'},409,'ACTION_ID_CONFLICT');
+    await reject('POST',mission+'/actions',{action_id:'stale-'+decision,expected_revision:0,action:'activate'},
+      409,'REVISION_CONFLICT');
+    await reject('POST',mission+'/captures',{},403,'CAPTURE_HEADER_REQUIRED');
     await get(mission);
     await post(mission+'/actions',{action:'activate',action_id:'start-'+decision,expected_revision:1});
     const evidence = await post(mission+'/captures',{target_id,action_id:'capture-'+decision,expected_revision:2},201,capture);
@@ -210,6 +246,11 @@ export async function journeys(call) {
     const incident = await post(mission+'/incidents',{action_id:'incident-'+decision,expected_revision:4,risk_level:'low',
       observation_id:observation.observation_id,evidence_id:evidence.evidence_id},201);
     await get(mission+'/history?target_id='+target_id);
+    await reject('GET',mission+'/history?target_id='+target_id+'&offset=-1',undefined,400,'INVALID_CURSOR');
+    for (const suffix of ['captures','observations','incidents']) {
+      await reject('POST',mission+'/'+suffix,{action_id:'stale-'+suffix,expected_revision:1},
+        409,'REVISION_CONFLICT',capture);
+    }
     const created = await post(sessions,{incident_id:incident.event_id},201);
     const path = sessions+'/'+created.session_id;
     const gates = decision==='reject' ? ['reject'] : ['approve','acknowledge','request_review'];
@@ -254,6 +295,7 @@ export async function journeys(call) {
   const link = {action:'associate',action_id:'associate',mission_id:follow.mission_id,
     expected_revision:follow.revision,follow_up_id:follow_ups.find(item=>item.mission_id===closed.snapshot.mission_id).follow_up_id};
   assert.equal((await post(missions+'/follow-ups',link)).follow_up_id,link.follow_up_id);
+  await reject('POST',missions+'/follow-ups',{...link,action_id:'old-link'},409,'REVISION_CONFLICT');
   assert.deepEqual(await get(mission+'/report'),closed);
   await post(missions+'/follow-ups',{},400);
 
@@ -299,7 +341,9 @@ export async function journeys(call) {
 
   await post(knowledge+'/search',{query:'配电柜'});
   const {lessons} = await get(knowledge+'/lessons');
-  await post(knowledge+'/lessons/'+lessons[0].document_id+'/review',{action:'approve'});
+  const lesson = knowledge+'/lessons/'+lessons[0].document_id+'/review';
+  await post(lesson,{action:'approve'});
+  await reject('POST',lesson,{action:'reject'},409,'REVIEW_CONFLICT');
   const {documents} = await get(knowledge+'/documents');
   const pending = documents.filter(doc=>doc.status==='pending_review');
   for(const [i,{revision,digest}] of pending.slice(0,2).entries()) {
@@ -308,14 +352,16 @@ export async function journeys(call) {
     const action = i ? 'reject' : 'approve';
     const body = {action,digest,reason:'已核对'};
     assert.equal((await post(doc+'/review',body)).status,i?'rejected':'approved');
-    await post(doc+'/review',body,409);
+    await reject('POST',doc+'/review',body,409,'REVIEW_CONFLICT');
   }
   const released = documents.find(doc=>doc.document_id==='ENG-MOCK-DRAIN' && doc.status==='released');
   const searchDrain = () => post(knowledge+'/search',{query:'排水沟'});
   assert((await searchDrain()).results.some(hit=>hit.revision_digest===released.digest));
   const doc = knowledge+'/documents/'+pending[0].revision;
   const {digest} = await get(doc);
-  await post(doc+'/conflict',{other:pending[1].revision,digest,reason:'演练冲突'});
+  const conflictBody = {other:pending[1].revision,digest,reason:'演练冲突'};
+  await post(doc+'/conflict',conflictBody);
+  await reject('POST',doc+'/conflict',conflictBody,409,'REVIEW_CONFLICT');
   await post(knowledge+'/documents/'+released.revision+'/conflict',
     {other:pending[0].revision,digest:released.digest,reason:'已发布资料冲突'});
   const conflict = await searchDrain();
@@ -485,4 +531,146 @@ async function deviceJourney(get,post,wrongIncident) {
       await post(base,{...body,action_id:'stale'},409);
     }
   }
+}
+
+// Independent stores keep the injected model timeout out of the normal journey.
+export async function faultJourney(call, scenario, mock) {
+  await call('POST','/auth/login?next=missions',new URLSearchParams({password:'roadwatch-mock-only'}),303);
+  if (scenario==='outage') {
+    for (const path of ['/api/ready','/api/runtime/status']) {
+      const result = await call('GET',path,undefined,503,undefined,{expectedCode:'SERVICE_UNAVAILABLE'});
+      assert.equal(result.reason_code ?? result.code,'CHECK_FAILED');
+    }
+    for (const endpoint of ['/stream','/frame']) {
+      await call('GET',robot+endpoint,undefined,403,{cookie:'rw_session=expired'},{expectedCode:'AUTH_REQUIRED'});
+    }
+    if (mock) return; // Only Python owns these stores and transactions.
+    const storage = {expectedCode:'STORAGE_UNAVAILABLE'};
+    const uncertain = {expectedCode:'WRITE_RESULT_UNKNOWN'};
+    const photo = '/api/evidence/EV-'+'A'.repeat(32);
+    for (const path of ['/api/evidence',photo,photo+'/image']) await call('GET',path,undefined,500,undefined,storage);
+    await call('PATCH',photo,{description:'核查'},500,undefined,uncertain);
+    await call('POST','/api/events',{evidence_id:photo.split('/').at(-1),description:'核查',
+      inspection_point_id:'P04',category:'other',risk_level:'low'},500,undefined,uncertain);
+    await call('POST',robot+'/capture',undefined,500,capture,uncertain);
+
+    const mission = missions+'/MIS-'+'0'.repeat(32);
+    const device = '/api/device-operations/DOP-'+'0'.repeat(32);
+    const doc = knowledge+'/documents/ENG-UI@1';
+    for (const path of [missions,missions+'/follow-ups',mission,mission+'/history',mission+'/report',
+      knowledge+'/documents',knowledge+'/lessons',doc,'/api/devices','/api/device-operations',device,device+'/stream']) {
+      await call('GET',path,undefined,503,undefined,storage);
+    }
+    const action = {action_id:'offline',expected_revision:1};
+    for (const path of [missions,missions+'/follow-ups',...['actions','captures','observations','incidents'].map(k=>mission+'/'+k)]) {
+      await call('POST',path,{...action,mission_id:mission.split('/').at(-1)},503,capture,uncertain);
+    }
+    await call('POST','/api/device-operations',{...action,device_id:'sim-success',incident_id:'incident',
+      capability:'set_indicator',parameters:{indicator:'amber'}},503,undefined,uncertain);
+    await call('POST',device+'/actions',{...action,action:'submit'},503,undefined,uncertain);
+    await call('POST',device+'/reviews',{...action,command_id:'command',opinion:'consistent',note:'核查'},503,undefined,uncertain);
+    const review = {digest:'1'.repeat(64),reason:'核查'};
+    for (const [path,body] of [[knowledge+'/search',{query:'核查'}],
+      [knowledge+'/lessons/EXP-'+'0'.repeat(32)+'/review',{action:'approve'}],
+      [doc+'/review',{...review,action:'approve'}],[doc+'/conflict',{...review,other:'ENG-UI@2'}]]) {
+      // The store factory fails before any command is invoked.
+      await call('POST',path,body,503,undefined,storage);
+    }
+    return;
+  }
+  if (scenario==='disabled') {
+    if (!mock) {
+      for (const endpoint of ['/stream','/frame']) {
+        await call('GET',robot+endpoint,undefined,503,undefined,{expectedCode:'CAMERA_UNAVAILABLE'});
+      }
+      await call('POST',robot+'/capture',undefined,503,capture,{expectedCode:'CAMERA_UNAVAILABLE'});
+      for (const [method,path] of [['GET','/api/devices'],['GET','/api/device-operations'],['POST','/api/device-operations']]) {
+        const result = await call(method,path,undefined,404,undefined,{expectedCode:'SERVICE_UNAVAILABLE'});
+        assert.equal(result.code,'simulation_disabled');
+      }
+    }
+    const target = sessions+'/SWARM-'+'0'.repeat(32);
+    for (const path of ['/api/ready','/api/agents/status',sessions,target,
+      ...['overview','timeline','messages','report','stream','spatial','spatial/grid'].map(s=>target+'/'+s)]) {
+      await call('GET',path,undefined,503,undefined,{expectedCode:'LIVE_DISABLED'});
+    }
+    for (const path of [sessions,target+'/actions',target+'/cancel',target+'/retry']) {
+      await call('POST',path,{},503,undefined,{expectedCode:'LIVE_DISABLED'});
+    }
+    const status = await call('GET','/api/runtime/status',undefined,200);
+    assert.deepEqual(status.readiness,{scope:'live_intake',ready:false,reason_code:'LIVE_DISABLED'});
+    return;
+  }
+  // Legacy statuses differ for a syntactically valid but absent knowledge revision.
+  await call('GET',knowledge+'/documents/ENG-ABSENT@1',undefined,mock?503:400,undefined,{expectedCode:'NOT_FOUND'});
+  const {events:[event]} = await call('GET','/api/events',undefined,200);
+  const {session_id} = await call('POST',sessions,{incident_id:event.id},201);
+  const path = sessions+'/'+session_id;
+  async function waitFor(status) {
+    for (let i=0;i<100;i++) {
+      const current = await call('GET',path,undefined,200);
+      if (current.status===status) return;
+      await pause(50);
+    }
+    assert.fail('Session never reached '+status);
+  }
+  await waitFor('failed');
+  await call('POST',path+'/retry',{},202);
+  await waitFor('waiting_evidence');
+  return session_id;
+}
+
+// Reuse real fixture IDs where a provider resolves the resource before reading JSON.
+// Every invalid write here must stop before changing a business record.
+async function rejectionMatrix(call, session, evidenceId, report) {
+  const missing = '0'.repeat(32);
+  const mission = missions+'/MIS-'+missing;
+  const swarm = sessions+'/SWARM-'+missing;
+  const operation = '/api/device-operations/DOP-'+missing;
+  const doc = knowledge+'/documents/ENG-UI@1';
+  const lesson = knowledge+'/lessons/EXP-'+missing;
+  const evidence = '/api/evidence/EV-'+missing;
+  const reject = (path, status, expectedCode, data, headers, method='GET', raw=false) =>
+    call(method,path,data,status,headers,{expectedCode,raw});
+  for (const [path, headers] of [
+    ['/api/events'],['/api/charts'],['/api/evidence/'+evidenceId], [sessions],
+    ...['actions','retry','cancel'].map(s=>[session+'/'+s]),
+    [missions],[missions+'/follow-ups'],[mission+'/captures',capture],
+    ...['actions','observations','incidents'].map(s=>[mission+'/'+s]),
+    [knowledge+'/search'],[lesson+'/review'],[doc+'/review'],[doc+'/conflict'],
+    ['/api/device-operations'],[operation+'/actions'],[operation+'/reviews'],
+  ]) {
+    const method = path.startsWith('/api/evidence/') ? 'PATCH' : 'POST';
+    await reject(path,403,'AUTH_REQUIRED',{}, {...headers,cookie:null},method);
+    await reject(path,415,'UNSUPPORTED_MEDIA_TYPE',{}, {...headers,'Content-Type':'text/plain'},method);
+    await reject(path,413,'BODY_SIZE_INVALID',undefined, {...headers,'Content-Type':'application/json'},method);
+    await reject(path,400,'INVALID_JSON','{"broken":',headers,method,true);
+  }
+  for (const path of [mission,mission+'/history',mission+'/report',doc,operation,operation+'/stream']) {
+    await reject(path,403,'AUTH_REQUIRED',undefined,{cookie:null});
+  }
+  await reject('/auth/login',400,'BODY_SIZE_INVALID',undefined,undefined,'POST');
+  for (const path of [missions, missions+'/catalog', missions+'/follow-ups',mission,mission+'/report',
+    '/api/devices',operation,session+'/spatial/grid']) await reject(path+'?bad=1',400,'INVALID_REQUEST');
+  await reject(doc+'?offset=-1',400,'INVALID_CURSOR');
+  await reject(operation+'/stream?after=bad',400,'INVALID_CURSOR');
+  for (const path of [swarm,...['messages','stream','report','spatial','spatial/grid'].map(s=>swarm+'/'+s),
+    evidence,evidence+'/image',mission,mission+'/history?target_id=P04',mission+'/report',operation,operation+'/stream',
+    ...['frame','status','stream'].map(s=>'/api/robots/UNKNOWN/'+s)]) await reject(path,404,'NOT_FOUND');
+  await reject('/api/robots/UNKNOWN/capture',404,'NOT_FOUND',undefined,capture,'POST');
+  await reject(robot+'/capture',400,'INVALID_REQUEST',{},capture,'POST');
+  await reject(evidence,404,'NOT_FOUND',{},undefined,'PATCH');
+  await reject('/api/events',404,'NOT_FOUND',{...report,evidence_id:'EV-'+missing},undefined,'POST');
+  await reject(sessions,404,'NOT_FOUND',{incident_id:'EVT-API-000000000000'},undefined,'POST');
+  const action = {action_id:'missing',expected_revision:1};
+  for (const resource of ['actions','retry','cancel']) {
+    const body = resource==='actions' ? {action_id:'missing',action:'approve',note:'核对',interrupt_id:'none'} : {};
+    await reject(swarm+'/'+resource,404,'NOT_FOUND',body,undefined,'POST');
+  }
+  for (const resource of ['actions','observations','incidents','captures']) {
+    await reject(mission+'/'+resource,404,'NOT_FOUND',action,capture,'POST');
+  }
+  await reject(missions+'/follow-ups',404,'NOT_FOUND',{...action,mission_id:'MIS-'+missing},undefined,'POST');
+  await reject(operation+'/actions',404,'NOT_FOUND',{...action,action:'submit'},undefined,'POST');
+  await reject(operation+'/reviews',404,'NOT_FOUND',{...action,command_id:'missing',opinion:'consistent',note:'核对'},undefined,'POST');
 }

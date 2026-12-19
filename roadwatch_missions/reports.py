@@ -3,7 +3,7 @@ import json
 
 from .assessment import assessment
 from .operations import UNAVAILABLE_JOURNAL, incident
-from .store import Conflict, canonical, coverage, digest, follow_ups, identifier, rows, text
+from .store import Conflict, MissingResource, canonical, coverage, digest, follow_ups, identifier, rows, text
 
 
 def photos(db, mid, observation=None):
@@ -53,10 +53,10 @@ def detail(db, ops, mission, store, settings):
 def close(db, ops, mission, store, settings, reason):
     mid = mission['mission_id']
     if ops is UNAVAILABLE_JOURNAL:
-        raise Conflict('运行日志暂不可用，请恢复后重试结束任务')
+        raise Conflict('运行日志暂不可用，请恢复后重试结束任务', 'STORAGE_UNAVAILABLE')
     snapshot = detail(db, ops, mission, store, settings)
     if ops is not None and any(i['session_status'] == 'unavailable' for i in snapshot['incidents']):
-        raise Conflict('事件运行记录不完整，请恢复后重试结束任务')
+        raise Conflict('事件运行记录不完整，请恢复后重试结束任务', 'STORAGE_UNAVAILABLE')
     gaps = [t['target_id'] for t in snapshot['targets'] if t['planned'] and not t['covered']]
     if gaps and not reason:
         raise Conflict('存在未巡检目标，请填写结束原因')
@@ -90,7 +90,7 @@ def close(db, ops, mission, store, settings, reason):
 def report(db, mid):
     row = db.execute('SELECT * FROM mission_reports_v1 WHERE mission_id=?', (mid,)).fetchone()
     if not row:
-        raise KeyError('尚无任务报告')
+        raise MissingResource('尚无任务报告')
     if digest(row['snapshot']) != row['sha256']:
-        raise Conflict('任务报告校验失败')
+        raise Conflict('任务报告校验失败', 'STORAGE_UNAVAILABLE')
     return dict(snapshot=json.loads(row['snapshot']), sha256=row['sha256'])

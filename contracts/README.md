@@ -1,6 +1,6 @@
 # RoadWatch HTTP contracts
 
-[openapi.json](openapi.json) defines 62 HTTP operations in V0.10.6, including [passive readiness](../docs/runtime-readiness.md), four [team and session queries](../docs/agent-team-overview.md) and seven [simulated device interactions](devices.md). Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
+[openapi.json](openapi.json) defines 62 HTTP operations in V0.10.7, including [passive readiness](../docs/runtime-readiness.md), four [team and session queries](../docs/agent-team-overview.md) and seven [simulated device interactions](devices.md). Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
 
 | Scope | Meaning |
 |---|---|
@@ -9,6 +9,19 @@
 | `inventory` | The operation is described. Detailed verification remains open and the entry records its scope. |
 
 [examples.json](examples.json) contains synthetic values for positive and negative schema checks. Each entry names a component schema and gives the expected validity. Use these examples with HTTP scenarios to verify the deployment’s authorization and state transitions. Response schemas permit compatible additive fields. Request schemas restrict fields where the server rejects additional input.
+
+## Request tracking and error recovery
+
+Every declared response references the required `X-Request-ID` header. Application errors also require
+`X-RoadWatch-Error-Code` and `X-RoadWatch-Recovery`. The OpenAPI extension `x-roadwatch-recovery`
+defines the 29 code-to-action mappings. [Error samples](error-cases.json) exercise valid pairs and
+invalid combinations independently of the 104 body examples. See the [integration guide](../docs/api-integration.md)
+and the [standalone consumer](../docs/api-actions-example.mjs) for explicit reconciliation after response loss.
+
+Both providers must demonstrate a success for every operation. Each check report also records observed
+statuses and reason codes per operation in `completion.branches`. Schema compilation covers declarations
+that have no reachable fixture. The Python outage journey injects failures at the local store boundary.
+The mock has no SQLite store. A stream handshake counts once across all of its frames.
 
 ## Inspection categories
 

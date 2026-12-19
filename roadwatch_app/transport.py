@@ -3,7 +3,6 @@ import re
 import socket
 import sqlite3
 import time
-from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
 from agent_runtime import overview
@@ -16,6 +15,7 @@ from roadwatch_spatial import spatial_response
 from .camera import CameraRoutes
 from .dashboard import DashboardRoutes
 from .evidence import EvidenceRoutes
+from .http_trace import TracedHandler, readiness_reason
 from .probes import reader
 from .static import StaticRoutes
 
@@ -24,29 +24,16 @@ TEAM = re.compile(r'/api/(?:agents(?:/status)?|swarm/sessions/(?:(.*)/)?(overvie
 PROBES = ('/api/health', '/api/ready', '/api/runtime/status')
 
 
-class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseHTTPRequestHandler):
+def invalid_number(_):
+    raise ValueError
+
+
+class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, TracedHandler):
     def send_spatial(self, result):
         status, body = result
         if isinstance(body, bytes):
             return self.send_bytes(status, body, 'application/octet-stream')
-        return self.send_json(status, body)
-
-    def log_request(self, code='-', size='-'):
-        try:
-            path = urlsplit(getattr(self, 'path', '')).path
-        except ValueError:
-            return self.log_message('%s invalid path %s', self.command, code)
-        if route := TEAM.fullmatch(path):
-            label = '/api/swarm/sessions/{sid}/' + route[2] if route[2] else path
-            return self.log_message('%s %s %s', self.command, label, code)
-        if path in PROBES:
-            self.log_message('%s %s %s', self.command, path, code)
-        elif getattr(self, 'path', '').startswith('/api/missions'):
-            self.log_message('%s /api/missions %s', self.command, code)
-        elif getattr(self, 'path', '').startswith('/api/knowledge/'):
-            self.log_message('%s /api/knowledge %s', self.command, code)
-        else:
-            super().log_request(code, size)
+        return self.send_json(status, body, 'NOT_FOUND' if status == 404 else None)
 
     def send_bytes(self, status, content, mime):
         self.send_response(status)
@@ -58,10 +45,21 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
         self.wfile.write(content)
 
     def device_route(self):
-        path = urlsplit(self.path).path
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            return False
         return path in ('/api/devices', '/api/device-operations') or path.startswith('/api/device-operations/')
 
-    def send_json(self, status, data):
+    def send_json(self, status, data, reason=None):
+        if self.headers_sent:
+            self.close_connection = self.interrupted = True
+            return
+        if status >= 400:
+            if (self.command in ('POST', 'PATCH') and not self.body_read and not self.rejecting
+                    and (self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'))):
+                return self.reject_write(status, data, reason)
+            self.error_code = reason or (self.auth_error if status == 403 else None)
         if status >= 400 and self.device_route() and 'code' not in data:
             data = dict(data, code={403: 'unauthorized', 413: 'body_size', 415: 'media_type'}.get(status, 'invalid_request'))
         self.send_bytes(status, json.dumps(data, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
@@ -75,13 +73,15 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
             if path != '/api/health' and not self.operator_authorized():
                 return self.send_json(403, {'error': '当前操作需要认证'})
             if url.query:
-                return self.send_json(400, {'error': '不支持查询参数'})
+                return self.send_json(400, {'error': '不支持查询参数'}, 'INVALID_REQUEST')
             if path == '/api/health':
                 return self.send_json(200, {'status': 'ok'})
-            return self.send_json(*self.server.readiness.response(path == '/api/ready'))
+            status, data = self.server.readiness.response(path == '/api/ready')
+            reason = readiness_reason(data.get('reason_code', data.get('code'))) if status >= 400 else None
+            return self.send_json(status, data, reason)
         if path in ('/api/spatial/replay', '/api/spatial/replay/grid'):
             if url.query:
-                return self.send_json(400, {'error': '不支持查询参数'})
+                return self.send_json(400, {'error': '不支持查询参数'}, 'INVALID_REQUEST')
             return self.send_spatial(spatial_response(
                 grid=path.endswith('/grid'), freshness=self.server.settings['spatial.freshness_seconds']))
         if path == '/api/runtime/capabilities':
@@ -118,7 +118,7 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
 
     def read_json(self, limit):
         if self.headers.get_content_type() != 'application/json':
-            self.reject_write(415, {'error': 'Content-Type must be application/json'})
+            self.reject_write(415, {'error': 'Content-Type must be application/json'}, 'UNSUPPORTED_MEDIA_TYPE')
             return None
         try:
             lengths = self.headers.get_all('Content-Length') or ['0']
@@ -126,28 +126,28 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
                 raise ValueError
             size = int(lengths[0])
         except ValueError:
-            self.reject_write(400, {'error': 'invalid Content-Length'})
+            self.reject_write(400, {'error': 'invalid Content-Length'}, 'INVALID_REQUEST')
             return None
         if not 0 < size <= limit:
-            self.reject_write(413, {'error': 'request body too large or empty'})
+            self.reject_write(413, {'error': 'request body too large or empty'}, 'BODY_SIZE_INVALID')
             return None
+        body = self.rfile.read(size)
+        self.body_read = True
+        if len(body) != size:
+            self.close_connection = True
+            return self.send_json(400, {'error': 'incomplete request body'}, 'INVALID_JSON')
         try:
-            body = self.rfile.read(size)
-            self.body_read = True
-            if len(body) != size:
-                raise ValueError('incomplete request body')
-            data = json.loads(body.decode('utf-8'))
-            if not isinstance(data, dict):
-                raise ValueError('request must be a JSON object')
-        except (ValueError, RecursionError) as exc:
-            self.send_json(400, {'error': str(exc)})
-            return None
+            data = json.loads(body.decode('utf-8'), parse_constant=invalid_number)
+        except (ValueError, RecursionError):
+            return self.send_json(400, {'error': 'invalid JSON request'}, 'INVALID_JSON')
+        if not isinstance(data, dict):
+            return self.send_json(400, {'error': 'request must be a JSON object'}, 'INVALID_REQUEST')
         return data
 
-    def reject_write(self, status=403, data=None):
-        self.close_connection = True
+    def reject_write(self, status=403, data=None, reason=None):
+        self.close_connection = self.rejecting = True
         try:
-            self.send_json(status, data or {'error': '当前操作需要认证'})
+            self.send_json(status, data or {'error': '当前操作需要认证'}, reason)
         except OSError:
             return
         # Finish the response before closing a socket with unread request data.
@@ -183,39 +183,48 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
             self.capture_evidence()
             return
         if path not in ('/api/events', '/api/charts'):
-            self.send_json(404, {'error': 'not found'})
+            self.send_json(404, {'error': 'not found'}, 'NOT_FOUND')
             return
         self.write_dashboard(path)
 
     def operator_authorized(self):
-        return auth.authorized(self)
+        self.auth_error = auth.denial(self)
+        return self.auth_error is None
 
     def serve_team(self, url):
         if not self.operator_authorized():
             return self.send_json(403, {'error': '当前操作需要认证'})
         match = TEAM.fullmatch(url.path)
         sid, resource = match.groups()
+        reason = 'INVALID_REQUEST'
         try:
             if resource and not re.fullmatch(r'SWARM-[0-9a-f]{32}', sid or ''):
                 raise ValueError
             if resource != 'timeline' and url.query:
                 raise ValueError
+            if resource == 'timeline' and url.query:
+                reason = 'INVALID_CURSOR'
             params = parse_qs(url.query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
-            if params.keys() - {'after', 'limit'} or any(
+            if params.keys() - {'after', 'limit'}:
+                return self.send_json(400, {'error': '查询参数无效'}, 'INVALID_REQUEST')
+            if any(
                     len(values) != 1 or not re.fullmatch(r'[0-9]+', values[0]) for values in params.values()):
                 raise ValueError
             after, limit = (int(params.get(k, [default])[0]) for k, default in (('after', 0), ('limit', 20)))
             if after >= 2**63 or not 1 <= limit <= 100:
                 raise ValueError
         except ValueError:
-            return self.send_json(400, {'error': '查询参数无效'})
+            return self.send_json(400, {'error': '查询参数无效'}, reason)
         if url.path == '/api/agents':
             return self.send_json(200, {'agents': overview.AGENTS})
         runtime = self.server.swarm
         deadline = time.monotonic() + .150
+        unavailable = {'error': '业务快照暂不可用'}
+        if not runtime:
+            return self.send_json(503, unavailable, readiness_reason(self.server.readiness.initial))
+        if runtime.closed:
+            return self.send_json(503, unavailable, 'SERVICE_UNAVAILABLE')
         try:
-            if not runtime or runtime.closed:
-                raise OSError
             with reader(runtime.path, deadline) as db:
                 db.row_factory = sqlite3.Row
                 if resource == 'overview':
@@ -226,17 +235,30 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, BaseH
                 else:
                     result = overview.team(db, deadline)
                 overview.check_time(deadline)
-                if runtime.closed:
-                    raise OSError
+            if runtime.closed:
+                return self.send_json(503, unavailable, 'SERVICE_UNAVAILABLE')
         except overview.UnknownSession:
-            return self.send_json(404, {'error': '未知会话'})
-        except (sqlite3.Error, OSError, ValueError, TypeError, LookupError, AttributeError, OverflowError, RecursionError):
-            return self.send_json(503, {'error': '业务快照暂不可用'})
+            return self.send_json(404, {'error': '未知会话'}, 'NOT_FOUND')
+        except TimeoutError:
+            return self.send_json(503, unavailable, 'CHECK_TIMEOUT')
+        except sqlite3.Error as exc:
+            # Only a passive snapshot may recommend retry after a known lock.
+            code = getattr(exc, 'sqlite_errorcode', 0) & 255
+            if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                reason = 'STORAGE_BUSY'
+            elif code == sqlite3.SQLITE_INTERRUPT and time.monotonic() >= deadline:
+                reason = 'CHECK_TIMEOUT'
+            else:
+                reason = 'STORAGE_UNAVAILABLE'
+            return self.send_json(503, unavailable, reason)
+        except (OSError, ValueError, TypeError, LookupError, AttributeError, OverflowError, RecursionError):
+            return self.send_json(503, unavailable, 'STORAGE_UNAVAILABLE')
         return self.send_json(200, result)
 
     def serve_swarm(self):
         if self.server.swarm is None:
-            return self.send_json(503, {'error': self.server.live_error})
+            return self.send_json(503, {'error': self.server.live_error},
+                                  readiness_reason(self.server.readiness.initial))
         from agent_runtime.api import serve
         return serve(self, self.server.swarm, self.server.settings['sse.heartbeat_seconds'])
 

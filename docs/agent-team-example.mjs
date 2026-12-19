@@ -2,7 +2,11 @@
 export async function read(path, signal) {
   const response = await fetch(path, {credentials:'same-origin', cache:'no-store', signal});
   if (!response.ok) throw Object.assign(new Error('读取失败'), {status:response.status});
-  return JSON.parse(await response.text(), (key, value, context) => {
+  return parseJSON(await response.text());
+}
+
+export function parseJSON(text) {
+  return JSON.parse(text, (key, value, context) => {
     if (typeof value === 'number' && !Number.isSafeInteger(value) &&
         ['sequence','last_sequence','next_after'].includes(key)) {
       if (!context?.source) throw new RangeError('需要支持无损整数解析的客户端');
@@ -12,8 +16,8 @@ export async function read(path, signal) {
   });
 }
 
-function session(sid) {
-  if (!/^SWARM-[0-9a-f]{32}$/.test(sid)) throw new TypeError('无效会话编号');
+export function session(sid) {
+  if (typeof sid!=='string' || !/^SWARM-[0-9a-f]{32}$/.test(sid)) throw new TypeError('无效会话编号');
   return '/api/swarm/sessions/' + sid;
 }
 

@@ -304,8 +304,8 @@ class RobotGateway:
                 with self._request('/api/status', 'application/json') as response:
                     reachable = True
                     data = read_status(response, self.config.read_timeout)
-            except (OSError, http.client.HTTPException, ValueError, OverflowError, RecursionError) as exc:
-                error = str(exc)
+            except (OSError, http.client.HTTPException, ValueError, OverflowError, RecursionError):
+                error = 'robot status unavailable'
             with self._changed:
                 if self._stopped.is_set():
                     return
@@ -355,9 +355,14 @@ class RobotGateway:
                         return
                     if isinstance(exc, InvalidFrame):
                         self._rejected += 1
-                    if self._stream_error != str(exc):
-                        LOG.warning('Robot %s video connection lost: %s', self.config.robot_id, exc)
-                    self._stream_error = str(exc)
+                        error = 'invalid robot frame'
+                    elif isinstance(exc, TimeoutError):
+                        error = 'robot stream timed out'
+                    else:
+                        error = 'robot stream unavailable'
+                    if self._stream_error != error:
+                        LOG.warning('Robot video connection lost: %s', error)
+                    self._stream_error = error
                     self._stream_state, self._retry_at = 'reconnecting', time.monotonic() + delay
                     self._reconnects += 1
                     self._arrivals.clear()

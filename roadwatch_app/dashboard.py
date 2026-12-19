@@ -1,6 +1,5 @@
 import base64
 import binascii
-import logging
 import re
 import sqlite3
 import threading
@@ -14,57 +13,61 @@ MAX_LEGACY = 20
 IMAGE_RE = re.compile(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)\Z')
 LEGACY_EVENT_ID = re.compile(r'EVT-API-[0-9A-F]{12}\Z')
 
+class InvalidDashboardInput(ValueError):
+    """Only an explicitly raised field validation message can reach the caller."""
+
+
 def parse_image(value):
     if not isinstance(value, str) or len(value) > MAX_BODY:
-        raise ValueError('image must be a base64 data URL (JPEG / PNG / WebP)')
+        raise InvalidDashboardInput('image must be a base64 data URL (JPEG / PNG / WebP)')
     m = IMAGE_RE.fullmatch(value)
     if not m:
-        raise ValueError('invalid image data URL')
+        raise InvalidDashboardInput('invalid image data URL')
     try:
         raw = base64.b64decode(m.group(2), validate=True)
     except (ValueError, binascii.Error):
-        raise ValueError('invalid base64') from None
+        raise InvalidDashboardInput('invalid base64') from None
     if not raw or len(raw) > MAX_IMAGE:
-        raise ValueError('decoded image must be 1–3200000 bytes')
+        raise InvalidDashboardInput('decoded image must be 1–3200000 bytes')
     kind = m.group(1)
     if not ((kind == 'jpeg' and raw.startswith(b'\xff\xd8\xff')) or
             (kind == 'png' and raw.startswith(b'\x89PNG\r\n\x1a\n')) or
             (kind == 'webp' and raw.startswith(b'RIFF') and raw[8:12] == b'WEBP')):
-        raise ValueError('image header does not match MIME type')
+        raise InvalidDashboardInput('image header does not match MIME type')
     return value
 
 def field(data, key, default, size):
     value = data.get(key, default)
     if not isinstance(value, str) or not value.strip() or len(value) > size:
-        raise ValueError(f'{key} must be a nonempty string up to {size} characters')
+        raise InvalidDashboardInput(f'{key} must be a nonempty string up to {size} characters')
     return value.strip()
 
 
 def parse_charts(data):
     if data.keys() - {'action', 'charts', 'revision', 'force'}:
-        raise ValueError('unknown request field')
+        raise InvalidDashboardInput('unknown request field')
     action = data.get('action', 'update')
     if action not in ('update', 'reset'):
-        raise ValueError('action must be update or reset')
+        raise InvalidDashboardInput('action must be update or reset')
     force = data.get('force', False)
     revision = data.get('revision')
     if type(force) is not bool or ('revision' in data and (type(revision) is not int or revision < 0)):
-        raise ValueError('force must be a boolean and revision a nonnegative integer')
+        raise InvalidDashboardInput('force must be a boolean and revision a nonnegative integer')
     charts = data.get('charts', {})
     if not isinstance(charts, dict) or charts.keys() - {'day', 'week', 'radar'}:
-        raise ValueError('charts must be an object containing day, week or radar')
+        raise InvalidDashboardInput('charts must be an object containing day, week or radar')
     if action == 'update' and not charts:
-        raise ValueError('update requires at least one chart')
+        raise InvalidDashboardInput('update requires at least one chart')
     for key, chart in charts.items():
         radar = key == 'radar'
         series = ('current', 'previous') if radar else ('inspections', 'anomalies')
         count = 6 if radar else 7
         upper = 100 if radar else 1_000_000
         if not isinstance(chart, dict) or chart.keys() != {'labels', *series}:
-            raise ValueError(f"{key} requires labels and {' and '.join(series)}")
+            raise InvalidDashboardInput(f"{key} requires labels and {' and '.join(series)}")
         labels = chart['labels']
         if not isinstance(labels, list) or len(labels) != count:
-            raise ValueError(f'{key}.labels must contain {count} strings')
+            raise InvalidDashboardInput(f'{key}.labels must contain {count} strings')
         chart['labels'] = [field({'label': label}, 'label', None, 20) for label in labels]
         for label in chart['labels']:
             label.encode('utf-8')
@@ -72,7 +75,7 @@ def parse_charts(data):
             values = chart[name]
             if (not isinstance(values, list) or len(values) != count or
                     any(type(value) is not int or not 0 <= value <= upper for value in values)):
-                raise ValueError(f'{key}.{name} must contain {count} integers between 0 and {upper}')
+                raise InvalidDashboardInput(f'{key}.{name} must contain {count} integers between 0 and {upper}')
     return action, charts, revision, force
 
 
@@ -108,7 +111,7 @@ class DashboardRoutes:
                 if legacy_after is not None and not LEGACY_EVENT_ID.fullmatch(legacy_after):
                     raise ValueError
             except ValueError:
-                self.send_json(400, {'error': '事件游标或每页数量无效'})
+                self.send_json(400, {'error': '事件游标或每页数量无效'}, 'INVALID_CURSOR')
                 return
         state = self.server.dashboard
         with state.lock:
@@ -127,8 +130,7 @@ class DashboardRoutes:
                 delta.update(next_cursor=next_cursor, has_more=more)
             else:
                 reported = self.server.evidence.events()
-        except (OSError, sqlite3.Error) as exc:
-            logging.getLogger(__name__).error('Evidence event feed unavailable: %s', exc)
+        except (OSError, sqlite3.Error):
             delta['evidence_error'] = 'storage_error'
         events.extend(reported)
         events.sort(key=lambda event: datetime.fromisoformat(
@@ -156,10 +158,12 @@ class DashboardRoutes:
                 'time_utc': received_at.isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
                 'image': parse_image(data.get('image')),
             }
-        except (ValueError, RecursionError) as exc:
-            self.send_json(400, {'error': str(exc)})
-            return
+        except InvalidDashboardInput as exc:
+            return self.send_json(400, {'error': str(exc)}, 'INVALID_REQUEST')
+        except (UnicodeError, RecursionError):
+            return self.send_json(400, {'error': '输入格式无效'}, 'INVALID_REQUEST')
         state = self.server.dashboard
+        self.write_started = True
         with state.lock:
             state.events.append(event)
             del state.events[:-MAX_LEGACY]
@@ -170,6 +174,7 @@ class DashboardRoutes:
         with state.lock:
             stale = revision is not None and revision != state.revision and not force
             if not stale:
+                self.write_started = True
                 if action == 'reset':
                     state.charts.clear()
                 state.charts.update(charts)
@@ -177,4 +182,4 @@ class DashboardRoutes:
             snapshot = {'revision': state.revision, 'charts': dict(state.charts)}
         if stale:
             snapshot['error'] = 'chart revision changed'
-        self.send_json(409 if stale else 200, snapshot)
+        self.send_json(409 if stale else 200, snapshot, 'REVISION_CONFLICT' if stale else None)

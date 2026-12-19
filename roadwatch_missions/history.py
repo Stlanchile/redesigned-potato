@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from .operations import incident, journal, stream_key
 from .reports import photos
-from .store import VERSION, binding, fields, rows, target, text
+from .store import VERSION, InvalidRequest, binding, fields, rows, target, text
 
 # Apply the same cutoff to corrections. A later correction cannot erase what
 # was known at the time of an earlier inspection.
@@ -42,12 +42,12 @@ def agent_history(service, state):
         if (not record or record != state.get('mission_binding') or record['catalog_version'] != VERSION
                 or record['evidence_id'] != state['evidence_id'] or record['target_id'] != state['location']
                 or (record['mode'] == 'exercise') != state['fixture']):
-            raise ValueError('任务关联不符')
+            raise InvalidRequest('任务关联不符')
         photo = service.evidence._find(db, record['evidence_id'])
         if (not photo or photo['robot_id'] != state['robot_id'] or photo['event_id'] != state['incident_id']
                 or photo['mission_id'] != record['mission_id'] or photo['inspection_point_id'] != state['location']
                 or (photo['source_type'] == 'mock_robot') != state['fixture']):
-            raise ValueError('任务证据不符')
+            raise InvalidRequest('任务证据不符')
         scope = window(record)
         observations = rows(db, """
             SELECT substr(o.observed_at,1,10) AS date,o.result,o.category
@@ -113,12 +113,15 @@ def history(db, ops, store, settings, mission, params, now):
         ORDER BY observed_at DESC,rowid DESC LIMIT 1
     """, (mid, key, oid, oid)).fetchone()
     if oid is not None and not current:
-        raise ValueError('观察不属于此目标或已更正')
+        raise InvalidRequest('观察不属于此目标或已更正')
     scope = window(dict(mission, target_id=key, observed_at=current['observed_at'] if current else now,
                         category=current['category'] if current else None))
-    offset = int(params.get('offset', 0))
-    if not 0 <= offset < 2**31:
-        raise ValueError('分页参数无效')
+    try:
+        offset = int(params.get('offset', 0))
+        if not 0 <= offset < 2**31:
+            raise ValueError
+    except ValueError:
+        raise InvalidRequest('分页参数无效', 'INVALID_CURSOR') from None
     # Operators can browse older observations. Recurrence retains the fixed 30-day window.
     items = rows(db, 'SELECT o.*,m.title' + PRIOR + ' ORDER BY o.observed_at DESC,o.rowid DESC LIMIT 51 OFFSET :offset',
                  dict(scope, start='', offset=offset))
@@ -136,6 +139,6 @@ def history(db, ops, store, settings, mission, params, now):
                      and p['purpose'] == 'observation' and p['target_id'] == key), None)
         right = next((p for p in previous if p['evidence_id'] == second), None)
         if not left or not right or not current or current['observation_id'] != left['observation_id']:
-            raise ValueError('请选择同一巡检目标的本次原图和历史原图')
+            raise InvalidRequest('请选择同一巡检目标的本次原图和历史原图')
         result['comparison'] = compare(store, settings, ops, left, right)
     return result

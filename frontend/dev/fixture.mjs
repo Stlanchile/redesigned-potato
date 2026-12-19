@@ -1,5 +1,6 @@
 // Test-only loopback hosts. The mock branch never starts a Python process.
 import { spawn } from 'node:child_process';
+import { createServer as httpServer } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
@@ -7,7 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-export async function fixture(mock, browser = false) {
+export async function fixture(mock, browser = false, scenario) {
+  if (mock && scenario) {
+    const {createMock} = await import('./mock.mjs');
+    const server = httpServer(createMock({requireSession:true, failFirstSession:scenario==='retry',
+      readinessFault:({disabled:'LIVE_DISABLED',outage:'CHECK_FAILED'})[scenario]}));
+    server.listen(0, '127.0.0.1');
+    await once(server,'listening');
+    return {url:'http://127.0.0.1:'+server.address().port, close:async()=>{
+      server.closeAllConnections();
+      await new Promise(resolve=>server.close(resolve));
+    }};
+  }
   let child, vite, stopped;
   async function close() {
     await vite?.close();
@@ -18,7 +30,8 @@ export async function fixture(mock, browser = false) {
   }
   try {
     if (!mock) {
-      child = spawn(process.env.PYTHON || root + '.venv/bin/python', ['tests/swarm_live_fixture.py', '--session'],
+      child = spawn(process.env.PYTHON || root + '.venv/bin/python', ['tests/swarm_live_fixture.py', '--session',
+        ...(scenario ? ['--'+scenario] : [])],
         {cwd:root, env:{PYTHONPATH:root, PYTHONDONTWRITEBYTECODE:'1', PATH:process.env.PATH, TMPDIR:tmpdir()},
           stdio:['ignore','pipe','inherit']});
       stopped = once(child,'exit');

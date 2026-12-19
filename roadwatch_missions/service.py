@@ -9,7 +9,7 @@ from roadwatch_time import utc_now
 from robot_gateway import Camera
 from . import reports
 from .operations import journal
-from .store import (MODES, OPERATOR, VERSION, Conflict, binding, canonical, catalog, coverage,
+from .store import (MODES, InvalidRequest, OPERATOR, VERSION, Conflict, binding, canonical, catalog, coverage,
                     fields, follow_ups, get, identifier, identifiers, link, rows, target, text, timestamp)
 
 
@@ -54,7 +54,7 @@ class Missions:
         aid = text(data.get('action_id'))
         expected = data.get('expected_revision')
         if type(expected) is not int or expected < 0:
-            raise ValueError('请提供有效的任务版本')
+            raise InvalidRequest('请提供有效的任务版本')
         request = canonical([resource, mid, data])
         request.encode('utf8')
         body = {k: v for k, v in data.items() if k not in ('action_id', 'expected_revision')}
@@ -69,11 +69,11 @@ class Missions:
                         return receipt
                     mission = get(db, mid)
                     if mission['revision'] != expected:
-                        raise Conflict('任务版本已变化，请刷新')
+                        raise Conflict('任务版本已变化，请刷新', 'REVISION_CONFLICT')
                     self._capture_scope(db, mission, body)
                 photo = self.robot.capture()
                 if len(photo.data) > self.settings['evidence.max_image_bytes']:
-                    raise ValueError('抓拍图像超过证据大小限制')
+                    raise InvalidRequest('抓拍图像超过证据大小限制', 'BODY_SIZE_INVALID')
                 return self._commit(resource, mid, body, aid, expected, request, photo)
         return self._commit(resource, mid, body, aid, expected, request)
 
@@ -82,7 +82,7 @@ class Missions:
         old = db.execute('SELECT request,response FROM mission_audit_v1 WHERE action_id=?', (aid,)).fetchone()
         if old:
             if old['request'] != request:
-                raise Conflict('操作编号已用于其他请求')
+                raise Conflict('操作编号已用于其他请求', 'ACTION_ID_CONFLICT')
             return json.loads(old['response'])
 
     def _commit(self, resource, mid, body, aid, expected, request, photo=None):
@@ -95,10 +95,10 @@ class Missions:
             if resource == 'create':
                 fields(body, 'title', 'mode', 'targets', 'follow_up_ids')
                 if expected != 0:
-                    raise Conflict('新任务的预期版本须为 0')
+                    raise Conflict('新任务的预期版本须为 0', 'REVISION_CONFLICT')
                 mode = body.get('mode')
                 if mode not in MODES:
-                    raise ValueError('请选择巡检模式')
+                    raise InvalidRequest('请选择巡检模式')
                 mid = identifier('MIS')
                 db.execute("""
                     INSERT INTO missions_v1(mission_id,title,mode,catalog_version,status,created_at,operator,revision)
@@ -106,7 +106,7 @@ class Missions:
                 """, (mid, text(body.get('title')), mode, VERSION, now, OPERATOR))
             mission = get(db, mid)
             if resource != 'create' and mission['revision'] != expected:
-                raise Conflict('任务版本已变化，请刷新')
+                raise Conflict('任务版本已变化，请刷新', 'REVISION_CONFLICT')
             mission['revision'] = expected + 1
             result = {}
             if resource == 'create':
@@ -122,7 +122,7 @@ class Missions:
                     fields(body, 'action', 'follow_up_id')
                     link(db, mission, body.get('follow_up_id'), now)
                 else:
-                    raise ValueError('复检操作无效')
+                    raise InvalidRequest('复检操作无效')
                 result = {'follow_up_id': body['follow_up_id']}
             elif resource == 'captures':
                 result = self._capture(db, files, mission, body, photo)
@@ -133,7 +133,7 @@ class Missions:
             elif resource == 'incidents':
                 result = self._incident(db, mission, body, now)
             else:
-                raise ValueError('未知任务操作')
+                raise InvalidRequest('未知任务操作')
             db.execute("""
                 UPDATE missions_v1 SET title=:title,status=:status,activated_at=:activated_at,
                 ended_at=:ended_at,revision=:revision WHERE mission_id=:mission_id
@@ -149,7 +149,7 @@ class Missions:
     def _plan(db, mission, body, now):
         items = body.get('targets')
         if not isinstance(items, list) or not items or len(items) > len(catalog(mission['mode'])):
-            raise ValueError('请选取至少一个不重复的目录目标')
+            raise InvalidRequest('请选取至少一个不重复的目录目标')
         mid = mission['mission_id']
         # A planned mission has no observations or captures. Reconcile selected
         # requirements in the same transaction as the new denominator.
@@ -161,7 +161,7 @@ class Missions:
             fields(item, 'target_id', 'requirement')
             key = text(item.get('target_id'))
             if key in seen:
-                raise ValueError('巡检目标重复')
+                raise InvalidRequest('巡检目标重复')
             seen.add(key)
             db.execute('INSERT INTO mission_targets_v1 VALUES (?,?,?,?,?)',
                        (mid, key, target(mission, key)['name'], seq, text(item.get('requirement'), 300)))
@@ -184,7 +184,7 @@ class Missions:
                 fields(body, 'action')
                 if action == 'activate':
                     if mission['catalog_version'] != VERSION:
-                        raise Conflict('巡检目录已更新，请重新计划')
+                        raise Conflict('巡检目录已更新，请重新计划', 'REVISION_CONFLICT')
                     mission.update(status='active', activated_at=now)
                 else:
                     mission.update(status='cancelled', ended_at=now)
@@ -216,11 +216,11 @@ class Missions:
         if feedback is not None:
             original = binding(db, text(feedback))
             if not original or original['mission_id'] != mid or original['target_id'] != key:
-                raise ValueError('补拍事件与巡检目标不符')
+                raise InvalidRequest('补拍事件与巡检目标不符', 'INVALID_EVIDENCE')
             oid = original['observation_id']
         config = self.robot.config
         if (config.source == 'mock') != (mission['mode'] == 'exercise'):
-            raise Conflict('相机来源与巡检模式不符')
+            raise Conflict('相机来源与巡检模式不符', 'INVALID_EVIDENCE')
         return oid
 
     def _capture(self, db, files, mission, body, photo):
@@ -242,7 +242,7 @@ class Missions:
         if (observed > now or result not in ('normal', 'abnormal')
                 or (result == 'abnormal' and (not isinstance(category, str) or category not in CATEGORIES))
                 or (result == 'normal' and category is not None)):
-            raise ValueError('观察时间、结果或异常类别无效')
+            raise InvalidRequest('观察时间、结果或异常类别无效')
         prior = body.get('supersedes')
         if prior is not None and not db.execute("""
             SELECT 1 FROM mission_observations_v1 WHERE mission_id=? AND target_id=? AND observation_id=?
@@ -259,7 +259,7 @@ class Missions:
                 WHERE evidence_id=? AND mission_id=? AND target_id=? AND observation_id IS NULL
                 AND purpose='observation'
             """, (oid, eid, mid, key)).rowcount:
-                raise Conflict('照片已登记或不属于此目标')
+                raise Conflict('照片已登记或不属于此目标', 'EVIDENCE_CONFLICT')
             self.store._read_original(self.store._find(db, eid))
         return {'observation_id': oid}
 
@@ -268,7 +268,7 @@ class Missions:
         oid, eid = text(body.get('observation_id')), text(body.get('evidence_id'))
         risk = text(body.get('risk_level', 'unassessed'))
         if risk not in RISKS:
-            raise ValueError('风险等级无效')
+            raise InvalidRequest('风险等级无效')
         row = db.execute("""
             SELECT o.*,p.sha256 FROM mission_observations_v1 o
             JOIN mission_evidence_v1 p USING(mission_id,target_id,observation_id)
@@ -279,7 +279,7 @@ class Missions:
         photo = self.store._find(db, eid)
         if (not row or not photo or photo['event_id'] or photo['sha256'] != row['sha256']
                 or (photo['source_type'] == 'mock_robot') != (mission['mode'] == 'exercise')):
-            raise Conflict('须选择本次异常观察中尚未上报的原图')
+            raise Conflict('须选择本次异常观察中尚未上报的原图', 'EVIDENCE_CONFLICT')
         self.store._read_original(photo)
         self.store._annotate(db, eid, dict(description=row['note'], category=row['category'],
                                             risk_level=risk, reported_by=OPERATOR), photo)

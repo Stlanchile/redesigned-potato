@@ -11,7 +11,18 @@ VERSION = CATALOG['version']
 MODES = ('exercise', 'field')
 
 
-class Conflict(ValueError):
+class InvalidRequest(ValueError):
+    def __init__(self, message, reason='INVALID_REQUEST'):
+        self.reason = reason
+        super().__init__(message)
+
+
+class Conflict(InvalidRequest):
+    def __init__(self, message, reason='STATE_CONFLICT'):
+        super().__init__(message, reason)
+
+
+class MissingResource(KeyError):
     pass
 
 
@@ -34,30 +45,30 @@ def timestamp(value):
             return dt.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
     except (TypeError, ValueError, OverflowError):
         pass
-    raise ValueError('请填写含时区的观察时间')
+    raise InvalidRequest('请填写含时区的观察时间')
 
 
 def text(value, limit=100):
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
-        raise ValueError(f'必填文本须为 1 至 {limit} 个字符')
+        raise InvalidRequest(f'必填文本须为 1 至 {limit} 个字符')
     return value.strip()
 
 
 def fields(data, *allowed):
     if not isinstance(data, dict) or data.keys() - set(allowed):
-        raise ValueError('请求字段无效')
+        raise InvalidRequest('请求字段无效')
 
 
 def identifiers(values):
     if (not isinstance(values, list) or len(values) > 100 or
             any(not isinstance(v, str) for v in values) or len(set(values)) != len(values)):
-        raise ValueError('关联编号列表无效或重复')
+        raise InvalidRequest('关联编号列表无效或重复')
     return values
 
 
 def catalog(mode):
     if mode not in MODES:
-        raise ValueError('请选择演练或现场巡检')
+        raise InvalidRequest('请选择演练或现场巡检')
     return {key: dict(target_id=key, name=item['name'], kind='point' if key in POINTS else 'asset',
                       provenance=item.get('provenance', 'existing'), point_id=scope['point_id'])
             for key, item in (POINTS | ASSETS).items() if (scope := semantic(key, mode == 'exercise'))}
@@ -65,10 +76,10 @@ def catalog(mode):
 
 def target(mission, key):
     if mission['catalog_version'] != VERSION:
-        raise Conflict('巡检目录版本已变化')
+        raise Conflict('巡检目录版本已变化', 'REVISION_CONFLICT')
     item = catalog(mission['mode']).get(text(key))
     if not item:
-        raise ValueError('目标不在此类巡检的目录中')
+        raise InvalidRequest('目标不在此类巡检的目录中')
     return item
 
 
@@ -79,7 +90,7 @@ def rows(db, sql, args=()):
 def get(db, mid):
     row = db.execute('SELECT * FROM missions_v1 WHERE mission_id=?', (mid,)).fetchone() if db else None
     if not row:
-        raise KeyError('巡检任务不存在')
+        raise MissingResource('巡检任务不存在')
     return dict(row)
 
 
@@ -132,7 +143,7 @@ def link(db, mission, fid, now, *, outcome=None, observation=None):
     key = requirement['target_id']
     if (mid == requirement['mission_id'] or mission['created_at'] < requirement['ended_at']
             or any(mission[k] != requirement[k] for k in ('mode', 'catalog_version'))):
-        raise ValueError('复检必须使用同一来源、目录和目标的后续任务')
+        raise InvalidRequest('复检必须使用同一来源、目录和目标的后续任务')
     if outcome is None:
         if mission['status'] != 'planned' or not db.execute("""
             SELECT 1 FROM mission_targets_v1 WHERE mission_id=? AND target_id=? AND sequence IS NOT NULL
@@ -144,7 +155,7 @@ def link(db, mission, fid, now, *, outcome=None, observation=None):
               AND NOT EXISTS (SELECT 1 FROM mission_observations_v1 c WHERE c.supersedes=o.observation_id)
         """, (mid, key, text(observation))).fetchone()
         if not obs or obs['observed_at'] <= requirement['created_at']:
-            raise ValueError('请关联复检要求产生后同一目标的有效观察')
+            raise InvalidRequest('请关联复检要求产生后同一目标的有效观察')
         db.execute("""
             UPDATE mission_followups_v1 SET outcome=?,reviewed_at=?,reviewer=?,reviewed_observation_id=?
             WHERE follow_up_id=?

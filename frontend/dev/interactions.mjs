@@ -97,9 +97,9 @@ async function robotFrame(response) {
   } finally { await reader.cancel(); }
 }
 
-export async function exercise(url, validate) {
+export async function exercise(url, validate, run = journeys) {
   let cookie;
-  await journeys(async (method,path,data,status,extra,{expectedMime,streamUntil} = {}) => {
+  return run(async (method,path,data,status,extra,{expectedMime,streamUntil,expectedCode,raw} = {}) => {
     const headers = new Headers({origin:url});
     if (cookie) headers.set('cookie',cookie);
     const json = data && !(data instanceof URLSearchParams);
@@ -109,8 +109,9 @@ export async function exercise(url, validate) {
       else headers.set(name,value);
     }
     const response = await fetch(url+path,{method,headers,redirect:'manual',
-      body:json?JSON.stringify(data):data, signal:AbortSignal.timeout(8000)});
-    if(response.status!==status) assert.fail(method+' '+path+' expected '+status+' received '+response.status+' '+(await response.text()).slice(0,300));
+      body:json && !raw ? JSON.stringify(data) : data, signal:AbortSignal.timeout(8000)});
+    assert.equal(response.status,status,method+' unexpected status for HTTP journey');
+    if (expectedCode) assert.equal(response.headers.get('X-RoadWatch-Error-Code'),expectedCode);
     const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     if (expectedMime) assert.equal(mime,expectedMime,path+' response MIME type differs from evidence metadata');
     const validateValue = value => validate({method,path,data,status,mime,value,headers,response});

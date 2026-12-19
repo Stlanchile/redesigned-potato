@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.10.6",
+    "version": "0.10.7",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -55,6 +55,11 @@
                   "$ref": "#/components/schemas/RuntimeCapabilities"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           }
         }
@@ -90,6 +95,11 @@
                   "type": "string"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "404": {
@@ -99,6 +109,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -160,6 +181,9 @@
                   "const": "no-store"
                 },
                 "description": "Session responses are not cacheable."
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -171,6 +195,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "403": {
@@ -180,6 +215,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -239,6 +285,11 @@
                   "$ref": "#/components/schemas/EventFeed"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -248,6 +299,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -293,6 +355,11 @@
                   "$ref": "#/components/schemas/EventAccepted"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -302,6 +369,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -313,6 +391,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -322,6 +411,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -333,6 +433,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -342,6 +453,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -353,6 +475,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "500": {
@@ -363,6 +496,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "200": {
@@ -372,6 +516,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/EventAccepted"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           }
@@ -396,6 +545,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ChartSnapshot"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           }
@@ -441,6 +595,11 @@
                   "$ref": "#/components/schemas/ChartSnapshot"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -450,6 +609,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -461,6 +631,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -470,6 +651,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -481,6 +673,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -490,6 +693,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/ChartConflict"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -539,6 +753,11 @@
                   "$ref": "#/components/schemas/EvidenceList"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -549,6 +768,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "500": {
@@ -558,6 +788,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -607,6 +848,11 @@
                   "$ref": "#/components/schemas/EvidenceRecord"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "404": {
@@ -617,6 +863,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "500": {
@@ -626,6 +883,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -681,6 +949,11 @@
                   "$ref": "#/components/schemas/EvidenceRecord"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -690,6 +963,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -701,6 +985,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -710,6 +1005,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -721,6 +1027,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -730,6 +1047,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -741,6 +1069,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "500": {
@@ -750,6 +1089,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -796,6 +1146,11 @@
             "content": {
               "image/jpeg": {},
               "image/png": {}
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "404": {
@@ -806,6 +1161,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "500": {
@@ -815,6 +1181,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -839,6 +1216,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/RobotList"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           }
@@ -875,6 +1257,11 @@
                   "$ref": "#/components/schemas/RobotStatus"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "404": {
@@ -884,6 +1271,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -945,6 +1343,9 @@
                   "$ref": "#/components/schemas/Timestamp"
                 },
                 "description": "Time the gateway received the frame."
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -956,6 +1357,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -966,6 +1378,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -975,6 +1398,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1035,6 +1469,11 @@
                   "maxFrameBytes": 33554432
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "403": {
@@ -1044,6 +1483,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1055,6 +1505,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1064,6 +1525,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1120,6 +1592,11 @@
                   "$ref": "#/components/schemas/EvidenceRecord"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -1129,6 +1606,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1140,6 +1628,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -1149,6 +1648,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1160,6 +1670,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -1169,6 +1690,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1180,6 +1712,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "502": {
@@ -1189,6 +1732,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1200,6 +1754,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "504": {
@@ -1209,6 +1774,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1234,6 +1810,11 @@
                   "$ref": "#/components/schemas/PublicSpatialPlayback"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -1243,6 +1824,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1272,6 +1864,11 @@
                   "maximum": 100
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -1281,6 +1878,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1319,6 +1927,11 @@
                   "$ref": "#/components/schemas/SwarmSessions"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "403": {
@@ -1329,6 +1942,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1338,6 +1962,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1382,6 +2017,11 @@
                   "$ref": "#/components/schemas/SwarmSession"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -1391,6 +2031,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1402,6 +2053,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -1411,6 +2073,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1422,6 +2095,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -1431,6 +2115,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1442,6 +2137,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1451,6 +2157,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1499,6 +2216,11 @@
                   "$ref": "#/components/schemas/SwarmSession"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "403": {
@@ -1508,6 +2230,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1519,6 +2252,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1528,6 +2272,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1576,6 +2331,11 @@
                   "$ref": "#/components/schemas/SwarmMessages"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "403": {
@@ -1585,6 +2345,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1596,6 +2367,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1605,6 +2387,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1699,6 +2492,9 @@
                   "const": "no"
                 },
                 "description": "The stream must be delivered incrementally."
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -1710,6 +2506,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "403": {
@@ -1719,6 +2526,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1730,6 +2548,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1739,6 +2568,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1787,6 +2627,11 @@
                   "$ref": "#/components/schemas/SwarmReport"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "403": {
@@ -1796,6 +2641,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1807,6 +2663,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1816,6 +2683,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1872,6 +2750,11 @@
                   "$ref": "#/components/schemas/SwarmSession"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -1881,6 +2764,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1892,6 +2786,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -1901,6 +2806,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1912,6 +2828,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -1921,6 +2848,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -1932,6 +2870,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -1941,6 +2890,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -1997,6 +2957,11 @@
                   "$ref": "#/components/schemas/SwarmSession"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2006,6 +2971,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2017,6 +2993,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2026,6 +3013,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2037,6 +3035,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -2046,6 +3055,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2057,6 +3077,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2066,6 +3097,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2122,6 +3164,11 @@
                   "$ref": "#/components/schemas/SwarmSession"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2131,6 +3178,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2142,6 +3200,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2151,6 +3220,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2162,6 +3242,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -2171,6 +3262,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2182,6 +3284,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2191,6 +3304,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2239,6 +3363,11 @@
                   "$ref": "#/components/schemas/SessionSpatialPlayback"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2248,6 +3377,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2259,6 +3399,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2269,6 +3420,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2278,6 +3440,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2330,6 +3503,11 @@
                   "maximum": 100
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2339,6 +3517,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2350,6 +3539,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2360,6 +3560,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2369,6 +3580,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2407,6 +3629,11 @@
                   "$ref": "#/components/schemas/MissionList"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2416,6 +3643,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2427,6 +3665,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2436,6 +3685,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2480,6 +3740,11 @@
                   "$ref": "#/components/schemas/MissionReceipt"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2489,6 +3754,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2500,6 +3776,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2509,6 +3796,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2520,6 +3818,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -2529,6 +3838,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2540,6 +3860,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2549,6 +3880,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2602,6 +3944,11 @@
                   "$ref": "#/components/schemas/MissionCatalog"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2612,6 +3959,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "403": {
@@ -2621,6 +3979,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2659,6 +4028,11 @@
                   "$ref": "#/components/schemas/MissionFollowUps"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2668,6 +4042,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2679,6 +4064,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2688,6 +4084,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2732,6 +4139,11 @@
                   "$ref": "#/components/schemas/MissionFollowUpReceipt"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2741,6 +4153,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2752,6 +4175,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2761,6 +4195,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2772,6 +4217,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -2781,6 +4237,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2792,6 +4259,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2801,6 +4279,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2849,6 +4338,11 @@
                   "$ref": "#/components/schemas/MissionDetail"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2858,6 +4352,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2869,6 +4374,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2879,6 +4395,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -2888,6 +4415,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -2944,6 +4482,11 @@
                   "$ref": "#/components/schemas/MissionActionReceipt"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -2953,6 +4496,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2964,6 +4518,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -2973,6 +4538,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -2984,6 +4560,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -2993,6 +4580,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3004,6 +4602,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3013,6 +4622,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3069,6 +4689,11 @@
                   "$ref": "#/components/schemas/MissionObservationReceipt"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3078,6 +4703,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3089,6 +4725,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -3098,6 +4745,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3109,6 +4767,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -3118,6 +4787,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3129,6 +4809,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3138,6 +4829,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3203,6 +4905,11 @@
                   "$ref": "#/components/schemas/MissionCaptureReceipt"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3212,6 +4919,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3223,6 +4941,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -3232,6 +4961,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3243,6 +4983,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -3252,6 +5003,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3263,6 +5025,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3272,6 +5045,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3328,6 +5112,11 @@
                   "$ref": "#/components/schemas/MissionIncidentReceipt"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3337,6 +5126,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3348,6 +5148,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -3357,6 +5168,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3368,6 +5190,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -3377,6 +5210,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3388,6 +5232,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3397,6 +5252,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3491,6 +5357,11 @@
                   "$ref": "#/components/schemas/MissionHistory"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3500,6 +5371,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3511,6 +5393,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -3521,6 +5414,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3530,6 +5434,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3578,6 +5493,11 @@
                   "$ref": "#/components/schemas/MissionReport"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3587,6 +5507,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3598,6 +5529,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -3607,6 +5549,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3618,6 +5571,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -3627,6 +5591,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3673,6 +5648,11 @@
                   "$ref": "#/components/schemas/KnowledgeSearch"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3682,6 +5662,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3693,6 +5684,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3702,6 +5704,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3713,6 +5726,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "415": {
@@ -3722,6 +5746,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3770,6 +5805,11 @@
                   "$ref": "#/components/schemas/KnowledgeLessons"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3779,6 +5819,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3790,6 +5841,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3799,6 +5861,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3855,6 +5928,11 @@
                   "$ref": "#/components/schemas/KnowledgeLessonReviewed"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3864,6 +5942,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3875,6 +5964,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -3884,6 +5984,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3895,6 +6006,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "415": {
@@ -3905,6 +6027,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3914,6 +6047,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -3962,6 +6106,11 @@
                   "$ref": "#/components/schemas/KnowledgeDocuments"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -3971,6 +6120,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -3982,6 +6142,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -3991,6 +6162,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4050,6 +6232,11 @@
                   "$ref": "#/components/schemas/KnowledgeDocumentDetail"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4059,6 +6246,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4070,6 +6268,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4080,6 +6289,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -4089,6 +6309,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4145,6 +6376,11 @@
                   "$ref": "#/components/schemas/KnowledgeDocument"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4154,6 +6390,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4165,6 +6412,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -4174,6 +6432,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4185,6 +6454,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "415": {
@@ -4195,6 +6475,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4204,6 +6495,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4260,6 +6562,11 @@
                   "$ref": "#/components/schemas/KnowledgeDocument"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4269,6 +6576,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4280,6 +6598,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -4289,6 +6618,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4300,6 +6640,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "415": {
@@ -4310,6 +6661,17 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4319,6 +6681,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4357,6 +6730,11 @@
                   "$ref": "#/components/schemas/DeviceRegistry"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4366,6 +6744,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4377,6 +6766,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -4387,6 +6787,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4396,6 +6807,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4461,6 +6883,11 @@
                   "$ref": "#/components/schemas/DeviceHistory"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4470,6 +6897,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4481,6 +6919,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -4491,6 +6940,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4500,6 +6960,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4534,6 +7005,11 @@
                   "$ref": "#/components/schemas/DeviceOperation"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4543,6 +7019,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4554,6 +7041,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -4563,6 +7061,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4574,6 +7083,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -4583,6 +7103,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4594,6 +7125,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4603,6 +7145,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4662,6 +7215,11 @@
                   "$ref": "#/components/schemas/DeviceDetail"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4671,6 +7229,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4682,6 +7251,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -4692,6 +7272,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4701,6 +7292,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4747,6 +7349,11 @@
                   "$ref": "#/components/schemas/DeviceOperation"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4756,6 +7363,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4767,6 +7385,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -4776,6 +7405,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4787,6 +7427,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "413": {
@@ -4796,6 +7447,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4807,6 +7469,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4816,6 +7489,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4893,6 +7577,11 @@
                   "$ref": "#/components/schemas/DeviceEvent"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
             }
           },
           "400": {
@@ -4902,6 +7591,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4913,6 +7613,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "404": {
@@ -4923,6 +7634,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "503": {
@@ -4932,6 +7654,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -4978,6 +7711,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "403": {
@@ -4987,6 +7731,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -4998,6 +7753,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "409": {
@@ -5007,6 +7773,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5018,6 +7795,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "415": {
@@ -5027,6 +7815,17 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceError"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5038,6 +7837,17 @@
                   "$ref": "#/components/schemas/DeviceError"
                 }
               }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              }
             }
           },
           "201": {
@@ -5047,6 +7857,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/DeviceReview"
                 }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           }
@@ -5089,6 +7904,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5107,6 +7925,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -5152,6 +7979,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5170,6 +8000,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5188,6 +8027,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5206,6 +8054,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -5251,6 +8108,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5269,6 +8129,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5287,6 +8156,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5305,6 +8183,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -5350,6 +8237,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5368,6 +8258,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5386,6 +8285,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -5431,6 +8339,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5449,6 +8360,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5467,6 +8387,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5485,6 +8414,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -5530,6 +8468,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5548,6 +8489,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5566,6 +8516,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5584,6 +8543,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5602,6 +8570,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -5657,6 +8634,9 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
               }
             }
           },
@@ -5675,6 +8655,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5693,6 +8682,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5711,6 +8709,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           },
@@ -5729,6 +8736,15 @@
                 "schema": {
                   "const": "no-store"
                 }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
               }
             }
           }
@@ -16736,6 +19752,101 @@
           "code": "CHECK_FAILED"
         }
       }
+    },
+    "headers": {
+      "RequestId": {
+        "required": true,
+        "description": "Server-generated correlation ID for this HTTP exchange only.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "RoadWatchErrorCode": {
+        "required": true,
+        "description": "Application rejection. See x-roadwatch-recovery for the matching action.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "INVALID_REQUEST",
+            "INVALID_JSON",
+            "INVALID_CURSOR",
+            "BODY_SIZE_INVALID",
+            "UNSUPPORTED_MEDIA_TYPE",
+            "CAPTURE_HEADER_REQUIRED",
+            "INVALID_EVIDENCE",
+            "AUTH_REQUIRED",
+            "STALE_ACTION_CONTEXT",
+            "REVISION_CONFLICT",
+            "REVIEW_CONFLICT",
+            "STATE_CONFLICT",
+            "ORIGIN_REJECTED",
+            "ACTION_ID_CONFLICT",
+            "EVIDENCE_CONFLICT",
+            "AUTHORIZATION_INVALID",
+            "DEVICE_CONFLICT",
+            "ASSESSMENT_BLOCKED",
+            "LIVE_DISABLED",
+            "MODEL_CONFIG_INVALID",
+            "MODEL_POLICY_DENIED",
+            "SERVICE_UNAVAILABLE",
+            "STORAGE_UNAVAILABLE",
+            "CAMERA_UNAVAILABLE",
+            "STORAGE_BUSY",
+            "CHECK_TIMEOUT",
+            "WRITE_RESULT_UNKNOWN",
+            "NOT_FOUND",
+            "UNCLASSIFIED_ERROR"
+          ]
+        }
+      },
+      "RoadWatchRecovery": {
+        "required": true,
+        "description": "Default operator guidance. Never grants permission to repeat a write.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "FIX_INPUT",
+            "REAUTHENTICATE",
+            "REFRESH_STATE",
+            "MANUAL_REVIEW",
+            "RETRY_LATER",
+            "CHECK_RESULT",
+            "NONE"
+          ]
+        }
+      }
     }
+  },
+  "x-roadwatch-recovery": {
+    "INVALID_REQUEST": "FIX_INPUT",
+    "INVALID_JSON": "FIX_INPUT",
+    "INVALID_CURSOR": "FIX_INPUT",
+    "BODY_SIZE_INVALID": "FIX_INPUT",
+    "UNSUPPORTED_MEDIA_TYPE": "FIX_INPUT",
+    "CAPTURE_HEADER_REQUIRED": "FIX_INPUT",
+    "INVALID_EVIDENCE": "FIX_INPUT",
+    "AUTH_REQUIRED": "REAUTHENTICATE",
+    "STALE_ACTION_CONTEXT": "REFRESH_STATE",
+    "REVISION_CONFLICT": "REFRESH_STATE",
+    "REVIEW_CONFLICT": "REFRESH_STATE",
+    "STATE_CONFLICT": "REFRESH_STATE",
+    "ORIGIN_REJECTED": "MANUAL_REVIEW",
+    "ACTION_ID_CONFLICT": "MANUAL_REVIEW",
+    "EVIDENCE_CONFLICT": "MANUAL_REVIEW",
+    "AUTHORIZATION_INVALID": "MANUAL_REVIEW",
+    "DEVICE_CONFLICT": "MANUAL_REVIEW",
+    "ASSESSMENT_BLOCKED": "MANUAL_REVIEW",
+    "LIVE_DISABLED": "MANUAL_REVIEW",
+    "MODEL_CONFIG_INVALID": "MANUAL_REVIEW",
+    "MODEL_POLICY_DENIED": "MANUAL_REVIEW",
+    "SERVICE_UNAVAILABLE": "MANUAL_REVIEW",
+    "STORAGE_UNAVAILABLE": "MANUAL_REVIEW",
+    "CAMERA_UNAVAILABLE": "MANUAL_REVIEW",
+    "STORAGE_BUSY": "RETRY_LATER",
+    "CHECK_TIMEOUT": "RETRY_LATER",
+    "WRITE_RESULT_UNKNOWN": "CHECK_RESULT",
+    "NOT_FOUND": "NONE",
+    "UNCLASSIFIED_ERROR": "NONE"
   }
 }

@@ -137,8 +137,10 @@ export function makeEvidence(makeId, stamp) {
       check(req.method === 'POST', '方法无效', 405);
       const change = chartUpdate(await readJson(req, 4_500_000));
       if (change.revision !== undefined && change.revision !== revision && !change.force) {
+        res.errorCode = 'REVISION_CONFLICT';
         return send(res, 409, {revision, charts, error: 'chart revision changed'});
       }
+      res.writeStarted = true;
       charts = {...(change.action === 'reset' ? {} : charts), ...change.charts};
       return send(res, 200, {revision: ++revision, charts});
     }
@@ -150,7 +152,7 @@ export function makeEvidence(makeId, stamp) {
         const after = incremental ? queryNumber(searchParams.get('after'), 0, 0, Number.MAX_SAFE_INTEGER, cursorError) : 0;
         const limit = incremental ? queryNumber(searchParams.get('limit'), 100, 1, 100, cursorError) : eventPage.length;
         const legacyAfter = incremental ? searchParams.get('legacy_after') : null;
-        check(legacyAfter === null || /^EVT-API-[0-9A-F]{12}$/.test(legacyAfter), cursorError);
+        check(legacyAfter === null || /^EVT-API-[0-9A-F]{12}$/.test(legacyAfter), cursorError, 400, 'INVALID_CURSOR');
         const legacyStart = legacyEvents.findIndex(event => event.id === legacyAfter) + 1;
         const remaining = eventPage.filter(entry => !entry.managed && entry.sequence > after);
         const page = remaining.slice(0, limit);
@@ -164,19 +166,21 @@ export function makeEvidence(makeId, stamp) {
       check(req.method === 'POST', '方法无效', 405);
       const {evidence_id, ...body} = await readJson(req, 4_500_000);
       if (evidence_id !== undefined) {
-        check(typeof evidence_id === 'string' && evidenceId.test(evidence_id), '证据编号无效');
+        check(typeof evidence_id === 'string' && evidenceId.test(evidence_id), '证据编号无效', 400, 'INVALID_EVIDENCE');
         const values = annotate(body, true);
         const record = records.get(evidence_id);
-        check(record, '证据不存在', 404);
-        check(!record.managed && !locked.has(evidence_id), '证据已锁定', 409);
+        check(record, '证据不存在', 404, 'NOT_FOUND');
+        check(!record.managed && !locked.has(evidence_id), '证据已锁定', 409, 'EVIDENCE_CONFLICT');
         const prior = record.event_id;
         if (prior) check(Object.entries(values).every(([key, value]) => record[key] === value),
-          '该证据已用其他登记内容上报', 409);
+          '该证据已用其他登记内容上报', 409, 'EVIDENCE_CONFLICT');
+        res.writeStarted = true;
         const event = prior ? eventsById.get(prior) : report(record, values);
         return send(res, prior ? 200 : 201, {id: event.id, status: 'accepted', event, mode: 'mock'});
       }
       const id = makeId('EVT-API', 12, true);
       const time_utc = stamp();
+      res.writeStarted = true;
       legacyEvents.push({id, time_utc, time: time_utc.slice(0, 19).replace('T', ' '),
         source: text(body.source ?? robotId, 64), location: text(body.location ?? 'ST-01 · 待确认点位', 100),
         title: text(body.title ?? '新上报图片 · 待分析', 120), image: upload(body.image)});
@@ -191,14 +195,15 @@ export function makeEvidence(makeId, stamp) {
       return send(res, 200, {evidence: evidence.slice(offset, offset + limit), categories, risk_levels: risks});
     }
     const match = /^\/api\/evidence\/(EV-[0-9A-F]{32})(\/image)?$/.exec(path);
-    check(match, 'evidence not found', 404);
+    check(match, 'evidence not found', 404, 'NOT_FOUND');
     const [, id, original] = match;
     const record = records.get(id);
-    check(record && (authorized() || !record.managed), '证据不存在', 404);
+    check(record && (authorized() || !record.managed), '证据不存在', 404, 'NOT_FOUND');
     if (get) return original ? send(res, 200, image, imageMime) : send(res, 200, record);
-    check(!original && req.method === 'PATCH', 'not found', 404);
+    check(!original && req.method === 'PATCH', 'not found', 404, 'NOT_FOUND');
     const values = annotate(await readJson(req, 8192));
-    check(!record.event_id && !record.managed && !locked.has(id), '证据已锁定', 409);
+    check(!record.event_id && !record.managed && !locked.has(id), '证据已锁定', 409, 'EVIDENCE_CONFLICT');
+    res.writeStarted = true;
     Object.assign(record, values, {location_source: (values.inspection_point_id === undefined ?
       record.inspection_point_id : values.inspection_point_id) ? 'manual' : null});
     return send(res, 200, record);
@@ -218,12 +223,13 @@ export function makeEvidence(makeId, stamp) {
     const endpoint = new RegExp('^/api/robots/' + robotId + '/(status|frame|stream|capture)$').exec(path)?.[1];
     if (endpoint === 'status' && get) return send(res, 200, status);
     check(endpoint && (get ? endpoint !== 'capture' : endpoint === 'capture' && req.method === 'POST'),
-      'robot or endpoint not found', 404);
-    check(authorized(), '现场相机需要操作员授权', 403);
+      'robot or endpoint not found', 404, 'NOT_FOUND');
+    check(authorized(), '现场相机需要操作员授权', 403, res.denial);
     if (endpoint === 'capture') {
-      check(req.headers['x-roadwatch-capture'] === '1', '缺少抓拍请求头', 403, 'capture_origin');
+      check(req.headers['x-roadwatch-capture'] === '1', '缺少抓拍请求头', 403, 'CAPTURE_HEADER_REQUIRED', 'capture_origin');
       check(['0', undefined].includes(req.headers['content-length']) && !req.headers['transfer-encoding'],
         '抓拍接口需要空请求体');
+      res.writeStarted = true;
       return send(res, 201, capture());
     }
     if (endpoint === 'frame') return send(res, 200, image, imageMime,

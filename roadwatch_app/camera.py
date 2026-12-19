@@ -12,9 +12,9 @@ class CameraRoutes:
         if endpoint == 'status':
             self.send_json(200, gateway.status())
         elif endpoint not in ('frame', 'stream'):
-            self.send_json(404, {'error': 'robot or endpoint not found'})
+            self.send_json(404, {'error': 'robot or endpoint not found'}, 'NOT_FOUND')
         elif not gateway.config.enabled:
-            self.send_json(503, {'error': 'robot gateway is disabled'})
+            self.send_json(503, {'error': 'robot gateway is disabled'}, 'CAMERA_UNAVAILABLE')
         elif self.server.protect_camera and not self.operator_authorized():
             self.send_json(403, {'error': '现场相机需要操作员授权'})
         elif endpoint == 'stream':
@@ -22,7 +22,7 @@ class CameraRoutes:
         else:
             frame = gateway.latest()
             if frame is None:
-                self.send_json(503, {'error': 'no fresh robot frame available'})
+                self.send_json(503, {'error': 'no fresh robot frame available'}, 'CAMERA_UNAVAILABLE')
                 return
             self.send_response(200)
             self.send_header('Content-Type', IMAGE_TYPES[frame.kind][1])
@@ -44,6 +44,7 @@ class CameraRoutes:
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('X-Accel-Buffering', 'no')
             self.send_header('Connection', 'close')
+            self.streaming = True
             self.end_headers()
             sequence = 0
             while not self.server.protect_camera or self.operator_authorized():
@@ -58,4 +59,4 @@ class CameraRoutes:
                     sequence = frame.sequence
                     del frame
         except (ConnectionError, TimeoutError):
-            pass
+            self.interrupted = True

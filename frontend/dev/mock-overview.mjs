@@ -209,15 +209,17 @@ export function serveTeam(res, url, sessions, now, fault) {
   const [,sid,resource] = teamRoute.exec(url.pathname);
   const reply = value => send(res,200,value,undefined,{'X-RoadWatch-Mock':'true'});
   check(!resource || /^SWARM-[0-9a-f]{32}$/.test(sid),'查询参数无效');
-  check(!url.search || resource==='timeline' && !/(&&|^\?&|&$)/.test(url.search),'查询参数无效');
-  const {after='0',limit='20'} = query(url,['after','limit']);
+  check(!url.search || resource==='timeline' && !/(&&|^\?&|&$)/.test(url.search),'查询参数无效',
+    400,resource==='timeline' ? 'INVALID_CURSOR' : 'INVALID_REQUEST');
+  const {after='0',limit='20'} = query(url,['after','limit'],'INVALID_CURSOR');
   check(/^\d+$/.test(after) && BigInt(after)<2n**63n &&
-    /^\d+$/.test(limit) && Number(limit)>=1 && Number(limit)<=100,'查询参数无效');
+    /^\d+$/.test(limit) && Number(limit)>=1 && Number(limit)<=100,'查询参数无效',400,'INVALID_CURSOR');
   if (url.pathname==='/api/agents') return reply({agents});
-  check(!['LIVE_DISABLED','STORAGE_UNAVAILABLE','CHECK_TIMEOUT','CHECK_FAILED'].includes(fault),'业务快照暂不可用',503);
+  check(!['LIVE_DISABLED','MODEL_CONFIG_INVALID','STORAGE_UNAVAILABLE','CHECK_TIMEOUT','CHECK_FAILED'].includes(fault),
+    '业务快照暂不可用',503,fault==='CHECK_FAILED' ? 'SERVICE_UNAVAILABLE' : fault);
   const asOf = new Date(now()).toISOString();
   if (!resource) return reply(team(sessions,asOf));
   const s = sessions.get(sid);
-  check(s,'未知会话',404);
+  check(s,'未知会话',404,'NOT_FOUND');
   return reply(resource==='overview' ? overview(s,asOf) : timeline(s,BigInt(after),Number(limit)));
 }

@@ -9,8 +9,33 @@ from .service import Problem, require
 ROUTE = re.compile(r'/api/device-operations(?:/(DOP-[a-f0-9]{32})(?:/(actions|reviews|stream))?)?')
 
 
+# Keep the v0.10 device code in the body. A read can seed the simulation
+# or sweep timeouts, so storage faults here never advertise a safe retry.
+REASONS = {
+    'invalid_request': 'INVALID_REQUEST',
+    'media_type': 'UNSUPPORTED_MEDIA_TYPE',
+    'body_size': 'BODY_SIZE_INVALID',
+    'not_found': 'NOT_FOUND',
+    'simulation_disabled': 'SERVICE_UNAVAILABLE',
+    'invalid_transition': 'STATE_CONFLICT',
+    'invalid_evidence': 'INVALID_EVIDENCE',
+    'action_conflict': 'ACTION_ID_CONFLICT',
+    'expired': 'AUTHORIZATION_INVALID',
+    'device_conflict': 'DEVICE_CONFLICT',
+    'scope_conflict': 'AUTHORIZATION_INVALID',
+    'revision_conflict': 'REVISION_CONFLICT',
+    'storage_unavailable': 'STORAGE_UNAVAILABLE',
+    'assessment_blocked': 'ASSESSMENT_BLOCKED',
+}
+
+
+class InvalidCursor(ValueError):
+    pass
+
+
 def number(value, minimum=0, maximum=9007199254740991):
-    require(re.fullmatch('[0-9]{1,16}', value) and minimum <= int(value) <= maximum)
+    if not re.fullmatch('[0-9]{1,16}', value) or not minimum <= int(value) <= maximum:
+        raise InvalidCursor
     return int(value)
 
 
@@ -21,6 +46,7 @@ def stream(handler, service, oid, cursor):
         handler.send_response(200)
         handler.send_header('Content-Type', 'text/event-stream')
         handler.send_header('Cache-Control', 'no-store')
+        handler.streaming = True
         handler.end_headers()
         heartbeat = time.monotonic()
         while not service.closed.is_set() and handler.operator_authorized():
@@ -34,7 +60,7 @@ def stream(handler, service, oid, cursor):
                 return
             events = service.read(oid, after=cursor)
     except (OSError, sqlite3.Error, Problem):
-        return
+        handler.interrupted = True
 
 
 def serve(handler, service):
@@ -66,21 +92,22 @@ def serve(handler, service):
         if data is not None:
             require(handler.operator_authorized(), 'unauthorized', 403)
             if resource == 'reviews':
-                return handler.send_json(201, service.review(oid, data))
-            handler.send_json(200 if oid else 201, service.mutate(oid, data))
+                return handler.send_json(201, handler.perform_write(service.review, oid, data))
+            handler.send_json(200 if oid else 201, handler.perform_write(service.mutate, oid, data))
     except Problem as error:
         status, code = error.status, error.code
+        reason = handler.auth_error if code == 'unauthorized' else REASONS.get(code)
+    except InvalidCursor:
+        status, code, reason = 400, 'invalid_request', 'INVALID_CURSOR'
+    except (OSError, sqlite3.Error, json.JSONDecodeError):
+        status, code, reason = 503, 'storage_unavailable', handler.storage_reason
     except (ValueError, RecursionError):
-        status, code = 400, 'invalid_request'
-    except ConnectionError:
-        return
-    except (OSError, sqlite3.Error):
-        status, code = 503, 'storage_unavailable'
+        status, code, reason = 400, 'invalid_request', 'INVALID_REQUEST'
     else:
         return
     unread = handler.command == 'POST' and not getattr(handler, 'body_read', False)
     respond = handler.reject_write if unread else handler.send_json
     try:
-        respond(status, dict(error=code, code=code))
+        respond(status, dict(error=code, code=code), reason)
     except ConnectionError:
         return
