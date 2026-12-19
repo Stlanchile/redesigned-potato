@@ -56,12 +56,8 @@ export async function journeys(call) {
   }
   const roster = await directory(get);
   assert.deepEqual(roster.agents.map(a=>a.id),['sense','analysis','handle','summarize']);
-  // Python also seeds a separate conflict session, which may still be running at login.
-  let initial = await dashboard(get);
-  for (let i=0; i<100 && initial.human_pending_count<initial.total_sessions; i++) {
-    await pause(50);
-    initial = await dashboard(get);
-  }
+  const initial = await dashboard(get);
+  assert.equal(initial.human_pending_count,initial.total_sessions,'Seed sessions must be awaiting review on the first read');
   assert.equal(initial.session_counts.needs_review,initial.total_sessions);
   for (const item of initial.pending_items) {
     const review = await assistant(item.session_id,get);

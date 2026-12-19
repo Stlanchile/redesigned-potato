@@ -24,7 +24,7 @@ from http_support import running
 from mock_robot import JPEG, MockRobot
 from test_incident_agents import model_output, request
 from test_roadwatch_rag import FixtureEmbedder
-from test_swarm_runtime import META, model
+from test_swarm_runtime import META, model, wait
 
 
 def live_model(agent, state):
@@ -170,6 +170,8 @@ def run():
             next(o for o in batch['observations'] if o['observation_id'] == 'SN-A2')['value'] = 'clear'
             rt.sensors.import_bytes(json.dumps(batch).encode())
             review = rt.create_session(other['id'])
+            # Publish the URL only after the seed worker commits the pending review.
+            wait(rt, review, 'needs_review')
             print(
                 json.dumps(
                     dict(
