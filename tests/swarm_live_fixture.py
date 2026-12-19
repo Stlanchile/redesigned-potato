@@ -3,6 +3,7 @@
 import json
 import secrets
 import signal
+import sqlite3
 import sys
 import tempfile
 from functools import partial
@@ -10,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.request import Request, urlopen
 
-from agent_runtime.runtime import Runtime
+from agent_runtime.runtime import ModelError, Runtime
 from roadwatch_config import load
 from roadwatch_rag import RagStore
 from roadwatch_sensors.fixture import fixture as sensor_fixture
@@ -70,10 +71,10 @@ def run():
         settings = load(Path(temp), {}, {
             **security,
             'server.port': 0,
-            'robot.enabled': True,
+            'robot.enabled': '--disabled' not in sys.argv,
             'robot.source': 'mock',
             'robot.base_url': f'http://127.0.0.1:{robot.server_port}',
-            'swarm.enabled': True,
+            'swarm.enabled': '--disabled' not in sys.argv,
             'model.base_url': 'http://127.0.0.1:1',
             'model.analysis_model': 'fixture',
             'model.summarize_model': 'fixture',
@@ -98,13 +99,43 @@ def run():
             for step in ('submit', 'approve', 'verify', 'release'):
                 rag.transition('ENG-MOCK-DRAIN@1', step, 'test', '演练资料')
         # Inject the model as the listener constructs and takes ownership of the runtime.
-        with patch('agent_runtime.runtime.Runtime', partial(Runtime, models=live_model)):
+        fail_once = '--retry' in sys.argv
+
+        def fixture_model(agent, state):
+            def respond(*args):
+                nonlocal fail_once
+                if fail_once and agent == 'analysis' and state['location'] != 'P04-VENT':
+                    fail_once = False
+                    raise ModelError('request_timeout')
+                return live_model(agent, state)(*args)
+            return respond
+
+        with patch('agent_runtime.runtime.Runtime', partial(Runtime, models=fixture_model)):
             app = RoadWatchServer(('127.0.0.1', 0), config, rag_store=rag, settings=settings,
-                                  simulate_devices='--session' in sys.argv)
+                                  simulate_devices='--session' in sys.argv and '--disabled' not in sys.argv)
+        # Let stream handlers observe shutdown and finish their lifetime records
+        # before this short-lived fixture process exits.
+        app.daemon_threads = False
         with running(app) as server:
             rt = server.swarm
-            assert rt is not None, server.live_error
             url = f'http://127.0.0.1:{server.server_port}'
+            if '--outage' in sys.argv:
+                def unavailable(*args, **kwargs):
+                    raise sqlite3.OperationalError('sentinel storage failure')
+
+                server.protect_camera = True
+                server.evidence._db = unavailable
+                server.devices._transaction = unavailable
+                server.knowledge_store = unavailable
+                server.readiness.snapshot = unavailable
+            if '--disabled' in sys.argv or '--outage' in sys.argv:
+                if '--disabled' in sys.argv:
+                    assert rt is None and server.readiness.initial == 'LIVE_DISABLED'
+                signal.signal(signal.SIGTERM, lambda *_: None)
+                print(json.dumps(dict(url=url)), flush=True)
+                signal.pause()
+                return
+            assert rt is not None, server.live_error
             with urlopen(
                 Request(
                     url + '/api/robots/TRON1-01/capture', data=b'', headers={'X-RoadWatch-Capture': '1', 'Origin': url,

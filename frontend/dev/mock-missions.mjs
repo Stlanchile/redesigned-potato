@@ -45,7 +45,7 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
 
   function get(mid) {
     const mission = missions.get(mid);
-    check(mission, '巡检任务不存在', 404);
+    check(mission, '巡检任务不存在', 404, 'NOT_FOUND');
     return mission;
   }
 
@@ -115,7 +115,7 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
     const associations = requested.map(fid => {
       const item = followUps.get(fid);
       check(item && !item.reviewed_at && item.mode === mission.mode && item.mission_id !== mission.mission_id &&
-        ids.has(item.target_id), '请在新计划中选入原目标', 409);
+        ids.has(item.target_id), '请在新计划中选入原目标', 409, 'STATE_CONFLICT');
       return item;
     });
     for (const item of existing) {
@@ -150,7 +150,7 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
     fields(body, ['action', 'reason']);
     const before = detail(mission);
     const missed_targets = before.targets.filter(t => t.planned && !t.covered).map(t => t.target_id);
-    check(!missed_targets.length || body.reason?.trim?.(), '存在未巡检目标，请填写结束原因', 409);
+    check(!missed_targets.length || body.reason?.trim?.(), '存在未巡检目标，请填写结束原因', 409, 'STATE_CONFLICT');
     const reason = body.reason ? text(body.reason, 800) : '';
     mission.status = 'closed';
     mission.ended_at = at;
@@ -278,13 +278,13 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
         const o=mission.observations.find(o=>o.observation_id===observation_id && !o.superseded_by);
         const item=o && readHistory(mission,{target_id:o.target_id,observation_id}).precedents
           .find(p=>p.document_id===body.document_id && p.version===body.version);
-        check(item,'经验不再适用，请刷新历史',409);
+        check(item,'经验不再适用，请刷新历史',409,'STATE_CONFLICT');
         (mission.choices ??= []).push({...item,observation_id,adopt,at});
         return [mission,{}];
       }
       if (action === 'close' && mission.status === 'active') return [mission, close(mission, body, at)];
       check(mission.status === 'planned' && ['activate', 'cancel', 'edit'].includes(action),
-        '当前任务状态不允许此操作', 409);
+        '当前任务状态不允许此操作', 409, 'STATE_CONFLICT');
       fields(body, action === 'edit' ? ['action', 'title', 'targets', 'follow_up_ids'] : ['action']);
       if (action === 'edit') {
         const title = text(body.title ?? mission.title);
@@ -299,14 +299,14 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
       fields(body, action === 'review' ? ['action', 'follow_up_id', 'observation_id', 'outcome'] : ['action', 'follow_up_id']);
       const item = followUps.get(follow_up_id);
       check(item && !item.reviewed_at && item.mission_id !== mid && item.mode === mission.mode,
-        '复检要求不存在或已复核', 409);
+        '复检要求不存在或已复核', 409, 'STATE_CONFLICT');
       if (action === 'review') {
         check(mission.observations.some(o => o.observation_id === observation_id && o.target_id === item.target_id &&
           !o.superseded_by && o.observed_at > item.created_at), '请关联复检要求产生后同一目标的有效观察');
         Object.assign(item, {outcome: text(outcome, 800), reviewed_at: at, reviewer: operator,
           reviewed_observation_id: observation_id});
       } else check(action === 'associate' && mission.status === 'planned' &&
-        mission.targets.some(target => target.target_id === item.target_id), '请在新计划中选入原目标', 409);
+        mission.targets.some(target => target.target_id === item.target_id), '请在新计划中选入原目标', 409, 'STATE_CONFLICT');
       associate(item, mission, at);
       return [mission, {follow_up_id}];
     }
@@ -315,16 +315,16 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
       const {target_id, name} = getTarget(mission.mode, body.target_id);
       const event = body.event_id == null ? null : mission.incidents.find(item => item.event_id === body.event_id &&
         item.target_id === target_id);
-      check(body.event_id == null || event, '补拍事件与巡检目标不符');
-      check(mission.status === 'active' || mission.status === 'closed' && event, '任务结束后仅允许关联事件补拍', 409);
-      check(mission.mode === 'exercise', '相机来源与巡检模式不符', 409);
+      check(body.event_id == null || event, '补拍事件与巡检目标不符', 400, 'INVALID_EVIDENCE');
+      check(mission.status === 'active' || mission.status === 'closed' && event, '任务结束后仅允许关联事件补拍', 409, 'STATE_CONFLICT');
+      check(mission.mode === 'exercise', '相机来源与巡检模式不符', 409, 'INVALID_EVIDENCE');
       const {evidence_id, sha256, image_url} = evidence.capture({managed: true, mission_id: mid, inspection_point_id: target_id});
       ensureTarget(mission, target_id, name);
       mission.photos.push({evidence_id, sha256, mission_id: mid, target_id, observation_id: event?.observation_id ?? null,
         purpose: event ? 'feedback' : 'observation', feedback_for: event?.event_id ?? null});
       return [mission, {evidence_id, sha256, image_url}];
     }
-    check(mission.status === 'active', '仅执行中的任务可登记观察和事件', 409);
+    check(mission.status === 'active', '仅执行中的任务可登记观察和事件', 409, 'STATE_CONFLICT');
     if (resource === 'observations') {
       fields(body, ['target_id', 'observed_at', 'note', 'result', 'category', 'supersedes', 'evidence_ids']);
       const {target_id, name} = getTarget(mission.mode, body.target_id);
@@ -335,10 +335,10 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
         (result === 'abnormal' ? knownCategories.has(category) : result === 'normal' && category === null),
       '观察时间、结果或异常类别无效');
       const prior = mission.observations.find(o => o.observation_id === supersedes && o.target_id === target_id && !o.superseded_by);
-      check(supersedes === null || prior, '原观察不匹配或已更正', 409);
+      check(supersedes === null || prior, '原观察不匹配或已更正', 409, 'STATE_CONFLICT');
       const photos = list(body.evidence_ids).map(id => mission.photos.find(photo => photo.evidence_id === id &&
         photo.target_id === target_id && !photo.observation_id && photo.purpose === 'observation'));
-      check(photos.every(Boolean), '照片已登记或不属于此目标', 409);
+      check(photos.every(Boolean), '照片已登记或不属于此目标', 409, 'EVIDENCE_CONFLICT');
       const note = text(body.note, 800);
       const observation_id = makeId('OBS');
       ensureTarget(mission, target_id, name);
@@ -356,7 +356,7 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
     const photo = mission.photos.find(photo => photo.observation_id === observation_id && photo.evidence_id === evidence_id &&
       photo.purpose === 'observation');
     const record = evidence.records.get(evidence_id);
-    check(observation && photo && record && !record.event_id, '须选择本次异常观察中尚未上报的原图', 409);
+    check(observation && photo && record && !record.event_id, '须选择本次异常观察中尚未上报的原图', 409, 'EVIDENCE_CONFLICT');
     const event = evidence.report(record, {description: observation.note, category: observation.category,
       risk_level, reported_by: operator});
     mission.incidents.push({event_id: event.id, evidence_id, observation_id,
@@ -366,7 +366,7 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
 
   async function handle(req, res, url) {
     const match = route.exec(url.pathname);
-    check(match, '未知巡检接口', 404);
+    check(match, '未知巡检接口', 404, 'NOT_FOUND');
     const [, group, pathMid, suffix] = match;
     const resource = suffix ?? group ?? (pathMid ? 'detail' : 'create');
     if (req.method === 'GET') {
@@ -384,28 +384,29 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
       if (resource === 'detail') return send(res, 200, detail(get(pathMid)));
       if (resource === 'report') {
         const report = get(pathMid).report;
-        check(report, '尚无任务报告', 404);
+        check(report, '尚无任务报告', 404, 'NOT_FOUND');
         return send(res, 200, report);
       }
     }
     check(req.method === 'POST' && ['create', 'follow-ups', ...methods].includes(resource), '方法无效', 405);
     check(!url.search && !req.headers['transfer-encoding'], '请求格式无效');
-    if (resource === 'captures') check(req.headers['x-roadwatch-capture'] === '1', '缺少抓拍请求头', 403);
+    if (resource === 'captures') check(req.headers['x-roadwatch-capture'] === '1', '缺少抓拍请求头', 403, 'CAPTURE_HEADER_REQUIRED');
     const {action_id, expected_revision, ...body} = await readJson(req, 65536);
     const id = text(action_id);
     check(integer(expected_revision), '请提供有效的任务版本');
     const request = canonical([resource, pathMid ?? null, expected_revision, body]);
     const prior = receipts.get(id);
-    if (prior) check(prior.request === request, '操作编号已用于其他请求', 409);
+    if (prior) check(prior.request === request, '操作编号已用于其他请求', 409, 'ACTION_ID_CONFLICT');
     const status = ['actions', 'follow-ups'].includes(resource) ? 200 : 201;
     if (prior) return send(res, status, prior.result);
     let mid = pathMid;
     if (resource === 'follow-ups') {
       mid = body.mission_id;
-      check(typeof mid === 'string' && missionPattern.test(mid), '巡检任务不存在', 404);
+      check(typeof mid === 'string' && missionPattern.test(mid), '巡检任务不存在', 404, 'NOT_FOUND');
       delete body.mission_id;
     }
-    check(expected_revision === (mid ? get(mid).revision : 0), '任务版本已变化，请刷新', 409);
+    check(expected_revision === (mid ? get(mid).revision : 0), '任务版本已变化，请刷新', 409, 'REVISION_CONFLICT');
+    res.writeStarted = true;
     const [mission, receipt] = change(resource, mid, body, stamp());
     const result = {...receipt, mission_id: mission.mission_id, revision: ++mission.revision,
       status: mission.status, coverage: coverage(mission)};

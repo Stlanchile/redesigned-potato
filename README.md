@@ -102,7 +102,7 @@ Analysis 和 Summarize 调用配置的模型。任务登记和报告可在关闭
 
 ## 接口与开发
 
-后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.10.5 的 [OpenAPI](contracts/openapi.json) 收录 58 个 HTTP 操作，具体测试范围见[契约说明](contracts/README.md)。
+后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.10.7 的 [OpenAPI](contracts/openapi.json) 收录 62 个 HTTP 操作。参见[第三方接入与错误恢复](docs/api-integration.md)和[契约说明](contracts/README.md)。
 
 | 开发方向 | 主要代码 | 文档 |
 | --- | --- | --- |

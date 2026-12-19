@@ -12,10 +12,16 @@ const choices = new Map([
 ]);
 const valid = id => typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(id);
 const iso = ms => new Date(ms).toISOString();
-const conflict = (ok, code) => check(ok,code,409,code);
-const found = item => check(item,'not_found',404,'not_found');
+const conflicts = {
+  invalid_transition:'STATE_CONFLICT', invalid_evidence:'INVALID_EVIDENCE',
+  action_conflict:'ACTION_ID_CONFLICT', expired:'AUTHORIZATION_INVALID',
+  device_conflict:'DEVICE_CONFLICT', scope_conflict:'AUTHORIZATION_INVALID',
+  revision_conflict:'REVISION_CONFLICT', assessment_blocked:'ASSESSMENT_BLOCKED',
+};
+const conflict = (ok, code) => check(ok,code,409,conflicts[code],code);
+const found = item => check(item,'not_found',404,'NOT_FOUND','not_found');
 const number = (value, min=0, max=Number.MAX_SAFE_INTEGER) => {
-  check(/^[0-9]{1,16}$/.test(value) && integer(Number(value),min,max));
+  check(/^[0-9]{1,16}$/.test(value) && integer(Number(value),min,max), '请求字段无效', 400, 'INVALID_CURSOR');
   return Number(value);
 };
 
@@ -323,7 +329,8 @@ export function makeDevices(evidence, missions, makeId, now, deliver, verify) {
     if (!get) {
       check(req.method==='POST' && !url.search && (!id || resource==='actions' || resource==='reviews') && !req.headers['transfer-encoding']);
       const data = await readJson(req,16384);
-      check(authorized(),'unauthorized',403,'unauthorized');
+      check(authorized(),'unauthorized',403,res.denial,'unauthorized');
+      res.writeStarted = true;
       if (resource==='reviews') return send(res,201,review(id,data));
       return send(res,id?200:201,mutate(id,data));
     }

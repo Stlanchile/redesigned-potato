@@ -39,6 +39,14 @@ FIELD_SIZES = {
 }
 
 
+class InvalidAnnotation(ValueError):
+    """A public validation message about an annotation field."""
+
+
+class InvalidEvidence(ValueError):
+    """The provided photos cannot be attached to this decision."""
+
+
 class EvidenceConflict(Exception):
     pass
 
@@ -49,21 +57,24 @@ class EvidenceImageError(OSError):
 
 def validate_annotation(payload, *, report=False):
     if payload.keys() - FIELD_SIZES.keys():
-        raise ValueError('存在未知的证据登记字段')
+        raise InvalidAnnotation('存在未知的证据登记字段')
     data = {}
     for key, value in payload.items():
         if value is not None:
             if not isinstance(value, str) or len(value) > FIELD_SIZES[key]:
-                raise ValueError(f'{key} 必须为不超过 {FIELD_SIZES[key]} 字符的文本')
-            value.encode('utf-8')
+                raise InvalidAnnotation(f'{key} 必须为不超过 {FIELD_SIZES[key]} 字符的文本')
+            try:
+                value.encode('utf-8')
+            except UnicodeError:
+                raise InvalidAnnotation('登记文本编码无效') from None
             value = value.strip()
         data[key] = (value or '') if key == 'description' else (value or None)
     if data.get('category') is not None and data['category'] not in CATEGORIES:
-        raise ValueError('请选择有效的异常类别')
+        raise InvalidAnnotation('请选择有效的异常类别')
     if data.get('risk_level') is not None and data['risk_level'] not in RISKS:
-        raise ValueError('请选择有效的初步风险等级')
+        raise InvalidAnnotation('请选择有效的初步风险等级')
     if report and not all(data.get(field) for field in ('inspection_point_id', 'category', 'description', 'risk_level')):
-        raise ValueError('上报前需填写巡检点位、异常类别、异常描述和初步风险等级')
+        raise InvalidAnnotation('上报前需填写巡检点位、异常类别、异常描述和初步风险等级')
     return data
 
 
@@ -260,32 +271,32 @@ class EvidenceStore:
         db.execute('ATTACH DATABASE ? AS captures', (str(self.database),))
         original = db.execute(SELECT + ' WHERE evidence_events.id=?', (event_id,)).fetchone()
         if not original:
-            raise ValueError('未知事件')
+            raise InvalidEvidence('未知事件')
         count = db.execute('SELECT count(*) FROM captures.evidence_followups WHERE event_id=?',
                            (event_id,)).fetchone()[0]
         if count + len(refs) + 1 > maximum:
-            raise ValueError('事件证据数量超限')
+            raise InvalidEvidence('事件证据数量超限')
         for ref in refs:
             row = self._find(db, ref)
             if (not row or row['event_id'] or row['managed'] != original['managed']
                     or row['capture_requested_at'] < after or
                     any(row[k] != original[k] for k in
                         ('robot_id', 'mission_id', 'inspection_point_id', 'source_type'))):
-                raise ValueError('回传证据须为本次操作后同机器人、任务和点位的新抓拍')
+                raise InvalidEvidence('回传证据须为本次操作后同机器人、任务和点位的新抓拍')
             if row['managed'] and not db.execute('''
                 SELECT 1 FROM captures.mission_evidence_v1 WHERE evidence_id=? AND feedback_for=?
                     AND purpose='feedback' AND sha256=?
             ''', (ref, event_id, row['sha256'])).fetchone():
-                raise ValueError('回传照片未绑定此任务事件')
+                raise InvalidEvidence('回传照片未绑定此任务事件')
             if row['managed'] and db.execute(
                     'SELECT 1 FROM mission_assessments_v1 WHERE event_id=?', (event_id,)).fetchone():
                 if row['sha256'] == original['sha256'] or db.execute(
                         'SELECT 1 FROM evidence_followups JOIN evidence USING(evidence_id) '
                         'WHERE event_id=? AND sha256=?', (event_id, row['sha256'])).fetchone():
-                    raise ValueError('复拍内容与已有证据相同')
+                    raise InvalidEvidence('复拍内容与已有证据相同')
             self._read_original(row)
             if db.execute('SELECT 1 FROM captures.evidence_followups WHERE evidence_id=?', (ref,)).fetchone():
-                raise ValueError('回传证据已有关联，请提供新的抓拍')
+                raise InvalidEvidence('回传证据已有关联，请提供新的抓拍')
             db.execute('INSERT INTO captures.evidence_followups VALUES (?,?)', (ref, event_id))
 
     def list(self, limit, offset):

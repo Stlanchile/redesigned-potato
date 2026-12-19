@@ -69,7 +69,7 @@ class StaticRoutes:
             try:
                 content = file.read_bytes()
             except FileNotFoundError:
-                self.send_json(404, {'error': 'asset not found'})
+                self.send_json(404, {'error': 'asset not found'}, 'NOT_FOUND')
             else:
                 self.send_bytes(200, content, mime + '; charset=utf-8')
         elif path in EVIDENCE_ROUTES:
@@ -77,8 +77,8 @@ class StaticRoutes:
             try:
                 content = file.read_bytes()
             except FileNotFoundError:
-                self.send_json(404, {'error': 'asset not found'})
+                self.send_json(404, {'error': 'asset not found'}, 'NOT_FOUND')
             else:
                 self.send_bytes(200, content, mime)
         else:
-            self.send_json(404, {'error': 'not found'})
+            self.send_json(404, {'error': 'not found'}, 'NOT_FOUND')

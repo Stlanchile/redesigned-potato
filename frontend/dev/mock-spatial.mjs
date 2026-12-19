@@ -65,7 +65,7 @@ export function spatial(record) {
 export function serveSpatial(res, url, snapshot) {
   check(!url.search, '不支持查询参数');
   if (!url.pathname.endsWith('/grid')) return send(res, 200, snapshot ?? {available: false});
-  check(snapshot, '栅格不可用', 404);
+  check(snapshot, '栅格不可用', 404, 'NOT_FOUND');
   return send(res, 200, cells, 'application/octet-stream');
 }
 

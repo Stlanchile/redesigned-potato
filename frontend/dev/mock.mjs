@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {check, directLoopback, integer, readBody, RequestError, sameOrigin, send, validOrigin} from './mock-http.mjs';
+import {check, directLoopback, integer, readBody, reject, RequestError, sameOrigin, send, trace, validOrigin} from './mock-http.mjs';
 import {makeDevices} from './mock-devices.mjs';
 import {makeEvidence} from './mock-evidence.mjs';
 import {makeKnowledge} from './mock-knowledge.mjs';
@@ -15,30 +15,11 @@ const loginPage = action => `<!doctype html><html lang="zh"><meta charset="utf-8
 <label>模拟操作席密码 <input name="password" type="password" required autocomplete="current-password"></label>
 <button>登录</button><p>开发模拟密码为 roadwatch-mock-only。</p></form></html>`;
 
-// Close rejected device writes after at most 64 KiB or 100 ms of draining.
-function rejectDeviceBody(req, res, status) {
-  if (req.method !== 'POST' || req.readableEnded || !req.socket.destroy) return;
-  res.shouldKeepAlive = false;
-  const socket = req.socket;
-  const stop = () => socket.destroy();
-  const timer = setTimeout(stop, 100);
-  let remaining = 65536;
-  req.on('data', chunk => {
-    remaining -= chunk.length;
-    if (remaining <= 0) stop();
-  });
-  req.once('close', () => clearTimeout(timer));
-  // A close with unread TCP bytes can reset the socket before the 413 reaches
-  // the client. Await only bodies within the existing bounded drain.
-  if (status === 413 && integer(Number(req.headers['content-length']), 1, 65535)) {
-    return new Promise(resolve => req.once('end', resolve).once('close', resolve));
-  }
-}
-
-export function createMock({operatorToken, readinessFault, deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
+export function createMock({log = console.error, operatorToken, readinessFault, deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
   if (!integer(sessionSeconds, 1)) throw new TypeError('sessionSeconds must be a positive integer');
   const faults = {
     LIVE_DISABLED: ['runtime', 'disabled', '使用 Replay，按需启用 Live。'],
+    MODEL_CONFIG_INVALID: ['model', 'unknown', '核对推理服务配置。'],
     MODEL_POLICY_DENIED: ['model', 'unknown', '核对推理端点授权。'],
     STORAGE_UNAVAILABLE: ['storage', 'unavailable', '检查本地存储。'],
     CHECK_TIMEOUT: ['storage', 'unknown', '检查锁竞争并重试。'],
@@ -67,27 +48,36 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
   const replay = spatial();
   missions.setSessionLookup(swarm.getSession);
 
-  const authorized = req => {
-    if (!sameOrigin(req)) return false;
-    if (operatorToken !== undefined) return !!operatorToken && req.headers.authorization === 'Bearer ' + operatorToken;
-    if (!requireSession) return directLoopback(req);
-    if (req.method !== 'GET' && !validOrigin(req)) return false;
+  const denial = req => {
+    if (!sameOrigin(req)) return 'ORIGIN_REJECTED';
+    if (operatorToken !== undefined) {
+      return operatorToken && req.headers.authorization === 'Bearer ' + operatorToken ? null : 'AUTH_REQUIRED';
+    }
+    if (!requireSession) return directLoopback(req) ? null : 'ORIGIN_REJECTED';
+    if (req.method !== 'GET' && !validOrigin(req)) return 'ORIGIN_REJECTED';
     const key = req.headers.cookie?.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(cookieName + '='));
-    return (tokens.get(key?.slice(cookieName.length + 1)) ?? 0) > now();
+    return (tokens.get(key?.slice(cookieName.length + 1)) ?? 0) > now() ? null : 'AUTH_REQUIRED';
   };
 
   async function route(req, res, url) {
     const path = url.pathname;
     const get = req.method === 'GET';
-    const hasAuthorization = () => authorized(req);
+    const hasAuthorization = () => {
+      res.denial = denial(req);
+      return !res.denial;
+    };
     if (get && ['/api/health', '/api/ready', '/api/runtime/status'].includes(path)) {
-      const reply = (code, body) => send(res, code, body, undefined, {'X-RoadWatch-Mock':'true'});
-      if (path !== '/api/health' && !hasAuthorization()) return reply(403, {error:'当前操作需要认证'});
-      if (url.search) return reply(400, {error:'不支持查询参数'});
+      const reply = (code, body, reason) => {
+        res.errorCode = reason;
+        return send(res, code, body, undefined, {'X-RoadWatch-Mock':'true'});
+      };
+      if (path !== '/api/health' && !hasAuthorization()) return reply(403, {error:'当前操作需要认证'}, res.denial);
+      if (url.search) return reply(400, {error:'不支持查询参数'}, 'INVALID_REQUEST');
       if (path === '/api/health') return reply(200, {status:'ok'});
       const readiness = {scope:'live_intake', ready:!readinessFault, reason_code:readinessFault ?? 'OK'};
-      if (path === '/api/ready') return reply(readiness.ready ? 200 : 503, readiness);
-      if (readinessFault === 'CHECK_FAILED') return reply(503, {error:'运行状态暂不可用', code:'CHECK_FAILED'});
+      if (path === '/api/ready') return reply(readiness.ready ? 200 : 503, readiness,
+        readinessFault === 'CHECK_FAILED' ? 'SERVICE_UNAVAILABLE' : readinessFault);
+      if (readinessFault === 'CHECK_FAILED') return reply(503, {error:'运行状态暂不可用', code:'CHECK_FAILED'}, 'SERVICE_UNAVAILABLE');
       const components = {
         runtime:{state:'ok', reason_code:'RUNTIME_ACTIVE'},
         storage:{state:'ok', reason_code:'LOCAL_READ_OK'},
@@ -99,6 +89,7 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
       if (readinessFault) {
         const [key, state, step] = faults[readinessFault];
         Object.assign(components[key], {state, reason_code:readinessFault});
+        if (readinessFault === 'MODEL_CONFIG_INVALID') components.model.configured = false;
         if (readinessFault === 'LIVE_DISABLED') {
           components.model = {state:'unknown', configured:null, reason_code:'NOT_CHECKED'};
           components.storage = {state:'unknown', reason_code:'NOT_CHECKED'};
@@ -110,10 +101,11 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
     if (path === '/auth/login') {
       const mission = url.search === '?next=missions';
       if (get && requireSession) return send(res, 200, loginPage(path + (mission ? '?next=missions' : '')), 'text/html; charset=utf-8');
-      if (get) throw new RequestError(404, 'not found');
-      check(requireSession && req.method === 'POST' && validOrigin(req), '当前操作需要认证', 403);
-      const body = await readBody(req, 4096, 400);
-      check(new URLSearchParams(body).get('password') === password, '登录失败', 403);
+      if (get) throw new RequestError(404, 'not found', 'NOT_FOUND');
+      check(requireSession && req.method === 'POST' && validOrigin(req), '当前操作需要认证', 403,
+        requireSession ? 'ORIGIN_REJECTED' : 'AUTH_REQUIRED');
+      const body = await readBody(req, 4096, {status:400, malformed:'INVALID_REQUEST'});
+      check(new URLSearchParams(body).get('password') === password, '登录失败', 403, 'AUTH_REQUIRED');
       for (const [key, expiry] of tokens) if (expiry <= now()) tokens.delete(key);
       const token = randomUUID();
       tokens.set(token, now() + sessionSeconds * 1000);
@@ -127,41 +119,47 @@ export function createMock({operatorToken, readinessFault, deviceDispatch, devic
       rag: {configured: true}, robot: {enabled: true}, authentication: {mode: operatorToken !== undefined ? 'token' : requireSession ? 'session' : 'local_trusted'}});
     if (get && ['/api/spatial/replay', '/api/spatial/replay/grid'].includes(path)) return serveSpatial(res, url, replay);
     if (path.startsWith('/api/knowledge/')) {
-      check(hasAuthorization(), '维护知识需要操作席认证', 403);
+      check(hasAuthorization(), '维护知识需要操作席认证', 403, res.denial);
       return knowledge.handle(req, res, url);
     }
     if (path === '/api/devices' || /^\/api\/device-operations(\/|$)/.test(path)) {
-      check(hasAuthorization(), 'unauthorized', 403, 'unauthorized');
+      check(hasAuthorization(), 'unauthorized', 403, res.denial, 'unauthorized');
       return devices(req, res, url, hasAuthorization);
     }
     if (path === '/api/missions' || path.startsWith('/api/missions/')) {
-      check(hasAuthorization(), '当前操作需要认证', 403);
+      check(hasAuthorization(), '当前操作需要认证', 403, res.denial);
       return missions.handle(req, res, url);
     }
     if (path.startsWith('/api/swarm/') || (get && teamRoute.test(path))) {
-      check(hasAuthorization(), '当前操作需要认证', 403);
+      check(hasAuthorization(), '当前操作需要认证', 403, res.denial);
       return swarm.handle(req, res, url, hasAuthorization);
     }
     if (path === '/api/robots' || path.startsWith('/api/robots/')) return evidence.serveRobot(req, res, url, hasAuthorization);
     if (['/api/events', '/api/charts', '/api/evidence'].includes(path) || path.startsWith('/api/evidence/')) {
-      if (!get) check(hasAuthorization(), '当前操作需要认证', 403);
+      if (!get) check(hasAuthorization(), '当前操作需要认证', 403, res.denial);
       return evidence.handle(req, res, url, hasAuthorization);
     }
-    throw new RequestError(404, 'not found');
+    throw new RequestError(404, 'not found', 'NOT_FOUND');
   }
 
   return function mock(req, res, next) {
-    const url = new URL(req.url, 'http://localhost');
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch {
+      trace(req, res, '', log);
+      return reject(req, res, 400, {error:'请求路径无效'}, 'INVALID_REQUEST');
+    }
     if (!/^\/(api|auth)(?:\/|$)/.test(url.pathname)) return next();
-    route(req, res, url).catch(async error => {
+    trace(req, res, url.pathname, log);
+    return route(req, res, url).catch(error => {
       if (res.headersSent || res.destroyed) return res.destroy();
-      if (!(error instanceof RequestError)) return next(error);
+      const failure = error instanceof RequestError ? error : new RequestError(500, '请求处理异常',
+        res.writeStarted ? 'WRITE_RESULT_UNKNOWN' : 'UNCLASSIFIED_ERROR');
+      let {status, code, reason, message} = failure;
       if (url.pathname === '/api/devices' || url.pathname.startsWith('/api/device-operations')) {
-        await rejectDeviceBody(req, res, error.status);
-        if (res.destroyed) return;
-        error.code ??= ({413:'body_size',415:'media_type'})[error.status] ?? 'invalid_request';
+        code ??= ({BODY_SIZE_INVALID:'body_size', UNSUPPORTED_MEDIA_TYPE:'media_type'})[reason] ?? 'invalid_request';
       }
-      send(res, error.status, {error: error.message, ...(error.code && {code: error.code})});
+      return reject(req, res, status, {error:message, ...(code && {code})}, reason);
     });
   };
 }

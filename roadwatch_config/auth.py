@@ -68,36 +68,42 @@ def valid_origin(handler):
 
 
 def authorized(handler):
+    return denial(handler) is None
+
+
+def denial(handler):
+    """Preserve authorization order and return the first failed check."""
     if not handler.same_origin():
-        return False
+        return 'ORIGIN_REJECTED'
     server = handler.server
     mode = server.settings["security.mode"]
     if mode == "token":
         expected = server.settings["security.operator_token"]
-        return bool(expected) and hmac.compare_digest(
+        valid = bool(expected) and hmac.compare_digest(
             handler.headers.get("Authorization", "").encode(),
             ("Bearer " + expected).encode(),
         )
+        return None if valid else 'AUTH_REQUIRED'
     if handler.command != "GET" and not valid_origin(handler):
-        return False
+        return 'ORIGIN_REJECTED'
     if mode == "session":
-        return server.sessions.valid(handler.headers.get("Cookie", ""))
+        return None if server.sessions.valid(handler.headers.get("Cookie", "")) else 'AUTH_REQUIRED'
     if mode != "local_trusted":
-        return False
+        return 'AUTH_REQUIRED'
     if handler.command == "GET" and not valid_origin(handler):
         # A proxy may replace Host and omit forwarding headers. Require the
         # initiating browser page to identify the same local origin as well.
         try:
             page = urlsplit(handler.headers.get("Referer", ""))
         except ValueError:
-            return False
+            return 'ORIGIN_REJECTED'
         if page.scheme != "http" or page.netloc != handler.headers.get("Host"):
-            return False
+            return 'ORIGIN_REJECTED'
     port = server.server_port
     hosts = {f"{host}:{port}" for host in ("localhost", "127.0.0.1")}
     if port == 80:
         hosts.update(("localhost", "127.0.0.1"))
-    return (
+    direct = (
         server.server_address[0] == "127.0.0.1"
         and handler.client_address[0] == "127.0.0.1"
         and len(handler.headers.get_all("Host") or []) == 1
@@ -107,25 +113,33 @@ def authorized(handler):
             for k in handler.headers
         )
     )
+    return None if direct else 'ORIGIN_REJECTED'
 
 
 def login(handler):
     s = handler.server.settings
     if s["security.mode"] != "session" or not valid_origin(handler):
-        return handler.send_json(403, {"error": "当前操作需要认证"})
+        reason = 'ORIGIN_REJECTED' if s["security.mode"] == "session" else 'AUTH_REQUIRED'
+        return handler.reject_write(403, {"error": "当前操作需要认证"}, reason)
     try:
-        length = int(handler.headers.get("Content-Length", "0"))
+        lengths = handler.headers.get_all("Content-Length") or ["0"]
+        if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
+            raise ValueError
+        length = int(lengths[0])
         if not 0 < length <= 4096:
-            raise ValueError()
-        password = parse_qs(handler.rfile.read(length).decode()).get("password", [""])[
-            0
-        ]
+            return handler.reject_write(400, {"error": "登录请求无效"}, "BODY_SIZE_INVALID")
+        body = handler.rfile.read(length)
+        handler.body_read = True
+        if len(body) != length:
+            handler.close_connection = True
+            raise ValueError
+        password = parse_qs(body.decode()).get("password", [""])[0]
     except ValueError:
-        return handler.send_json(400, {"error": "登录请求无效"})
+        return handler.send_json(400, {"error": "登录请求无效"}, "INVALID_REQUEST")
     if not hmac.compare_digest(
         password.encode(), s["security.login_password"].encode()
     ):
-        return handler.send_json(403, {"error": "登录失败"})
+        return handler.send_json(403, {"error": "登录失败"}, "AUTH_REQUIRED")
     cookie = "rw_session=" + handler.server.sessions.issue()
     handler.send_response(303)
     handler.send_header(

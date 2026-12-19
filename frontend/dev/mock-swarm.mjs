@@ -154,29 +154,31 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     const actionId = text(body.action_id);
     const receipt = canonical(body);
     if (s.actions.has(actionId)) {
-      check(s.actions.get(actionId) === receipt, '操作编号冲突', 409);
+      check(s.actions.get(actionId) === receipt, '操作编号冲突', 409, 'ACTION_ID_CONFLICT');
       return;
     }
     const pending = s.pending_action;
     check(pending && ['interrupt_id', 'work_order_id', 'expected_version'].every(
-      key => pending[key] === body[key]), '中断或工单版本已变化', 409);
+      key => pending[key] === body[key]), '中断或工单版本已变化', 409, 'STALE_ACTION_CONTEXT');
     const {action, evidence_refs = []} = body;
     const note = text(body.note, 2000);
-    check(pending.actions.includes(action) && Array.isArray(evidence_refs) &&
+    check(pending.actions.includes(action), '操作、说明或证据编号无效');
+    check(Array.isArray(evidence_refs) &&
       evidence_refs.every(ref => typeof ref === 'string') && new Set(evidence_refs).size === evidence_refs.length &&
       evidence_refs.length <= 8 && !!evidence_refs.length === ['feedback', 'supply_photo'].includes(action),
-    '操作、说明或证据编号无效');
+    '操作、说明或证据编号无效', 400, 'INVALID_EVIDENCE');
     if (action === 'approve' || action === 'accept') {
       const {excerpts} = knowledge.citations();
       check(s.citations.every(ref => excerpts.some(current =>
         current.id === ref.id && current.revision_digest === ref.revision_digest)),
-      '引用依据已失效或存在冲突，请转人工复核', 409);
+      '引用依据已失效或存在冲突，请转人工复核', 409, 'AUTHORIZATION_INVALID');
     }
     const photos = evidence_refs.map(ref => evidence.records.get(ref));
     check(photos.every(record => record && !record.event_id && !evidence.locked.has(record.evidence_id) &&
       !!record.managed === !!s.mission_binding && record.mission_id === s.original.mission_id &&
       record.inspection_point_id === s.point && record.capture_requested_at >= s.interruptAt &&
-      (!record.managed || missions.feedbackMatch(record.mission_id, record.evidence_id, s.incident_id))), '回传证据须为本次操作后同机器人、任务和点位的新抓拍');
+      (!record.managed || missions.feedbackMatch(record.mission_id, record.evidence_id, s.incident_id))),
+    '回传证据须为本次操作后同机器人、任务和点位的新抓拍', 400, 'INVALID_EVIDENCE');
     for (const ref of evidence_refs) {
       evidence.locked.add(ref);
       emit(s, 'evidence.created', {id: ref, location: s.point});
@@ -230,7 +232,7 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     const incident_id = Object.hasOwn(body, 'evidence_id') ?
       evidence.records.get(text(body.evidence_id))?.event_id : text(body.incident_id);
     const event = evidence.eventsById.get(incident_id);
-    check(event, Object.hasOwn(body, 'evidence_id') ? '证据尚未上报' : '事件不存在或没有原图', 404);
+    check(event, Object.hasOwn(body, 'evidence_id') ? '证据尚未上报' : '事件不存在或没有原图', 404, 'NOT_FOUND');
     const existing = getSession(incident_id);
     if (existing) return sessions.get(existing.session_id);
     const original = evidence.records.get(event.evidence_id);
@@ -255,9 +257,9 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
 
   function stream(req, res, url, s, authorized) {
     const raw = req.headers['last-event-id'] || url.searchParams.get('after') || '0';
-    check(typeof raw === 'string' && /^\d+$/.test(raw) && BigInt(raw) < 2n ** 63n, '事件游标无效');
-    let cursor = Number(raw);
-    const cutoff = interruptStreams && ++s.connections === 1 && cursor === 0 ? 4 : Infinity;
+    check(typeof raw === 'string' && /^\d+$/.test(raw) && BigInt(raw) < 2n ** 63n, '事件游标无效', 400, 'INVALID_CURSOR');
+    let cursor = BigInt(raw);
+    const cutoff = interruptStreams && ++s.connections === 1 && cursor === 0n ? 4n : null;
     res.writeHead(200, {'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff', 'X-Accel-Buffering': 'no'});
     const flush = () => {
@@ -265,7 +267,7 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
       for (const event of s.events) {
         if (event.sequence <= cursor) continue;
         if (res.writableNeedDrain) return;
-        cursor = event.sequence;
+        cursor = BigInt(event.sequence);
         res.write('id: ' + cursor + '\ndata: ' + JSON.stringify(event) + '\n\n');
         if (cursor === cutoff) return res.end(': heartbeat\n\n');
       }
@@ -288,18 +290,19 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     if (req.method === 'GET' && teamRoute.test(url.pathname)) {
       return serveTeam(res, url, sessions, now, readinessFault);
     }
+    check(readinessFault!=='LIVE_DISABLED', 'Live Swarm 未启用', 503, 'LIVE_DISABLED');
     const match = route.exec(url.pathname);
-    check(match, '未知 Swarm 接口', 404);
+    check(match, '未知 Swarm 接口', 404, 'NOT_FOUND');
     const [, sid, resource] = match;
     const s = sessions.get(sid);
-    if (sid) check(s, '会话不存在', 404);
+    if (sid) check(s, '会话不存在', 404, 'NOT_FOUND');
     if (req.method === 'GET') {
       if (!sid) return send(res, 200, [...sessions.values()].reverse().map(({session_id, incident_id, status}) =>
         ({session_id, incident_id, status})));
       if (!resource) return send(res, 200, snapshot(s));
       if (resource === 'messages') return send(res, 200, s.messages);
       if (resource === 'report') {
-        check(s.report, '报告尚未生成', 404);
+        check(s.report, '报告尚未生成', 404, 'NOT_FOUND');
         return send(res, 200, s.report);
       }
       if (resource === 'stream') return stream(req, res, url, s, authorized);
@@ -307,17 +310,18 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     }
     check(req.method === 'POST' && (!sid || ['actions', 'cancel', 'retry'].includes(resource)), '方法无效', 405);
     const body = await readJson(req, 16384);
+    res.writeStarted = true;
     if (!sid) return send(res, 201, snapshot(create(body)));
     if (resource === 'actions') act(s, body);
     else {
       fields(body, []);
       if (resource === 'cancel') {
-        check(!['completed', 'cancelled'].includes(s.status), '会话已结束', 409);
+        check(!['completed', 'cancelled'].includes(s.status), '会话已结束', 409, 'STATE_CONFLICT');
         s.status = 'cancelled';
         s.pending_action = null;
         emit(s, 'session.cancelled', {});
       } else {
-        check(s.status === 'failed', '仅失败会话可重试', 409);
+        check(s.status === 'failed', '仅失败会话可重试', 409, 'STATE_CONFLICT');
         s.error = null;
         prepare(s);
       }

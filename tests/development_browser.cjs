@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
-const {mkdtempSync, rmSync} = require('node:fs');
+const {mkdtempSync, readFileSync, rmSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const path = require('node:path');
 const {createInterface} = require('node:readline');
@@ -15,7 +15,71 @@ app.setPath('userData', profile);
 app.on('window-all-closed', () => {});
 app.on('quit', () => rmSync(profile, {recursive:true, force:true}));
 
-async function run(mock) {
+// Execute the two copyable modules unchanged except for resolving the sibling
+// import in memory. Keep Vite's file allowlist and the renderer sandbox intact.
+const moduleUrl = text => 'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
+const example = name => readFileSync(path.join(root,'docs',name+'.mjs'),'utf8');
+const consumer = moduleUrl(example('api-actions-example').replace("'./agent-team-example.mjs'",
+  JSON.stringify(moduleUrl(example('agent-team-example')))));
+
+async function independentActions(module) {
+  const {actionClient,parseError} = await import(module);
+  const ids = new Set();
+  async function request(path,init) {
+    const response = await fetch(path,init);
+    const id = response.headers.get('X-Request-ID');
+    if (!/^[0-9a-f]{32}$/.test(id) || ids.has(id)) throw Error('Invalid or repeated request ID');
+    ids.add(id);
+    if (!response.ok) {
+      // Let the example handle a real temporary snapshot failure, including its retry limit.
+      if ((init?.method??'GET')==='GET' && path.endsWith('/overview') && response.status===503 &&
+          parseError(response).recovery==='RETRY_LATER') return response;
+      throw Error('Unexpected action response status');
+    }
+    if (response.headers.has('X-RoadWatch-Error-Code') || response.headers.has('X-RoadWatch-Recovery')) {
+      throw Error('Unexpected action response headers');
+    }
+    return response;
+  }
+  const post = async (path,data,method='POST') => (await request(path,{method,
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json();
+  const capture = async () => (await (await request('/api/robots/TRON1-01/capture',
+    {method:'POST',headers:{'X-RoadWatch-Capture':'1'}})).json()).evidence_id;
+  // The Python model checks the original's timestamp and sensor binding.
+  const {events:[event]} = await (await request('/api/events')).json();
+  const location = {mission_id:event.mission_id,inspection_point_id:event.location};
+  const {session_id:sid} = await post('/api/swarm/sessions',{incident_id:event.id});
+  let writes = 0;
+  const client = actionClient(async (path,init)=>{
+    const response = await request(path,init);
+    if (init.method==='POST' && ++writes===1) {
+      await response.arrayBuffer();
+      throw Error('Simulated loss in browser consumer');
+    }
+    return response;
+  });
+  async function waitFor(action) {
+    for (let i=0;i<150;i++) {
+      const decision = await client.inspectAction(sid);
+      if (decision?.pending_action.actions.includes(action)) return decision;
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    throw Error('Missing browser decision '+action);
+  }
+  const photo = await waitFor('supply_photo');
+  const ref = await capture();
+  await post('/api/evidence/'+ref,location,'PATCH');
+  const lost = await client.submitAction(photo,{action:'supply_photo',note:'演练补拍',evidence_refs:[ref]});
+  const proof = await client.checkAction(lost.submission);
+  const first = await waitFor('approve');
+  const old = await waitFor('approve');
+  const approved = await client.submitAction(first,{action:'approve',note:'演练审批'});
+  await waitFor('acknowledge');
+  const stale = await client.submitAction(old,{action:'approve',note:'旧决定'});
+  return [lost.state,proof.state,approved.state,stale.state,writes];
+}
+
+async function run(mock, independent = false) {
   const child = spawn('node', ['frontend/dev/fixture.mjs', ...(mock ? ['--mock'] : [])], {
     cwd:root, stdio:['ignore','pipe','inherit','ipc'],
     env:{PATH:process.env.PATH, HOME:profile, PYTHON:mock ? '/unavailable/python' : process.env.PYTHON},
@@ -67,6 +131,15 @@ async function run(mock) {
       await js("document.querySelector('input').value='roadwatch-mock-only';document.forms[0].submit()");
       await loaded;
       assert.equal(web.getURL(),url+'/swarm.html?mode=live');
+    }
+    if (independent) {
+      await win.loadURL(url+'/index.html#tunnel');
+      const actions = await js('('+independentActions.toString()+')('+JSON.stringify(consumer)+')');
+      assert.deepEqual(actions,['check_result','registered','registered','stale',2]);
+      assert(sandboxChecks.length>0 && sandboxChecks.every(value=>value===true));
+      assert.deepEqual(failures,[]);
+      console.log('Independent browser actions passed in sandbox',mock?'Node':'Python');
+      return;
     }
     await win.loadURL(url+'/?dev=1#knowledge');
     const status = await js("fetch('/api/runtime/status',{credentials:'same-origin',cache:'no-store'}).then(r=>r.json())");
@@ -464,7 +537,9 @@ async function run(mock) {
 }
 
 app.whenReady().then(async()=>{
-  await run(true);
-  if(!process.argv.includes('--mock-only')) await run(false);
+  for (const mock of process.argv.includes('--mock-only') ? [true] : [true,false]) {
+    await run(mock,true);
+    await run(mock);
+  }
   app.quit();
 }).catch(error=>{ console.error(error); app.exit(1); });

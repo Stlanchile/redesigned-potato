@@ -154,10 +154,10 @@ def completion(command, folder):
         evidence['python'] = read('python.json')
     if command == MOCK:
         evidence['node'] = read('node.json')
-    if command in (MOCK, MOCK_CONTRACTS):
-        evidence['mock'] = read('mock.json')
-    if command == CONTRACTS:
-        evidence['proxy'] = read('proxy.json')
+    if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
+        key = 'proxy' if command == CONTRACTS else 'mock'
+        evidence[key] = read(key + '.json')
+        evidence['branches'] = read(key + '-branches.json')
     if command == RECOVER:
         evidence['recovery'] = (folder / 'recovery').read_text().splitlines()
     if command[0] == BROWSER[0]:
@@ -165,15 +165,54 @@ def completion(command, folder):
     return evidence
 
 
+def validate_http(evidence, key):
+    if type(evidence.get(key)) is not int or evidence[key] != 62:
+        raise ValueError('Incomplete HTTP contracts')
+    spec = json.loads((ROOT / 'contracts/openapi.json').read_text())
+    catalog = spec['x-roadwatch-recovery']
+    operations = {op['operationId']: op['responses']
+                  for path in spec['paths'].values() for op in path.values()}
+    branches = evidence.get('branches')
+    if not isinstance(branches, dict) or len(branches) != 62 or branches.keys() != operations.keys():
+        raise ValueError('Incomplete HTTP operation evidence')
+    count = 0
+    for name, replies in branches.items():
+        declared = operations[name]
+        if (not isinstance(replies, dict) or replies.keys() - declared.keys()
+                or any(int(s) < 400 and s not in replies for s in declared)):
+            raise ValueError('Missing success or undocumented HTTP status')
+        for status, codes in replies.items():
+            if int(status) < 400:
+                if codes != ['OK']:
+                    raise ValueError('Error on successful HTTP response')
+            elif (not isinstance(codes, list) or not codes or
+                  any(not isinstance(c, str) or c not in catalog or c == 'UNCLASSIFIED_ERROR' for c in codes)
+                  or len(codes) != len(set(codes))):
+                raise ValueError('Invalid HTTP error evidence')
+            count += 1
+    # The in-memory mock has no storage outages. Require the observed status
+    # branches on each provider, including multiple reasons at a single status.
+    if count < (305 if key == 'proxy' else 269):
+        raise ValueError('Incomplete HTTP status coverage')
+    required = [
+        ('postLogin', '403', {'AUTH_REQUIRED', 'ORIGIN_REJECTED'}),
+        ('postSwarmAction', '409', {'STALE_ACTION_CONTEXT', 'ACTION_ID_CONFLICT'}),
+        ('getReadiness', '503', {'LIVE_DISABLED', 'SERVICE_UNAVAILABLE'}),
+    ]
+    if key == 'proxy':
+        required += [('listDevices', '503', {'STORAGE_UNAVAILABLE'}),
+                     ('actOnDeviceOperation', '503', {'WRITE_RESULT_UNKNOWN'})]
+    if any(codes.difference(branches[name].get(status, [])) for name, status, codes in required):
+        raise ValueError('Missing HTTP rejection reason')
+
+
 def validate_completion(command, evidence):
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 241 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 362 if 'discover' in command else 1)
     if command == MOCK:
-        test_count(evidence.get('node', {}), 'node', 27)
+        test_count(evidence.get('node', {}), 'node', 83)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
-        key = 'proxy' if command == CONTRACTS else 'mock'
-        if type(evidence.get(key)) is not int or evidence[key] != 62:
-            raise ValueError('Incomplete HTTP contracts')
+        validate_http(evidence, 'proxy' if command == CONTRACTS else 'mock')
     if command == RECOVER and evidence.get('recovery') != list(RECOVERY.values()):
         raise ValueError('Incomplete recovery')
     if command[0] == BROWSER[0]:

@@ -12,6 +12,19 @@ from unittest.mock import patch
 from scripts import check, ci_report, verification
 
 
+def sample_branches():
+    """Synthetic completion records for gate unit tests, never used by the runner."""
+    spec = json.loads((check.ROOT / 'contracts/openapi.json').read_text())
+    result = {op['operationId']: {s: ['OK' if int(s) < 400 else 'INVALID_REQUEST'] for s in op['responses']}
+              for path in spec['paths'].values() for op in path.values()}
+    result['postLogin']['403'] = ['AUTH_REQUIRED', 'ORIGIN_REJECTED']
+    result['postSwarmAction']['409'] = ['STALE_ACTION_CONTEXT', 'ACTION_ID_CONFLICT']
+    result['getReadiness']['503'] = ['LIVE_DISABLED', 'SERVICE_UNAVAILABLE']
+    result['listDevices']['503'] = ['STORAGE_UNAVAILABLE']
+    result['actOnDeviceOperation']['503'] = ['WRITE_RESULT_UNKNOWN']
+    return result
+
+
 class Infrastructure(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -73,8 +86,8 @@ class Sample(unittest.TestCase):
         valid = dict(revision='a'*64, dirty=False, status='passed', build_digest='b'*64,
                      checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
                              for c in checks])
-        valid['checks'][0]['completion'] = dict(mock=62, node=dict(
-            tests=27, passed=27, skipped=0, cancelled=0, todo=0, failed=0))
+        valid['checks'][0]['completion'] = dict(mock=62, branches=sample_branches(), node=dict(
+            tests=83, passed=83, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
         check.validate(valid, checks, 'a'*64, False)
@@ -173,11 +186,11 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=241, executed=241, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=362, executed=362, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
-            (check.MOCK, 'node', dict(tests=27, passed=27, skipped=0, cancelled=0, failed=0, todo=0)),
+            (check.MOCK, 'node', dict(tests=83, passed=83, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
-            evidence = {language: counts, 'mock': 62}
+            evidence = {language: counts, 'mock': 62, 'branches': sample_branches()}
             check.validate_completion(command, evidence)
             for key in counts:
                 with patch.dict(counts, {key: 1}), self.assertRaises(ValueError):
@@ -187,12 +200,31 @@ class Sample(unittest.TestCase):
 
     def test_exact_http_counts(self):
         for command, key in ((check.MOCK_CONTRACTS, 'mock'), (check.CONTRACTS, 'proxy')):
-            check.validate_completion(command, {key: 62})
+            check.validate_completion(command, {key: 62, 'branches': sample_branches()})
             with self.assertRaises(ValueError):
                 check.validate_completion(command, {})
             for count in (55, 58, 61, 63, '62', 62.0, True, None):
                 with self.assertRaises(ValueError):
-                    check.validate_completion(command, {key: count})
+                    check.validate_completion(command, {key: count, 'branches': sample_branches()})
+
+    def test_http_branch_gate(self):
+        for command, key in ((check.MOCK_CONTRACTS, 'mock'), (check.CONTRACTS, 'proxy')):
+            for change in [lambda b: b.pop('getLogin'), lambda b: b['postLogin'].pop('303'),
+                           lambda b: b['postLogin'].update({'404': ['NOT_FOUND']}),
+                           lambda b: b['postLogin'].update({'303': ['AUTH_REQUIRED']}),
+                           lambda b: b['postSwarmAction'].update({'409': ['ACTION_ID_CONFLICT']}),
+                           lambda b: b['getReadiness'].update({'503': ['LIVE_DISABLED']}),
+                           lambda b: b['getReadiness'].update({'400': ['UNKNOWN_CODE']}),
+                           lambda b: b['postLogin'].update({'400': []}),
+                           lambda b: b['postLogin'].update({'400': [None]}),
+                           lambda b: b['postLogin'].update({'400': ['INVALID_JSON', 'INVALID_JSON']}),
+                           lambda b: [data.pop('400', None) for data in b.values()]]:
+                branches = sample_branches()
+                change(branches)
+                with self.assertRaises(ValueError):
+                    check.validate_completion(command, {key: 62, 'branches': branches})
+            with self.assertRaises(ValueError):
+                check.validate_completion(command, {key: 62})
 
     def test_absent_completion_despite_zero_exit(self):
         with patch.object(check.subprocess, 'call', return_value=0):
@@ -227,7 +259,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=241, executed=241, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=362, executed=362, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))
