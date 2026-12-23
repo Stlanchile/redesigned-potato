@@ -1,6 +1,6 @@
 # RoadWatch 轻量 SDK 快速入门
 
-`@roadwatch/sdk@0.10.8` 是 RoadWatch V0.10.8 的私有 ESM 包，适配 HTTP V0.10.7 与 SSE v1。
+`@roadwatch/sdk@0.10.8` 是 RoadWatch V0.11.1 的私有 ESM 包，适配 HTTP V0.11.1 与 SSE v1。
 对照 [版本与回退](sdk-compatibility.md) 核实 `version.json` 中的 QoL 构建标识。运行时第三方依赖为零，公开声明随包提供。
 请勿从 `dist` 深层导入。三个入口共用同一服务实例的会话，SDK 不保存业务副本。
 
@@ -23,7 +23,7 @@ node examples/dashboard.mjs
 ```
 
 [Doctor](sdk-examples/doctor.mjs) 使用有时限的六个 GET。先看公开 health、capabilities，再看操作席 ready、status、角色目录和团队状态。
-首次 403 即停止，认证不匹配不会尝试换身份。服务声明与单次读取均不能证明全部 62 项操作兼容。
+首次 403 即停止，认证不匹配不会尝试换身份。服务声明与单次读取均不能证明全部 72 项操作兼容。
 自检成功返回 0，环境、协议、网络或服务失败返回 1，预期降级返回 2，认证或来源不符返回 3，取消返回 130。
 `CHECK_FAILED` 表示检查失败。`LIVE_DISABLED` 可按服务声明使用回放。仅成功读取团队状态时判断空场。
 模型能力未知，硬件未测。遇到前后状态变化请重新核对。详见[排障说明](sdk-troubleshooting.md)。
@@ -233,7 +233,7 @@ watch(() => props.sid, (sid, _, onCleanup) => {
 `actions.inspect` 只读概览，`actions.check` 只读概览、详情和 SSE。`swarm.subscribe` 除流握手外会加载和刷新概览。
 动作结果为 `registered / stale / rejected / check_result` 的联合类型。
 
-### 仍沿用原 HTTP 的 48 项
+### 仍沿用原 HTTP 的 58 项
 
 | operationId | 方法与路径 |
 |---|---|
@@ -285,6 +285,18 @@ watch(() => props.sid, (sid, _, onCleanup) => {
 | `actOnDeviceOperation` | `POST /api/device-operations/{id}/actions` |
 | `streamDeviceOperation` | `GET /api/device-operations/{id}/stream` |
 | `appendDeviceReview` | `POST /api/device-operations/{id}/reviews` |
+| `listWorkOrders` | `GET /api/work-orders` |
+| `createWorkOrder` | `POST /api/work-orders` |
+| `getWorkOrder` | `GET /api/work-orders/{order_id}` |
+| `getWorkOrderTimeline` | `GET /api/work-orders/{order_id}/timeline` |
+| `postWorkOrderAction` | `POST /api/work-orders/{order_id}/actions` |
+| `listNotifications` | `GET /api/notifications` |
+| `publishNotification` | `POST /api/notifications` |
+| `readNotifications` | `POST /api/notifications/read` |
+| `getNotification` | `GET /api/notifications/{notification_id}` |
+| `lookupDispatchReceipt` | `POST /api/dispatch/receipts/lookup` |
+
+工单与消息新增的 10 项调用使用原生同源 HTTP。人工单收到 200 后按原回执核对，Swarm 的 202 只表示登记。写入响应丢失时，人工业务查询原操作回执，Swarm 查原始连续事件。
 
 SDK 不提供任意 URL 透传、自动审批、设备派发、聊天推理或自动会话 retry。
 
@@ -332,5 +344,5 @@ JSON.parse 源文本上下文和 Web Crypto randomUUID。浏览器使用安全�
 升级时保存已验证的原压缩包和消费端锁文件，确认没有未核查写入后关闭订阅和客户端。
 按同一离线安装命令替换版本并复测。回退可在消费项目中执行
 `npm uninstall --offline --ignore-scripts --no-audit @roadwatch/sdk`，恢复先前锁文件和客户端或原 HTTP 接入。
-没有数据库或 HTTP 契约迁移。旧版独立示例仍可按 V0.10.6、V0.10.7 指南使用。
+SDK 保留原有 14 项映射。后端回退时保留 dispatch.sqlite3、证据库、运行日志、检查点及 SQLite 伴随文件。旧版独立示例仍可按 V0.10.6、V0.10.7 指南使用。
 不得清库、回滚历史回执或自动重新提交待核查动作。

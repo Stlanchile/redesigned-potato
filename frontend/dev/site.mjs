@@ -4,7 +4,7 @@ import { extname, join } from 'node:path';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const badge = '<div id="rw-simulation" style="position:fixed;bottom:4px;right:6px;z-index:2147483647;pointer-events:none;background:#153343;color:white;font:12px sans-serif;padding:4px 8px;border-radius:6px">模拟数据 · MOCK</div>';
-const label = html => html.replace('</body>', badge + '</body>');
+export const label = html => html.replace('</body>', badge + '</body>');
 
 export function development(mockMode) {
   return {

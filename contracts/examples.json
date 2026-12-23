@@ -2214,5 +2214,798 @@
       "severity": "low"
     },
     "valid": false
+  },
+  {
+    "name": "dispatch manual draft",
+    "schema": "CreateWorkOrder",
+    "valid": true,
+    "value": {
+      "action_id": "desk-01",
+      "title": "夜班交接",
+      "requirements": "核对值班记录",
+      "owner_role": "值班席"
+    }
+  },
+  {
+    "name": "dispatch manual draft rejected",
+    "schema": "CreateWorkOrder",
+    "valid": false,
+    "value": {
+      "action_id": "desk-01",
+      "title": "夜班交接",
+      "requirements": "核对值班记录",
+      "owner_role": "值班席",
+      "status": "resolved"
+    }
+  },
+  {
+    "name": "dispatch explicit supplement",
+    "schema": "CreateWorkOrder",
+    "valid": true,
+    "value": {
+      "action_id": "desk-01",
+      "title": "夜班交接",
+      "requirements": "核对值班记录",
+      "owner_role": "值班席",
+      "relation": "supplement",
+      "reason": "协助资料核对",
+      "related_incident_id": "EVT-API-BBBBBBBBBBBB"
+    }
+  },
+  {
+    "name": "dispatch explicit supplement rejected",
+    "schema": "CreateWorkOrder",
+    "valid": false,
+    "value": {
+      "action_id": "desk-01",
+      "title": "夜班交接",
+      "requirements": "核对值班记录",
+      "owner_role": "值班席",
+      "relation": "supplement",
+      "reason": "协助资料核对",
+      "related_incident_id": "EVT-API-BBBBBBBBBBBB",
+      "related_order_id": "WO-EVT-API-BBBBBBBBBBBB"
+    }
+  },
+  {
+    "name": "dispatch manual decision",
+    "schema": "WorkOrderAction",
+    "valid": true,
+    "value": {
+      "action_id": "confirm",
+      "action": "approve",
+      "note": "同意",
+      "expected_version": 1
+    }
+  },
+  {
+    "name": "dispatch manual decision rejected",
+    "schema": "WorkOrderAction",
+    "valid": false,
+    "value": {
+      "action_id": "confirm",
+      "action": "approve",
+      "note": "同意",
+      "expected_version": 1,
+      "interrupt_id": "other"
+    }
+  },
+  {
+    "name": "dispatch manual edit",
+    "schema": "ManualOrderAction",
+    "valid": true,
+    "value": {
+      "action_id": "confirm",
+      "action": "edit",
+      "note": "同意",
+      "expected_version": 1,
+      "changes": {
+        "title": "核对"
+      }
+    }
+  },
+  {
+    "name": "dispatch manual edit rejected",
+    "schema": "ManualOrderAction",
+    "valid": false,
+    "value": {
+      "action_id": "confirm",
+      "action": "edit",
+      "note": "同意",
+      "expected_version": 1,
+      "changes": {}
+    }
+  },
+  {
+    "name": "dispatch swarm decision",
+    "schema": "WorkOrderAction",
+    "valid": true,
+    "value": {
+      "action_id": "confirm",
+      "action": "approve",
+      "note": "同意",
+      "expected_version": 1,
+      "work_order_id": "WO-EVT-API-BBBBBBBBBBBB",
+      "interrupt_id": "test-interrupt"
+    }
+  },
+  {
+    "name": "dispatch swarm decision rejected",
+    "schema": "WorkOrderAction",
+    "valid": false,
+    "value": {
+      "action_id": "confirm",
+      "action": "approve",
+      "note": "同意",
+      "expected_version": 1,
+      "work_order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "interrupt_id": "test-interrupt"
+    }
+  },
+  {
+    "name": "dispatch swarm photo required",
+    "schema": "SwarmOrderAction",
+    "valid": true,
+    "value": {
+      "action_id": "confirm",
+      "action": "feedback",
+      "note": "同意",
+      "expected_version": 1,
+      "work_order_id": "WO-EVT-API-BBBBBBBBBBBB",
+      "interrupt_id": "test-interrupt",
+      "evidence_refs": [
+        "EV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ]
+    }
+  },
+  {
+    "name": "dispatch swarm photo required rejected",
+    "schema": "SwarmOrderAction",
+    "valid": false,
+    "value": {
+      "action_id": "confirm",
+      "action": "feedback",
+      "note": "同意",
+      "expected_version": 1,
+      "work_order_id": "WO-EVT-API-BBBBBBBBBBBB",
+      "interrupt_id": "test-interrupt"
+    }
+  },
+  {
+    "name": "dispatch internal announcement",
+    "schema": "PublishNotification",
+    "valid": true,
+    "value": {
+      "action_id": "announce",
+      "title": "交班安排",
+      "content": "核对夜班记录",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "dispatch internal announcement rejected",
+    "schema": "PublishNotification",
+    "valid": false,
+    "value": {
+      "action_id": "announce",
+      "title": "交班安排",
+      "content": "核对夜班记录",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "url": "https://invalid.example"
+    }
+  },
+  {
+    "name": "dispatch read selection",
+    "schema": "ReadNotifications",
+    "valid": true,
+    "value": {
+      "action_id": "desk-01",
+      "notification_ids": [
+        "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1"
+      ]
+    }
+  },
+  {
+    "name": "dispatch read selection rejected",
+    "schema": "ReadNotifications",
+    "valid": false,
+    "value": {
+      "action_id": "desk-01",
+      "notification_ids": [
+        "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1",
+        "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1"
+      ]
+    }
+  },
+  {
+    "name": "dispatch scoped lookup",
+    "schema": "DispatchLookup",
+    "valid": true,
+    "value": {
+      "scope": "order_action",
+      "action_id": "desk-01",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "dispatch scoped lookup rejected",
+    "schema": "DispatchLookup",
+    "valid": false,
+    "value": {
+      "scope": "order_action",
+      "action_id": "desk-01"
+    }
+  },
+  {
+    "name": "dispatch creation receipt",
+    "schema": "ManualOrderCreated",
+    "valid": true,
+    "value": {
+      "scope": "create_order",
+      "action_id": "desk-01",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "action": "create",
+      "version": 1,
+      "previous_version": 0,
+      "actor": "部署授权操作席",
+      "at": "2026-06-01T11:00:00.000Z",
+      "status": "draft",
+      "notification_id": "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1"
+    }
+  },
+  {
+    "name": "dispatch creation receipt rejected",
+    "schema": "ManualOrderCreated",
+    "valid": false,
+    "value": {
+      "scope": "create_order",
+      "action_id": "desk-01",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "action": "create",
+      "version": 2,
+      "previous_version": 0,
+      "actor": "部署授权操作席",
+      "at": "2026-06-01T11:00:00.000Z",
+      "status": "draft",
+      "notification_id": "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1"
+    }
+  },
+  {
+    "name": "dispatch decision receipt",
+    "schema": "DispatchReceipt",
+    "valid": true,
+    "value": {
+      "scope": "order_action",
+      "action_id": "desk-01",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "action": "approve",
+      "version": 2,
+      "previous_version": 1,
+      "actor": "部署授权操作席",
+      "at": "2026-06-01T11:00:00.000Z",
+      "status": "approved",
+      "notification_id": "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V2"
+    }
+  },
+  {
+    "name": "dispatch decision receipt rejected",
+    "schema": "DispatchReceipt",
+    "valid": false,
+    "value": {
+      "scope": "swarm",
+      "action_id": "desk-01",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "action": "approve",
+      "version": 2,
+      "previous_version": 1,
+      "actor": "部署授权操作席",
+      "at": "2026-06-01T11:00:00.000Z",
+      "status": "approved",
+      "notification_id": "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V2"
+    }
+  },
+  {
+    "name": "dispatch announcement receipt",
+    "schema": "NotificationPublished",
+    "valid": true,
+    "value": {
+      "action_id": "announce",
+      "actor": "部署授权操作席",
+      "scope": "publish",
+      "at": "2026-06-01T11:00:00.000Z",
+      "notification_id": "N-P-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "dispatch announcement receipt rejected",
+    "schema": "NotificationPublished",
+    "valid": false,
+    "value": {
+      "action_id": "announce",
+      "actor": "部署授权操作席",
+      "scope": "read",
+      "at": "2026-06-01T11:00:00.000Z",
+      "notification_id": "N-P-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "dispatch selected read receipt",
+    "schema": "ReadReceipt",
+    "valid": true,
+    "value": {
+      "action_id": "desk-01",
+      "actor": "部署授权操作席",
+      "scope": "read",
+      "at": "2026-06-01T11:00:00.000Z",
+      "notification_ids": [
+        "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1"
+      ]
+    }
+  },
+  {
+    "name": "dispatch selected read receipt rejected",
+    "schema": "ReadReceipt",
+    "valid": false,
+    "value": {
+      "action_id": "desk-01",
+      "actor": "部署授权操作席",
+      "scope": "read",
+      "at": "2026-06-01T11:00:00.000Z",
+      "notification_ids": []
+    }
+  },
+  {
+    "name": "dispatch manual detail",
+    "schema": "WorkOrderDetail",
+    "valid": true,
+    "value": {
+      "source": "manual",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 1,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z",
+      "title": "夜班交接",
+      "owner_role": "值班席",
+      "status": "draft",
+      "priority": "normal",
+      "due_at": null,
+      "fixture": null,
+      "incident_id": null,
+      "session_id": null,
+      "session_status": null,
+      "target_id": null,
+      "mission_id": null,
+      "relation": null,
+      "related_order_id": null,
+      "related_incident_id": null,
+      "unavailable_reason": null,
+      "accepted": false,
+      "pending": true,
+      "allowed_actions": [
+        "edit",
+        "reject",
+        "approve"
+      ],
+      "required_inputs": {
+        "edit": [
+          "note",
+          "changes"
+        ],
+        "reject": [
+          "note"
+        ],
+        "approve": [
+          "note"
+        ]
+      },
+      "requirements": "核对值班记录",
+      "reason": null,
+      "receipts": [],
+      "report_id": null,
+      "lesson_id": null,
+      "mission_binding": null,
+      "pending_action": null,
+      "registration": null,
+      "supplements": []
+    }
+  },
+  {
+    "name": "dispatch manual detail rejected",
+    "schema": "WorkOrderDetail",
+    "valid": false,
+    "value": {
+      "source": "manual",
+      "order_id": "WO-EVT-API-BBBBBBBBBBBB",
+      "version": 1,
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "updated_at": "2026-06-01T11:00:00.000Z",
+      "title": "夜班交接",
+      "owner_role": "值班席",
+      "status": "draft",
+      "priority": "normal",
+      "due_at": null,
+      "fixture": null,
+      "incident_id": null,
+      "session_id": null,
+      "session_status": null,
+      "target_id": null,
+      "mission_id": null,
+      "relation": null,
+      "related_order_id": null,
+      "related_incident_id": null,
+      "unavailable_reason": null,
+      "accepted": false,
+      "pending": true,
+      "allowed_actions": [
+        "edit",
+        "reject",
+        "approve"
+      ],
+      "required_inputs": {
+        "edit": [
+          "note",
+          "changes"
+        ],
+        "reject": [
+          "note"
+        ],
+        "approve": [
+          "note"
+        ]
+      },
+      "requirements": "核对值班记录",
+      "reason": null,
+      "receipts": [],
+      "report_id": null,
+      "lesson_id": null,
+      "mission_binding": null,
+      "pending_action": null,
+      "registration": null,
+      "supplements": []
+    }
+  },
+  {
+    "name": "dispatch mixed office page",
+    "schema": "WorkOrderList",
+    "valid": true,
+    "value": {
+      "total": 1,
+      "pending_count": 1,
+      "sources": {
+        "manual": "available"
+      },
+      "count_scope": [
+        "manual"
+      ],
+      "watermarks": {
+        "manual": "9007199254740993"
+      },
+      "partial": false,
+      "next_cursor": null,
+      "items": [
+        {
+          "source": "manual",
+          "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "version": 1,
+          "created_at": "2026-06-01T11:00:00.000Z",
+          "updated_at": "2026-06-01T11:00:00.000Z",
+          "title": "夜班交接",
+          "owner_role": "值班席",
+          "status": "draft",
+          "priority": "normal",
+          "due_at": null,
+          "fixture": null,
+          "incident_id": null,
+          "session_id": null,
+          "session_status": null,
+          "target_id": null,
+          "mission_id": null,
+          "relation": null,
+          "related_order_id": null,
+          "related_incident_id": null,
+          "unavailable_reason": null,
+          "accepted": false,
+          "pending": true,
+          "allowed_actions": [
+            "edit",
+            "reject",
+            "approve"
+          ],
+          "required_inputs": {
+            "edit": [
+              "note",
+              "changes"
+            ],
+            "reject": [
+              "note"
+            ],
+            "approve": [
+              "note"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "dispatch mixed office page rejected",
+    "schema": "WorkOrderList",
+    "valid": false,
+    "value": {
+      "total": 1,
+      "pending_count": 1,
+      "sources": {
+        "manual": "available"
+      },
+      "count_scope": [
+        "manual"
+      ],
+      "watermarks": {
+        "manual": 9007199254740993
+      },
+      "partial": false,
+      "next_cursor": null,
+      "items": [
+        {
+          "source": "manual",
+          "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "version": 1,
+          "created_at": "2026-06-01T11:00:00.000Z",
+          "updated_at": "2026-06-01T11:00:00.000Z",
+          "title": "夜班交接",
+          "owner_role": "值班席",
+          "status": "draft",
+          "priority": "normal",
+          "due_at": null,
+          "fixture": null,
+          "incident_id": null,
+          "session_id": null,
+          "session_status": null,
+          "target_id": null,
+          "mission_id": null,
+          "relation": null,
+          "related_order_id": null,
+          "related_incident_id": null,
+          "unavailable_reason": null,
+          "accepted": false,
+          "pending": true,
+          "allowed_actions": [
+            "edit",
+            "reject",
+            "approve"
+          ],
+          "required_inputs": {
+            "edit": [
+              "note",
+              "changes"
+            ],
+            "reject": [
+              "note"
+            ],
+            "approve": [
+              "note"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "dispatch locate without creating",
+    "schema": "IncidentLocator",
+    "valid": true,
+    "value": {
+      "state": "not_started",
+      "incident_id": "EVT-API-BBBBBBBBBBBB",
+      "session_id": null,
+      "order_id": null,
+      "mission_id": null,
+      "target_id": "P04",
+      "unavailable_reason": null
+    }
+  },
+  {
+    "name": "dispatch locate without creating rejected",
+    "schema": "IncidentLocator",
+    "valid": false,
+    "value": {
+      "state": "not_started",
+      "incident_id": "EVT-26002",
+      "session_id": null,
+      "order_id": null,
+      "mission_id": null,
+      "target_id": "P04",
+      "unavailable_reason": null
+    }
+  },
+  {
+    "name": "dispatch separate registration",
+    "schema": "OrderTimeline",
+    "valid": true,
+    "value": {
+      "order_id": "WO-EVT-API-BBBBBBBBBBBB",
+      "through": "9007199254740993",
+      "items": [
+        {
+          "sequence": "9007199254740993",
+          "at": "2026-06-01T11:00:00.000Z",
+          "type": "approval.received",
+          "version": null,
+          "action": "approve",
+          "action_id": "decision-01"
+        }
+      ],
+      "total": 1,
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "dispatch separate registration rejected",
+    "schema": "OrderTimeline",
+    "valid": false,
+    "value": {
+      "order_id": "WO-EVT-API-BBBBBBBBBBBB",
+      "through": "9007199254740993",
+      "items": [
+        {
+          "sequence": "9007199254740993",
+          "at": "2026-06-01T11:00:00.000Z",
+          "type": "approval.received",
+          "version": 2,
+          "action": "approve",
+          "action_id": "decision-01"
+        }
+      ],
+      "total": 1,
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "dispatch read still pending",
+    "schema": "NotificationList",
+    "valid": true,
+    "value": {
+      "total": 1,
+      "pending_count": 1,
+      "sources": {
+        "manual": "available"
+      },
+      "count_scope": [
+        "manual"
+      ],
+      "watermarks": {
+        "manual": "9007199254740993"
+      },
+      "partial": false,
+      "next_cursor": null,
+      "unread_count": 0,
+      "items": [
+        {
+          "notification_id": "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1",
+          "source": "manual",
+          "type": "work_order",
+          "title": "工单待审批",
+          "owner_role": "值班席",
+          "created_at": "2026-06-01T11:00:00.000Z",
+          "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "mission_id": null,
+          "incident_id": null,
+          "session_id": null,
+          "version": 1,
+          "status": "draft",
+          "action": "create",
+          "current_status": "draft",
+          "reason": null,
+          "pending": true,
+          "unread": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "dispatch read still pending rejected",
+    "schema": "NotificationList",
+    "valid": false,
+    "value": {
+      "total": 1,
+      "pending_count": 1,
+      "sources": {
+        "manual": "available"
+      },
+      "count_scope": [
+        "manual"
+      ],
+      "watermarks": {
+        "manual": "9007199254740993"
+      },
+      "partial": false,
+      "next_cursor": null,
+      "unread_count": -1,
+      "items": [
+        {
+          "notification_id": "N-M-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-V1",
+          "source": "manual",
+          "type": "work_order",
+          "title": "工单待审批",
+          "owner_role": "值班席",
+          "created_at": "2026-06-01T11:00:00.000Z",
+          "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "mission_id": null,
+          "incident_id": null,
+          "session_id": null,
+          "version": 1,
+          "status": "draft",
+          "action": "create",
+          "current_status": "draft",
+          "reason": null,
+          "pending": true,
+          "unread": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "dispatch ordinary notification",
+    "schema": "NotificationDetail",
+    "valid": true,
+    "value": {
+      "notification_id": "N-P-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source": "manual",
+      "type": "announcement",
+      "title": "交班安排",
+      "owner_role": "值班席",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mission_id": null,
+      "incident_id": null,
+      "session_id": null,
+      "version": null,
+      "status": null,
+      "action": null,
+      "current_status": "draft",
+      "reason": null,
+      "pending": false,
+      "unread": false,
+      "content": "核对夜班记录",
+      "actor": "部署授权操作席"
+    }
+  },
+  {
+    "name": "dispatch ordinary notification rejected",
+    "schema": "NotificationDetail",
+    "valid": false,
+    "value": {
+      "notification_id": "N-P-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source": "manual",
+      "type": "announcement",
+      "title": "交班安排",
+      "owner_role": "值班席",
+      "created_at": "2026-06-01T11:00:00.000Z",
+      "order_id": "WO-MAN-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mission_id": null,
+      "incident_id": null,
+      "session_id": null,
+      "version": null,
+      "status": null,
+      "action": null,
+      "current_status": "draft",
+      "reason": null,
+      "pending": true,
+      "unread": false,
+      "content": "核对夜班记录",
+      "actor": "部署授权操作席"
+    }
+  },
+  {
+    "name": "dispatch opaque cursor",
+    "schema": "DispatchCursor",
+    "valid": true,
+    "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  {
+    "name": "dispatch opaque cursor rejected",
+    "schema": "DispatchCursor",
+    "valid": false,
+    "value": "9007199254740993"
   }
 ]

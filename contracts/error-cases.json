@@ -20,5 +20,11 @@
   {"status": 503, "code": "WRITE_RESULT_UNKNOWN", "recovery": "CHECK_RESULT", "valid": true},
   {"status": 503, "code": "WRITE_RESULT_UNKNOWN", "recovery": "RETRY_LATER", "valid": false},
   {"status": 404, "code": "NOT_FOUND", "recovery": "NONE", "valid": true},
-  {"status": 404, "code": "NOT_FOUND", "recovery": "FIX_INPUT", "valid": false}
+  {"status": 404, "code": "NOT_FOUND", "recovery": "FIX_INPUT", "valid": false},
+  {"status": 409, "code": "REVISION_CONFLICT", "recovery": "REFRESH_STATE", "valid": true},
+  {"status": 409, "code": "REVISION_CONFLICT", "recovery": "RETRY_LATER", "valid": false},
+  {"status": 409, "code": "STATE_CONFLICT", "recovery": "REFRESH_STATE", "valid": true},
+  {"status": 409, "code": "STATE_CONFLICT", "recovery": "CHECK_RESULT", "valid": false},
+  {"status": 503, "code": "LIVE_DISABLED", "recovery": "MANUAL_REVIEW", "valid": true},
+  {"status": 503, "code": "LIVE_DISABLED", "recovery": "RETRY_LATER", "valid": false}
 ]

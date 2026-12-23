@@ -1,3 +1,6 @@
+import {mount} from './dispatch.mjs';
+import {incidentID, link as centerLink, route as centerRoute} from './dispatch-ui.mjs';
+
 const element = id => document.getElementById(id);
 const form = element('create');
 const message = element('status');
@@ -64,6 +67,13 @@ async function render() {
   reading?.abort();
   reading = new AbortController();
   const {signal} = reading;
+  element('dispatch').hidden = true;
+  element('dispatch').replaceChildren();
+  const center = !location.search && centerRoute(location.hash);
+  if (center) {
+    element('login').hidden = element('missions').hidden = element('detail').hidden = true;
+    return mount(center, signal);
+  }
   const [view, id] = route(location);
   history.replaceState(null, '', link(view, id));
   element('heading').textContent = titles[view];
@@ -75,6 +85,7 @@ async function render() {
   }
   if (view === 'event') {
     message.textContent = '已保留事件编号。受管事件请从所属任务详情核对，回放样例请从工作台查看。';
+    if (incidentID.test(id)) message.append(' ', centerLink('定位事件主单', '/#/work-orders?incident_id=' + id));
     return;
   }
   message.textContent = '读取中…';
@@ -111,6 +122,7 @@ async function render() {
       related.href = link(report ? 'detail' : 'report', id);
       related.textContent = report ? '查看任务详情' : '查看结束报告';
       related.hidden = !report && mission.status !== 'closed';
+      element('mission-orders').href = '/#/work-orders?mission_id=' + id;
       message.textContent = (report ? '归档快照' : '当前记录') + ' · 版本 ' + mission.revision;
       element('detail').hidden = false;
     }
@@ -142,4 +154,6 @@ form.addEventListener('submit', async event => {
 });
 
 addEventListener('hashchange', render);
+addEventListener('pagehide', () => reading?.abort());
+addEventListener('pageshow', event => { if (event.persisted) render(); });
 render();

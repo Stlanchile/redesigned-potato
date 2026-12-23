@@ -12,7 +12,7 @@ FONT = dict(zip('P04-SENORMI12', (
 
 
 @lru_cache
-def indicator(stage):
+def indicator(stage, scenario=0):
     width, height = 480, 300
     pixels = [bytearray(b'\x24\x30\x40' * width) for _ in range(height)]
 
@@ -30,6 +30,8 @@ def indicator(stage):
     box(20, 20, 440, 260, (168, 180, 190))
     box(34, 34, 412, 232, (59, 74, 88))
     text(52, 53, 'SIM-' + str(stage), 4)
+    if scenario:
+        text(150, 53, str(scenario), 4)
     if stage:
         text(230, 53, 'P04-SENSOR', 5)
     for i, color in enumerate(((255, 58, 38), (255, 176, 30), (39, 231, 136))):

@@ -151,7 +151,8 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
   function act(s, body) {
     fields(body, ['action_id', 'session_id', 'work_order_id', 'expected_version', 'interrupt_id', 'action', 'note', 'evidence_refs']);
     check(body.session_id === undefined || body.session_id === s.session_id, '人工操作字段无效');
-    const actionId = text(body.action_id);
+    const actionId = body.action_id;
+    check(typeof actionId === 'string' && actionId.length && [...actionId].length <= 100, '需要 action_id');
     const receipt = canonical(body);
     if (s.actions.has(actionId)) {
       check(s.actions.get(actionId) === receipt, '操作编号冲突', 409, 'ACTION_ID_CONFLICT');
@@ -161,7 +162,8 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     check(pending && ['interrupt_id', 'work_order_id', 'expected_version'].every(
       key => pending[key] === body[key]), '中断或工单版本已变化', 409, 'STALE_ACTION_CONTEXT');
     const {action, evidence_refs = []} = body;
-    const note = text(body.note, 2000);
+    const note = body.note;
+    check(typeof note === 'string' && note.trim() && [...note].length <= 2000, '必填文本长度无效');
     check(pending.actions.includes(action), '操作、说明或证据编号无效');
     check(Array.isArray(evidence_refs) &&
       evidence_refs.every(ref => typeof ref === 'string') && new Set(evidence_refs).size === evidence_refs.length &&
@@ -286,6 +288,14 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     return result ? snapshot(result) : null;
   }
 
+  function submit(sid, body) {
+    check(readinessFault!=='LIVE_DISABLED', 'Live Swarm 未启用', 503, 'LIVE_DISABLED');
+    const s = sessions.get(sid);
+    check(s, '会话不存在', 404, 'NOT_FOUND');
+    act(s, body);
+    return snapshot(s);
+  }
+
   async function handle(req, res, url, authorized) {
     if (req.method === 'GET' && teamRoute.test(url.pathname)) {
       return serveTeam(res, url, sessions, now, readinessFault);
@@ -312,7 +322,7 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     const body = await readJson(req, 16384);
     res.writeStarted = true;
     if (!sid) return send(res, 201, snapshot(create(body)));
-    if (resource === 'actions') act(s, body);
+    if (resource === 'actions') return send(res, 202, submit(sid, body));
     else {
       fields(body, []);
       if (resource === 'cancel') {
@@ -329,5 +339,5 @@ export function makeSwarm(evidence, missions, knowledge, makeId, stamp, {interru
     return send(res, 202, snapshot(s));
   }
 
-  return {handle, getSession};
+  return {handle, getSession, submit, records:() => sessions.values()};
 }

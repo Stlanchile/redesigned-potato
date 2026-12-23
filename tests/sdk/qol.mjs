@@ -19,15 +19,15 @@ function documents() {
     'docs/sdk-quickstart.md', 'docs/sdk-delivery.md', 'docs/sdk-compatibility.md', 'packages/roadwatch-sdk/README.md'];
   for (const path of files) {
     const text = readFileSync(path, 'utf8');
-    for (const keyword of ['V0.10.8', '0.10.8', 'V0.10.7', 'SSE v1', 'session', 'local_trusted', 'token']) {
+    for (const keyword of ['V0.11.1', '0.10.8', 'HTTP V0.11.1', 'SSE v1', 'session', 'local_trusted', 'token']) {
       assert(text.includes(keyword), path + ' missing ' + keyword);
     }
   }
   const doc = readFileSync('docs/sdk-quickstart.md', 'utf8');
-  const parts = doc.split('### 仍沿用原 HTTP 的 48 项');
+  const parts = doc.split('### 仍沿用原 HTTP 的 58 项');
   const rows = parts.map(part => [...part.matchAll(/\x60(\w+)\x60 \| \x60(GET|POST|PATCH) (\/[^\x60]+)\x60/g)]
     .map(([, operationId, method, path]) => ({operationId, method, path})));
-  assert.deepEqual(rows.map(group => group.length), [14, 48]);
+  assert.deepEqual(rows.map(group => group.length), [14, 58]);
   const byId = (a, b) => a.operationId.localeCompare(b.operationId);
   const expected = read('contracts/coverage.json').map(({operationId, method, path}) => ({operationId, method, path}));
   assert.deepEqual(rows.flat().sort(byId), expected.sort(byId));

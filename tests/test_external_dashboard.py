@@ -107,7 +107,7 @@ class DashboardHosting(unittest.TestCase):
 class ExternalLauncher(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        for package in ('roadwatch_app', 'roadwatch_config', 'roadwatch_missions', 'roadwatch_spatial',
+        for package in ('roadwatch_work_orders', 'roadwatch_app', 'roadwatch_config', 'roadwatch_missions', 'roadwatch_spatial',
                         'roadwatch_devices', 'roadwatch_rag', 'roadwatch_sensors', 'agent_runtime', 'incident_agents'):
             shutil.copytree(ROOT / package, self.root / package, ignore=shutil.ignore_patterns('__pycache__'))
         for name in ('scripts/isolated_dev.py', 'contracts/coverage.json', 'config/defaults.toml',

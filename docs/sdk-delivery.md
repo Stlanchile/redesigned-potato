@@ -1,6 +1,6 @@
 # RoadWatch 前端接入单
 
-应用 V0.10.8 · 私有 SDK 0.10.8 · HTTP V0.10.7 · SSE v1。用 `version.json` 中的 `build` 和 `sdk.sha256` 区分同版本构建。
+应用 V0.11.1 · 私有 SDK 0.10.8 · HTTP V0.11.1 · SSE v1。用 `version.json` 中的 `build` 和 `sdk.sha256` 区分同版本构建。
 消费端准备 Node 26.2.0、npm 12.0.1、tar 和 sha256sum。向维护者取得归档、独立摘要、已就绪的本机演练地址及授权。无需 Python、Electron 或 TypeScript。
 
 ## 从空目录接通
@@ -41,4 +41,4 @@ node examples/assistant.mjs "$SID"
 
 工作台用 `inspect` 核对，`submit` 后输入 `YES` 才发出动作。结果未知时先 `check`，授权交接用 `handoff`，分享诊断只用 `summary`。核查无结论且原客户端仍在时才可经 `replay` 和 `REPLAY` 同号原文重放。用 `quit` 退出，句柄随之失效。自动结束的命令会释放客户端。维护者用 Ctrl+C 结束场景。
 
-[完整快速入门及 14 + 48 项接口](sdk-quickstart.md) · [版本与回退](sdk-compatibility.md) · [排障与首次接入记录](sdk-troubleshooting.md)
+[完整快速入门及 14 + 58 项接口](sdk-quickstart.md) · [版本与回退](sdk-compatibility.md) · [排障与首次接入记录](sdk-troubleshooting.md)

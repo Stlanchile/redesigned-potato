@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { exercise } from './interactions.mjs';
@@ -10,7 +11,7 @@ const read = name => JSON.parse(readFileSync(new URL('../../contracts/'+name+'.j
 const spec = read('openapi');
 const inventory = read('coverage');
 assert.equal(spec.openapi,'3.1.1');
-assert.equal(spec.info.version,'0.10.7');
+assert.equal(spec.info.version,'0.11.1');
 assert.equal(spec.jsonSchemaDialect,'https://json-schema.org/draft/2020-12/schema');
 const ajv = new Ajv({strictTypes:false, strictRequired:false, inlineRefs:false});
 const root = 'https://roadwatch.invalid/contracts';
@@ -83,12 +84,22 @@ for(const [path,item] of Object.entries(spec.paths)) {
   }
 }
 routes.sort((a,b)=>a.path.includes('{')-b.path.includes('{'));
-assert.equal(routes.length,62);
-assert.equal(inventory.length,62);
-assert.equal(new Set(routes.map(x=>x.operation.operationId)).size,62);
+// Independent V0.11.0 checkout fingerprints (HTTP 0.10.7). Cover entire declarations,
+// including status branches, every original component, the old coverage rows and examples.
+const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const legacy = Object.fromEntries(Object.entries(spec.paths).slice(0,54));
+assert.equal(hash(legacy),'43d9215561ff55d006e6bee5171f2b0b13f74bca56bb88ade676e47ff94e7818');
+assert.equal(hash(Object.fromEntries(Object.entries(spec.components.schemas).slice(-181))),
+  'b1b7fa6f50caa9cb81292ff153c57b0ac48bcb65ca4f9de095463f3ac6213ffe');
+assert.equal(hash(inventory.slice(0,62)),'6241658f2518245b67f9aa059ea697327ab99ee0e73314734830f76a4932cece');
+assert.equal(hash(spec.components.headers),'6d879c755394473262c6b6af59f98a74600609e01f198d8a1a8b6b200392e0bb');
+assert.equal(routes.length,72);
+assert.equal(inventory.length,72);
+assert.equal(new Set(routes.map(x=>x.operation.operationId)).size,72);
 const examples = read('examples');
-assert.equal(schemas.length,181);
-assert.equal(examples.length,104);
+assert.equal(hash(examples.slice(0,104)),'d2f49aeed341111e1cee36a1f8bd94bf511f22d4b91e0d1f49aa8de1c201d2af');
+assert.equal(schemas.length,226);
+assert.equal(examples.length,144);
 assert(examples.some(e=>e.valid) && examples.some(e=>!e.valid));
 for(const {name,schema,value,valid} of examples) check({$ref:'#/components/schemas/'+schema},value,name,valid);
 
@@ -171,6 +182,22 @@ try {
   assert.match(unknown.headers.get('X-Request-ID'),/^[0-9a-f]{32}$/);
   await exercise(host.url,validate);
   assert.deepEqual(inventory.filter(row=>!seen.has(row.operationId)),[]);
+  const legacyIds = Object.values(legacy).flatMap(item => Object.values(item).map(op => op.operationId));
+  assert.equal(new Set(legacyIds).size,62);
+  const count = ids => ids.reduce((n,id) => n + Object.keys(branches[id]).length,0);
+  const original = count(legacyIds);
+  const added = inventory.map(row => row.operationId).filter(id => !legacyIds.includes(id));
+  assert.equal(added.length,10);
+  assert(original >= (mock ? 269 : 305));
+  for (const id of added) {
+    const replies = branches[id];
+    assert(replies[403]?.includes('AUTH_REQUIRED') && replies[400]?.length,id);
+    for (const status of Object.keys(routes.find(r=>r.operation.operationId===id).operation.responses)) {
+      if (+status < 400) assert.deepEqual(replies[status],['OK'],id);
+    }
+  }
+  assert(count(added) >= 43);
+  console.log(original+' legacy and '+count(added)+' dispatch status branches');
   const errors = Object.values(branches).flatMap(statuses=>Object.values(statuses).flat()).filter(c=>c!=='OK');
   for (const reason of ['INVALID_REQUEST','INVALID_CURSOR','AUTH_REQUIRED','ORIGIN_REJECTED',
     'CAPTURE_HEADER_REQUIRED','REVISION_CONFLICT','STALE_ACTION_CONTEXT','REVIEW_CONFLICT',

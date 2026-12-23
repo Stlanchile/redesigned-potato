@@ -566,3 +566,76 @@ test('a rejected 17 KB review drains before closing the response so clients rece
     server.close();
   }
 });
+
+const manualOrder = (action_id, fields) => ({action_id,title:'交接核查',requirements:'填写说明',owner_role:'日班',...fields});
+
+test('Live-off Mock keeps office receipts and atomic read marks only in its own listener', async () => {
+  const {get,post} = client(createMock({readinessFault:'LIVE_DISABLED', log:()=>{}}));
+  const draft = manualOrder('one');
+  const created = (await post('/api/work-orders',draft)).json();
+  const {order_id,notification_id} = created;
+  assert.match(order_id,/^WO-MAN-[a-f0-9]{32}$/);
+  const ids = [notification_id,'N-P-'+'a'.repeat(32)];
+  assert.equal((await post('/api/notifications/read',{action_id:'batch',notification_ids:ids})).status,404);
+  assert.equal((await get('/api/notifications?unread=true')).json().total,1);
+  const marked = await post('/api/notifications/read',{action_id:'batch',notification_ids:[notification_id]});
+  assert.equal(marked.status,200);
+  const list = (await get('/api/notifications')).json();
+  assert.deepEqual([list.unread_count,list.pending_count],[0,1]);
+  const actions = '/api/work-orders/'+order_id+'/actions';
+  for (const [i,action] of ['approve','acknowledge','feedback','return_for_followup','feedback','accept'].entries()) {
+    const body = {action_id:'step'+i,action,expected_version:i+1,note:'核对记录'};
+    const receipt = (await post(actions,body)).json();
+    assert.equal(receipt.version,i+2);
+    assert.deepEqual((await post(actions,body)).json(),receipt);
+    assert.deepEqual((await post('/api/dispatch/receipts/lookup',
+      {scope:'order_action',order_id,action_id:body.action_id})).json(),receipt);
+  }
+  assert.deepEqual((await post('/api/work-orders',draft)).json(),created);
+  assert.equal((await get('/api/notifications?pending=true')).json().total,0);
+  assert.equal((await get('/api/notifications?unread=true')).json().total,6);
+  const empty = client(createMock({log:()=>{}}));
+  assert.equal((await empty.get('/api/work-orders')).json().total,0);
+  assert.equal((await empty.get('/api/notifications/'+notification_id)).status,404);
+});
+
+test('Mock rejects ambiguous relations, invalid local dates and cross-origin office writes', async () => {
+  const trace = [];
+  const {post,get} = client(createMock({log:line=>trace.push(JSON.parse(line))}));
+  const parent = (await post('/api/work-orders',manualOrder('parent'))).json();
+  for (const patch of [
+    {owner_role:' '}, {requirements:'<script>'}, {due_at:'2026-02-29T12:00:00Z'},
+    {due_at:'2026-12-01T09:00:00+01:60'}, {due_at:'0001-01-01T00:00:00+01:00'},
+    {mission_id:'MIS-'+'c'.repeat(32)}, {related_order_id:parent.order_id},
+    {relation:'supplement',reason:'协作',related_order_id:parent.order_id,related_incident_id:null},
+  ]) assert.equal((await post('/api/work-orders',manualOrder('invalid',patch))).status,400);
+  const url = '/api/work-orders/'+parent.order_id;
+  assert.equal((await post(url+'/actions',{}, {origin:'https://example.invalid'})).status,403);
+  const detail = await get(url);
+  const id = detail.headers['X-Request-ID'];
+  assert.equal(trace.find(row=>row.request_id===id).route,'/api/work-orders/{order_id}');
+  assert(!JSON.stringify(trace).includes(parent.order_id));
+  assert.equal((await get('/api/work-orders')).json().total,1);
+});
+
+test('Mock cursors keep the first snapshot across changes, expire and bind filters', async () => {
+  let now = Date.parse('2026-12-01T12:00:00Z');
+  const {get,post} = client(createMock({now:()=>now,log:()=>{}}));
+  const items = [];
+  for (const key of ['one','two','three']) items.push((await post('/api/work-orders',manualOrder(key))).json());
+  const path = '/api/work-orders?limit=1&status=draft';
+  const first = (await get(path)).json();
+  await post('/api/work-orders/'+items[1].order_id+'/actions',
+    {action_id:'ok',action:'approve',note:'同意',expected_version:1});
+  await post('/api/work-orders',manualOrder('four'));
+  const next = path+'&cursor='+first.next_cursor;
+  const page = (await get(next)).json();
+  assert.equal(page.total,3);
+  assert.equal(page.items[0].order_id,items[1].order_id);
+  assert.equal(page.items[0].version,1);
+  assert.deepEqual(page.watermarks,first.watermarks);
+  assert.equal((await get(next.replace('draft','approved'))).status,400);
+  assert.deepEqual((await get(next)).json(),page);
+  now += 300001;
+  assert.equal((await get(next)).headers['X-RoadWatch-Error-Code'],'INVALID_CURSOR');
+});

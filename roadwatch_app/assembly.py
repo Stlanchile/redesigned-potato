@@ -1,7 +1,10 @@
+import sqlite3
 import threading
 from contextlib import ExitStack, contextmanager
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
+from agent_runtime.overview import overview
 from evidence_store import EvidenceStore
 from roadwatch_config import auth, check_storage, load
 from roadwatch_devices.service import Operations
@@ -9,9 +12,15 @@ from roadwatch_missions.linkage import recover_links
 from roadwatch_missions.operations import journal, UNAVAILABLE_JOURNAL
 from roadwatch_missions.service import Missions
 from roadwatch_rag import IndexNotReady, RagError, RagStore
+from roadwatch_work_orders.common import Problem
+from roadwatch_work_orders.relations import Relations
+from roadwatch_work_orders.service import Dispatch
+from roadwatch_work_orders.store import Store
+from roadwatch_work_orders.swarm import Swarm
 from robot_gateway import RobotGateway
 
 from .dashboard import Dashboard
+from .probes import reader
 from .readiness import ERRORS, Readiness, startup
 from .transport import Handler
 
@@ -36,17 +45,24 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.rag_store = rag_store
         self.rag_lock = threading.Lock()
         initial = startup(s)
+        self.live_initial = initial
         self.live_error = ERRORS[initial]
         self.swarm = None
         super().__init__(address, Handler)
         try:
+            relations = Relations(self.evidence.database, self.dispatch_reader, self.evidence._read_original)
+            self.dispatch_store = Store(self.evidence.root / 'dispatch.sqlite3', self.dispatch_reader)
+            self.dispatch = Dispatch(Swarm(self.dispatch_source, self.dispatch_reader, overview, relations),
+                                     self.submit_swarm, self.dispatch_store)
             if simulate_devices:
                 self.devices = Operations(self.evidence.root / 'devices.sqlite3', self.evidence, assessment=self.assessment)
             self.robot = RobotGateway(robot_config)
             if not self.live_error:
                 from agent_runtime.runtime import Runtime
                 self.swarm = Runtime(s['storage.swarm_dir'], self.evidence, self.knowledge_store,
-                                     settings=s, robot=self.robot)
+                                     settings=s, robot=self.robot, before_recovery=self.dispatch.initialize)
+            else:
+                self.dispatch.initialize()
             if simulate_devices:
                 with journal(self.missions.operations, serialize=True) as ops:
                     if ops is UNAVAILABLE_JOURNAL:
@@ -60,6 +76,28 @@ class RoadWatchServer(ThreadingHTTPServer):
             except BaseException as cleanup_error:
                 error.add_note(f'Server cleanup failed: {cleanup_error!r}')
             raise
+
+    @staticmethod
+    @contextmanager
+    def dispatch_reader(path, deadline):
+        with reader(path, deadline) as db:
+            db.row_factory = sqlite3.Row
+            yield db
+
+    def dispatch_source(self):
+        if self.swarm:
+            return self.swarm.path, 'RUNTIME_CLOSED' if self.swarm.closed else None
+        reason = self.live_initial if self.live_initial != 'OK' else 'RUNTIME_NOT_CREATED'
+        return Path(self.settings['storage.swarm_dir']) / 'operations.sqlite3', reason
+
+    def submit_swarm(self, sid, body, write):
+        if not self.swarm or self.swarm.closed:
+            raise Problem(503, '运行时不可用', 'SERVICE_UNAVAILABLE')
+        from agent_runtime.submission import Rejected, submit
+        try:
+            return submit(self.swarm, sid, body, write)
+        except Rejected as exc:
+            raise Problem(exc.status, str(exc), exc.reason) from exc
 
     @contextmanager
     def assessment(self):
@@ -89,6 +127,8 @@ class RoadWatchServer(ThreadingHTTPServer):
     def server_close(self):
         with ExitStack() as resources:
             resources.callback(super().server_close)
+            if hasattr(self, 'dispatch_store'):
+                resources.callback(self.dispatch_store.close)
             if self.devices is not None:
                 resources.callback(self.devices.close)
             if hasattr(self, 'robot'):

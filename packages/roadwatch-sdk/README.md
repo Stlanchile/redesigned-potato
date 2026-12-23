@@ -1,8 +1,8 @@
 # @roadwatch/sdk 0.10.8
 
-RoadWatch V0.10.8 私有 ESM 安装包，适配 HTTP V0.10.7 与 SSE v1。
+RoadWatch V0.11.1 私有 ESM 安装包，适配 HTTP V0.11.1 与 SSE v1。
 在交付根目录先运行 `node verify.mjs`，对照 version.json 的 build 与 sdk.sha256 区分同版本 QoL 构建。
-SDK 封装 14 项操作，其余 48 项沿用原 HTTP。使用 Node 26 或支持
+SDK 封装 14 项操作，其余 58 项沿用原 HTTP。使用 Node 26 或支持
 JSON.parse 数字源文本、Fetch、Web Streams、AbortSignal.any 和 Web Crypto 的现代浏览器。
 首次从全新交付目录执行 `npm init -y` 和
 `npm install --offline --ignore-scripts --no-audit --no-fund ./package/roadwatch-sdk-0.10.8.tgz`。

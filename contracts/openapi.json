@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.10.7",
+    "version": "0.11.1",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -33,6 +33,9 @@
     },
     {
       "name": "Simulated device operations"
+    },
+    {
+      "name": "Work orders and notifications"
     }
   ],
   "paths": {
@@ -8782,6 +8785,2418 @@
           }
         ]
       }
+    },
+    "/api/work-orders": {
+      "get": {
+        "operationId": "listWorkOrders",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "List validated work orders or locate one incident",
+        "description": "Sort by creation time and ID, newest first. Watermarks and counts cover the indicated sources. Locating an incident never creates a session. Pages default to 20 records and are bound to the original filters, size and listener. Refresh the first page after INVALID_CURSOR. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "swarm"
+              ]
+            }
+          },
+          {
+            "name": "owner_role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[^<>\\x00-\\x1f]{1,64}$"
+            }
+          },
+          {
+            "name": "mission_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MissionId"
+            }
+          },
+          {
+            "name": "pending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderStatus"
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[^<>\\x00-\\x1f]{1,100}$"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DispatchPriority"
+            }
+          },
+          {
+            "name": "incident_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EventId"
+            }
+          },
+          {
+            "name": "related_incident_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EventId"
+            }
+          },
+          {
+            "name": "related_order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DispatchCursor"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "List validated work orders or locate one incident.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderList"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWorkOrder",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Create a manual order or a reasoned supplement",
+        "description": "Use a new action_id. Keep the exact body for a possible explicitly approved replay. The original receipt is stable. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [],
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkOrder"
+              }
+            }
+          },
+          "description": "Maximum body size: 16,384 bytes."
+        },
+        "responses": {
+          "201": {
+            "description": "Create a manual order or a reasoned supplement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualOrderCreated"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body is empty or above the operation’s limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request content type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/work-orders/{order_id}": {
+      "get": {
+        "operationId": "getWorkOrder",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Read the current order and decision requirements",
+        "description": "The Swarm order includes the latest registration and committed sequence. Refresh the native overview before confirmation. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderId"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "Read the current order and decision requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderDetail"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/work-orders/{order_id}/timeline": {
+      "get": {
+        "operationId": "getWorkOrderTimeline",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "List registrations and committed versions in ascending order",
+        "description": "A registration has no order version. Sequence numbers are decimal strings scoped to the order or session. Pages default to 20 records and are bound to the original filters, size and listener. Refresh the first page after INVALID_CURSOR. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DispatchCursor"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "List registrations and committed versions in ascending order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTimeline"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/work-orders/{order_id}/actions": {
+      "post": {
+        "operationId": "postWorkOrderAction",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Submit a manual or Swarm work order action",
+        "description": "Manual actions use expected_version and return the committed receipt. Native actions preserve omitted fields and return a session, with final state confirmed by journal events. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderId"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderAction"
+              }
+            }
+          },
+          "description": "Maximum body size: 16,384 bytes."
+        },
+        "responses": {
+          "200": {
+            "description": "Submit a manual or Swarm work order action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualActionReceipt"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Registered by Swarm. Await a committed workorder event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwarmSession"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body is empty or above the operation’s limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request content type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "List shared notifications and current counts",
+        "description": "Newest creation time and ID first. Null unread counts indicate unknown read state. No implicit acknowledgement. Pages default to 20 records and are bound to the original filters, size and listener. Refresh the first page after INVALID_CURSOR. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "swarm"
+              ]
+            }
+          },
+          {
+            "name": "owner_role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[^<>\\x00-\\x1f]{1,64}$"
+            }
+          },
+          {
+            "name": "mission_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MissionId"
+            }
+          },
+          {
+            "name": "pending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WorkOrderId"
+            }
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "work_order",
+                "review",
+                "evidence",
+                "announcement"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DispatchCursor"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "List shared notifications and current counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "publishNotification",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Publish a plain operator announcement",
+        "description": "Optionally link one verified internal mission or order. No external recipients or addresses. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [],
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishNotification"
+              }
+            }
+          },
+          "description": "Maximum body size: 16,384 bytes."
+        },
+        "responses": {
+          "201": {
+            "description": "Publish a plain operator announcement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPublished"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body is empty or above the operation’s limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request content type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/read": {
+      "post": {
+        "operationId": "readNotifications",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Mark explicitly selected notifications read atomically",
+        "description": "No workflow actions. Select up to 100 distinct existing notification IDs. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [],
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadNotifications"
+              }
+            }
+          },
+          "description": "Maximum body size: 16,384 bytes."
+        },
+        "responses": {
+          "200": {
+            "description": "Mark explicitly selected notifications read atomically.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadReceipt"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body is empty or above the operation’s limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request content type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/{notification_id}": {
+      "get": {
+        "operationId": "getNotification",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Read one historical fact with current internal references",
+        "description": "Open the current order or session to decide what can be done now. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NotificationId"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "Read one historical fact with current internal references.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDetail"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dispatch/receipts/lookup": {
+      "post": {
+        "operationId": "lookupDispatchReceipt",
+        "tags": [
+          "Work orders and notifications"
+        ],
+        "summary": "Look up the original manual business receipt",
+        "description": "Passive lookup by scope and action ID. Include the manual order ID for order actions. A missing receipt never justifies automatic resubmission. Requires an authorized operator on the same origin. The deployment shares read state.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [],
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchLookup"
+              }
+            }
+          },
+          "description": "Maximum body size: 16,384 bytes."
+        },
+        "responses": {
+          "200": {
+            "description": "Look up the original manual business receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchReceipt"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body is empty or above the operation’s limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request content type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8811,6 +11226,2289 @@
       }
     },
     "schemas": {
+      "DispatchActionId": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+      },
+      "ManualOrderId": {
+        "type": "string",
+        "pattern": "^WO-MAN-[0-9a-f]{32}$"
+      },
+      "SwarmOrderId": {
+        "type": "string",
+        "pattern": "^WO-EVT-API-[0-9A-F]{12}$"
+      },
+      "WorkOrderId": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManualOrderId"
+          },
+          {
+            "$ref": "#/components/schemas/SwarmOrderId"
+          }
+        ]
+      },
+      "NotificationId": {
+        "type": "string",
+        "pattern": "^N-(?:[SM]-[0-9a-f]{32}-(?:V[1-9][0-9]{0,18}|I[0-9a-f]{32})|P-[0-9a-f]{32})$"
+      },
+      "SelectedNotifications": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/NotificationId"
+        },
+        "minItems": 1,
+        "maxItems": 100,
+        "uniqueItems": true
+      },
+      "DispatchCursor": {
+        "type": "string",
+        "pattern": "^[0-9A-Za-z_-]{32}$"
+      },
+      "DispatchPosition": {
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]{0,18})$",
+        "description": "Lossless decimal sequence or source watermark. Never compare different sources."
+      },
+      "DispatchPriority": {
+        "type": "string",
+        "enum": [
+          "low",
+          "normal",
+          "high",
+          "urgent"
+        ]
+      },
+      "DispatchTitle": {
+        "type": "string",
+        "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "DispatchRole": {
+        "type": "string",
+        "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "DispatchNote": {
+        "type": "string",
+        "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "DispatchPoint": {
+        "type": "string",
+        "pattern": "^[\\p{L}\\p{N}_.-]{1,100}$"
+      },
+      "DispatchDue": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^(?!0000)\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "CreateManualOrder": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "title": {
+            "$ref": "#/components/schemas/DispatchTitle"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/DispatchNote"
+          },
+          "owner_role": {
+            "$ref": "#/components/schemas/DispatchRole"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/DispatchPriority"
+          },
+          "due_at": {
+            "$ref": "#/components/schemas/DispatchDue"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispatchPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action_id",
+          "title",
+          "requirements",
+          "owner_role"
+        ],
+        "additionalProperties": false
+      },
+      "CreateSupplement": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "title": {
+                "$ref": "#/components/schemas/DispatchTitle"
+              },
+              "requirements": {
+                "$ref": "#/components/schemas/DispatchNote"
+              },
+              "owner_role": {
+                "$ref": "#/components/schemas/DispatchRole"
+              },
+              "priority": {
+                "$ref": "#/components/schemas/DispatchPriority"
+              },
+              "due_at": {
+                "$ref": "#/components/schemas/DispatchDue"
+              },
+              "mission_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MissionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "target_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DispatchPoint"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "relation": {
+                "const": "supplement"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "related_order_id": {
+                "$ref": "#/components/schemas/WorkOrderId"
+              }
+            },
+            "required": [
+              "action_id",
+              "title",
+              "requirements",
+              "owner_role",
+              "relation",
+              "reason",
+              "related_order_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "title": {
+                "$ref": "#/components/schemas/DispatchTitle"
+              },
+              "requirements": {
+                "$ref": "#/components/schemas/DispatchNote"
+              },
+              "owner_role": {
+                "$ref": "#/components/schemas/DispatchRole"
+              },
+              "priority": {
+                "$ref": "#/components/schemas/DispatchPriority"
+              },
+              "due_at": {
+                "$ref": "#/components/schemas/DispatchDue"
+              },
+              "mission_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MissionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "target_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DispatchPoint"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "relation": {
+                "const": "supplement"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "related_incident_id": {
+                "$ref": "#/components/schemas/EventId"
+              }
+            },
+            "required": [
+              "action_id",
+              "title",
+              "requirements",
+              "owner_role",
+              "relation",
+              "reason",
+              "related_incident_id"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "CreateWorkOrder": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CreateManualOrder"
+          },
+          {
+            "$ref": "#/components/schemas/CreateSupplement"
+          }
+        ]
+      },
+      "ManualDraftChanges": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/DispatchTitle"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/DispatchNote"
+          },
+          "owner_role": {
+            "$ref": "#/components/schemas/DispatchRole"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/DispatchPriority"
+          },
+          "due_at": {
+            "$ref": "#/components/schemas/DispatchDue"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "ManualOrderAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "note": {
+                "$ref": "#/components/schemas/DispatchNote"
+              },
+              "action": {
+                "const": "edit"
+              },
+              "changes": {
+                "$ref": "#/components/schemas/ManualDraftChanges"
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_version",
+              "note",
+              "action",
+              "changes"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "note": {
+                "$ref": "#/components/schemas/DispatchNote"
+              },
+              "action": {
+                "const": "feedback"
+              },
+              "evidence_refs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EvidenceId"
+                },
+                "maxItems": 10,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_version",
+              "note",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "note": {
+                "$ref": "#/components/schemas/DispatchNote"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "reject",
+                  "acknowledge",
+                  "return_for_followup",
+                  "accept"
+                ]
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_version",
+              "note",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "SwarmOrderAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SwarmAction"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "work_order_id": {
+                "$ref": "#/components/schemas/SwarmOrderId"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "reject",
+                  "acknowledge",
+                  "feedback",
+                  "return_for_followup",
+                  "accept",
+                  "request_review"
+                ]
+              }
+            },
+            "required": [
+              "work_order_id",
+              "expected_version",
+              "action"
+            ]
+          }
+        ]
+      },
+      "WorkOrderAction": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManualOrderAction"
+          },
+          {
+            "$ref": "#/components/schemas/SwarmOrderAction"
+          }
+        ]
+      },
+      "PublishNotification": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "title": {
+            "$ref": "#/components/schemas/DispatchTitle"
+          },
+          "content": {
+            "$ref": "#/components/schemas/DispatchNote"
+          },
+          "owner_role": {
+            "$ref": "#/components/schemas/DispatchRole"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/WorkOrderId"
+          },
+          "mission_id": {
+            "$ref": "#/components/schemas/MissionId"
+          }
+        },
+        "required": [
+          "action_id",
+          "title",
+          "content"
+        ],
+        "additionalProperties": false,
+        "not": {
+          "required": [
+            "order_id",
+            "mission_id"
+          ]
+        }
+      },
+      "ReadNotifications": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "notification_ids": {
+            "$ref": "#/components/schemas/SelectedNotifications"
+          }
+        },
+        "required": [
+          "action_id",
+          "notification_ids"
+        ],
+        "additionalProperties": false
+      },
+      "DispatchLookup": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "create_order",
+                  "publish",
+                  "read"
+                ]
+              }
+            },
+            "required": [
+              "action_id",
+              "scope"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/components/schemas/DispatchActionId"
+              },
+              "scope": {
+                "const": "order_action"
+              },
+              "order_id": {
+                "$ref": "#/components/schemas/ManualOrderId"
+              }
+            },
+            "required": [
+              "action_id",
+              "scope",
+              "order_id"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ManualOrderCreated": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "const": "部署授权操作席"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/ManualOrderId"
+          },
+          "notification_id": {
+            "$ref": "#/components/schemas/NotificationId"
+          },
+          "status": {
+            "const": "draft"
+          },
+          "scope": {
+            "const": "create_order"
+          },
+          "action": {
+            "const": "create"
+          },
+          "version": {
+            "const": 1
+          },
+          "previous_version": {
+            "const": 0
+          }
+        },
+        "required": [
+          "action_id",
+          "at",
+          "actor",
+          "order_id",
+          "notification_id",
+          "status",
+          "scope",
+          "action",
+          "version",
+          "previous_version"
+        ]
+      },
+      "ManualActionReceipt": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "const": "部署授权操作席"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/ManualOrderId"
+          },
+          "notification_id": {
+            "$ref": "#/components/schemas/NotificationId"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "scope": {
+            "const": "order_action"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "edit",
+              "approve",
+              "reject",
+              "acknowledge",
+              "feedback",
+              "return_for_followup",
+              "accept"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "previous_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "action_id",
+          "at",
+          "actor",
+          "order_id",
+          "notification_id",
+          "status",
+          "scope",
+          "action",
+          "version",
+          "previous_version"
+        ]
+      },
+      "NotificationPublished": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "const": "部署授权操作席"
+          },
+          "scope": {
+            "const": "publish"
+          },
+          "notification_id": {
+            "$ref": "#/components/schemas/NotificationId"
+          }
+        },
+        "required": [
+          "action_id",
+          "at",
+          "actor",
+          "scope",
+          "notification_id"
+        ]
+      },
+      "ReadReceipt": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "const": "部署授权操作席"
+          },
+          "scope": {
+            "const": "read"
+          },
+          "notification_ids": {
+            "$ref": "#/components/schemas/SelectedNotifications"
+          }
+        },
+        "required": [
+          "action_id",
+          "at",
+          "actor",
+          "scope",
+          "notification_ids"
+        ]
+      },
+      "DispatchReceipt": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManualOrderCreated"
+          },
+          {
+            "$ref": "#/components/schemas/ManualActionReceipt"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationPublished"
+          },
+          {
+            "$ref": "#/components/schemas/ReadReceipt"
+          }
+        ]
+      },
+      "ManualOrderAudit": {
+        "type": "object",
+        "properties": {
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_order_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrderId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_incident_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action_id": {
+            "$ref": "#/components/schemas/DispatchActionId"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor": {
+            "const": "部署授权操作席"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/ManualOrderId"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "edit",
+              "approve",
+              "reject",
+              "acknowledge",
+              "feedback",
+              "return_for_followup",
+              "accept"
+            ]
+          },
+          "previous_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "$ref": "#/components/schemas/DispatchNote"
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceId"
+            },
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "registration": {
+            "const": "人工登记"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          }
+        },
+        "required": [
+          "mission_id",
+          "target_id",
+          "related_order_id",
+          "related_incident_id",
+          "action_id",
+          "at",
+          "actor",
+          "order_id",
+          "action",
+          "previous_version",
+          "version",
+          "note",
+          "evidence_refs",
+          "registration",
+          "status"
+        ]
+      },
+      "ManualOrderSnapshot": {
+        "type": "object",
+        "properties": {
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_order_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrderId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_incident_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/DispatchTitle"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/DispatchNote"
+          },
+          "owner_role": {
+            "$ref": "#/components/schemas/DispatchRole"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/DispatchPriority"
+          },
+          "due_at": {
+            "$ref": "#/components/schemas/DispatchDue"
+          },
+          "source": {
+            "const": "manual"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/ManualOrderId"
+          },
+          "fixture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incident_id": {
+            "type": "null"
+          },
+          "session_id": {
+            "type": "null"
+          },
+          "session_status": {
+            "type": "null"
+          },
+          "unavailable_reason": {
+            "type": "null"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "const": "supplement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mission_id",
+          "target_id",
+          "related_order_id",
+          "related_incident_id",
+          "title",
+          "requirements",
+          "owner_role",
+          "priority",
+          "due_at",
+          "source",
+          "order_id",
+          "fixture",
+          "incident_id",
+          "session_id",
+          "session_status",
+          "unavailable_reason",
+          "status",
+          "version",
+          "accepted",
+          "created_at",
+          "updated_at",
+          "reason",
+          "relation"
+        ]
+      },
+      "ManualOrderSummary": {
+        "type": "object",
+        "properties": {
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_order_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrderId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related_incident_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/DispatchTitle"
+          },
+          "owner_role": {
+            "$ref": "#/components/schemas/DispatchRole"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/DispatchPriority"
+          },
+          "due_at": {
+            "$ref": "#/components/schemas/DispatchDue"
+          },
+          "source": {
+            "const": "manual"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/ManualOrderId"
+          },
+          "fixture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incident_id": {
+            "type": "null"
+          },
+          "session_id": {
+            "type": "null"
+          },
+          "session_status": {
+            "type": "null"
+          },
+          "unavailable_reason": {
+            "type": "null"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "const": "supplement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "edit",
+                "approve",
+                "reject",
+                "acknowledge",
+                "feedback",
+                "return_for_followup",
+                "accept"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "required_inputs": {
+            "type": "object",
+            "properties": {
+              "edit": {
+                "const": [
+                  "note",
+                  "changes"
+                ]
+              },
+              "approve": {
+                "const": [
+                  "note"
+                ]
+              },
+              "reject": {
+                "const": [
+                  "note"
+                ]
+              },
+              "acknowledge": {
+                "const": [
+                  "note"
+                ]
+              },
+              "feedback": {
+                "const": [
+                  "note"
+                ]
+              },
+              "return_for_followup": {
+                "const": [
+                  "note"
+                ]
+              },
+              "accept": {
+                "const": [
+                  "note"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "pending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mission_id",
+          "target_id",
+          "related_order_id",
+          "related_incident_id",
+          "title",
+          "owner_role",
+          "priority",
+          "due_at",
+          "source",
+          "order_id",
+          "fixture",
+          "incident_id",
+          "session_id",
+          "session_status",
+          "unavailable_reason",
+          "status",
+          "version",
+          "accepted",
+          "created_at",
+          "updated_at",
+          "relation",
+          "allowed_actions",
+          "required_inputs",
+          "pending"
+        ]
+      },
+      "SwarmOrderSummary": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "const": "swarm"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/SwarmOrderId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "incident_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixture": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "type": "null"
+          },
+          "due_at": {
+            "type": "null"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkOrderStatus"
+          },
+          "session_status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "waiting_evidence",
+              "waiting_human",
+              "failed",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "approve",
+                "reject",
+                "acknowledge",
+                "feedback",
+                "return_for_followup",
+                "accept",
+                "request_review"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "required_inputs": {
+            "type": "object",
+            "properties": {
+              "approve": {
+                "const": [
+                  "note"
+                ]
+              },
+              "reject": {
+                "const": [
+                  "note"
+                ]
+              },
+              "acknowledge": {
+                "const": [
+                  "note"
+                ]
+              },
+              "feedback": {
+                "const": [
+                  "note",
+                  "evidence_refs"
+                ]
+              },
+              "return_for_followup": {
+                "const": [
+                  "note"
+                ]
+              },
+              "accept": {
+                "const": [
+                  "note"
+                ]
+              },
+              "request_review": {
+                "const": [
+                  "note"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "pending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "order_id",
+          "session_id",
+          "incident_id",
+          "mission_id",
+          "target_id",
+          "fixture",
+          "title",
+          "owner_role",
+          "priority",
+          "due_at",
+          "status",
+          "session_status",
+          "version",
+          "accepted",
+          "created_at",
+          "updated_at",
+          "unavailable_reason",
+          "allowed_actions",
+          "required_inputs",
+          "pending"
+        ]
+      },
+      "WorkOrderSummary": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManualOrderSummary"
+          },
+          {
+            "$ref": "#/components/schemas/SwarmOrderSummary"
+          }
+        ]
+      },
+      "ManualOrderDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ManualOrderSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "requirements": {
+                "$ref": "#/components/schemas/DispatchNote"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^<>\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+$",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ManualOrderAudit"
+                }
+              },
+              "lesson_id": {
+                "type": "null"
+              },
+              "report_id": {
+                "type": "null"
+              },
+              "mission_binding": {
+                "type": "null"
+              },
+              "pending_action": {
+                "type": "null"
+              },
+              "registration": {
+                "type": "null"
+              },
+              "supplements": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ManualOrderId"
+                    },
+                    "uniqueItems": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "requirements",
+              "reason",
+              "receipts",
+              "lesson_id",
+              "report_id",
+              "mission_binding",
+              "pending_action",
+              "registration",
+              "supplements"
+            ]
+          }
+        ]
+      },
+      "OrderRegistration": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "$ref": "#/components/schemas/DispatchPosition"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "type": {
+            "const": "approval.received"
+          },
+          "version": {
+            "type": "null"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject",
+              "acknowledge",
+              "feedback",
+              "return_for_followup",
+              "accept",
+              "request_review"
+            ]
+          },
+          "action_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "sequence",
+          "at",
+          "type",
+          "version",
+          "action",
+          "action_id"
+        ]
+      },
+      "SwarmOrderDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SwarmOrderSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mission_binding": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MissionBinding"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "assessment": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/OverviewAssessment"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "evidence": {
+                "$ref": "#/components/schemas/OverviewEvidence"
+              },
+              "pending_action": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/OverviewPending"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "next_step": {
+                "$ref": "#/components/schemas/OverviewNextStep"
+              },
+              "lesson_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LessonId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "report_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "original_evidence_id": {
+                "$ref": "#/components/schemas/EvidenceId"
+              },
+              "plan": {
+                "$ref": "#/components/schemas/AgentPlan"
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SwarmActionUpdate"
+                }
+              },
+              "last_sequence": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              },
+              "committed_sequence": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              },
+              "registration": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/OrderRegistration"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "supplements": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ManualOrderId"
+                    },
+                    "uniqueItems": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "mission_binding",
+              "assessment",
+              "evidence",
+              "pending_action",
+              "next_step",
+              "lesson_id",
+              "report_id",
+              "original_evidence_id",
+              "plan",
+              "receipts",
+              "last_sequence",
+              "committed_sequence",
+              "registration",
+              "supplements"
+            ]
+          }
+        ]
+      },
+      "WorkOrderDetail": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ManualOrderDetail"
+          },
+          {
+            "$ref": "#/components/schemas/SwarmOrderDetail"
+          }
+        ]
+      },
+      "OrderTimelineItem": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OrderRegistration"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "sequence": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              },
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "type": {
+                "const": "workorder.created"
+              },
+              "version": {
+                "const": 1
+              },
+              "status": {
+                "const": "draft"
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "type",
+              "version",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "sequence": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              },
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "type": {
+                "const": "workorder.updated"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status": {
+                "$ref": "#/components/schemas/WorkOrderStatus"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "reject",
+                  "acknowledge",
+                  "feedback",
+                  "return_for_followup",
+                  "accept",
+                  "request_review"
+                ]
+              },
+              "receipt": {
+                "$ref": "#/components/schemas/SwarmActionUpdate"
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "type",
+              "version",
+              "status",
+              "action",
+              "receipt"
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ManualOrderAudit"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "sequence": {
+                    "$ref": "#/components/schemas/DispatchPosition"
+                  },
+                  "type": {
+                    "const": "manual.committed"
+                  },
+                  "snapshot": {
+                    "$ref": "#/components/schemas/ManualOrderSnapshot"
+                  }
+                },
+                "required": [
+                  "sequence",
+                  "type",
+                  "snapshot"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "OrderTimeline": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "$ref": "#/components/schemas/WorkOrderId"
+          },
+          "through": {
+            "$ref": "#/components/schemas/DispatchPosition"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTimelineItem"
+            },
+            "maxItems": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispatchCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order_id",
+          "through",
+          "items",
+          "total",
+          "next_cursor"
+        ]
+      },
+      "NotificationSummary": {
+        "type": "object",
+        "properties": {
+          "notification_id": {
+            "$ref": "#/components/schemas/NotificationId"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "swarm"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "work_order",
+              "review",
+              "evidence",
+              "announcement"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrderId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrderStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "create",
+                  "edit",
+                  "approve",
+                  "reject",
+                  "acknowledge",
+                  "feedback",
+                  "return_for_followup",
+                  "accept",
+                  "request_review"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "unread": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "notification_id",
+          "source",
+          "type",
+          "title",
+          "owner_role",
+          "created_at",
+          "order_id",
+          "mission_id",
+          "incident_id",
+          "session_id",
+          "version",
+          "status",
+          "action",
+          "current_status",
+          "reason",
+          "pending",
+          "unread"
+        ]
+      },
+      "NotificationDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NotificationSummary"
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "announcement"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "actor": {
+                  "const": "部署授权操作席"
+                },
+                "content": {
+                  "$ref": "#/components/schemas/DispatchNote"
+                },
+                "source": {
+                  "const": "manual"
+                },
+                "status": {
+                  "type": "null"
+                },
+                "version": {
+                  "type": "null"
+                },
+                "pending": {
+                  "const": false
+                }
+              },
+              "required": [
+                "actor",
+                "content",
+                "source",
+                "status",
+                "version",
+                "pending"
+              ]
+            }
+          }
+        ]
+      },
+      "IncidentLocator": {
+        "type": "object",
+        "properties": {
+          "incident_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwarmOrderId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unavailable",
+              "not_started",
+              "ordered",
+              "no_action",
+              "queued",
+              "running",
+              "needs_review",
+              "waiting_evidence",
+              "waiting_human",
+              "failed",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "incident_id",
+          "session_id",
+          "order_id",
+          "target_id",
+          "mission_id",
+          "state",
+          "unavailable_reason"
+        ]
+      },
+      "WorkOrderList": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispatchCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "object",
+            "properties": {
+              "swarm": {
+                "type": "string",
+                "minLength": 1
+              },
+              "manual": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "minProperties": 1
+          },
+          "watermarks": {
+            "type": "object",
+            "properties": {
+              "swarm": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              },
+              "manual": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "minProperties": 1
+          },
+          "count_scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "swarm"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "pending_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderSummary"
+            },
+            "maxItems": 100
+          },
+          "locator": {
+            "$ref": "#/components/schemas/IncidentLocator"
+          }
+        },
+        "required": [
+          "total",
+          "next_cursor",
+          "partial",
+          "sources",
+          "watermarks",
+          "count_scope",
+          "pending_count",
+          "items"
+        ]
+      },
+      "NotificationList": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispatchCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "object",
+            "properties": {
+              "swarm": {
+                "type": "string",
+                "minLength": 1
+              },
+              "manual": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "minProperties": 1
+          },
+          "watermarks": {
+            "type": "object",
+            "properties": {
+              "swarm": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              },
+              "manual": {
+                "$ref": "#/components/schemas/DispatchPosition"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "minProperties": 1
+          },
+          "count_scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "swarm"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "pending_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationSummary"
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "total",
+          "next_cursor",
+          "partial",
+          "sources",
+          "watermarks",
+          "count_scope",
+          "pending_count",
+          "unread_count",
+          "items"
+        ]
+      },
       "SwarmCursor": {
         "type": "integer",
         "minimum": 0,

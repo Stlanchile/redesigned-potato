@@ -220,6 +220,32 @@ async function run() {
       assert.equal(web.getURL(), origin + '/#/invalid');
     }
     assert(!requests.slice(marker).some(path => path.startsWith('/api/')));
+    // Exercise the same standalone files when Python has no Live runtime, model or camera.
+    await win.loadURL(origin + '/#/work-orders');
+    await wait('document.querySelector("#dispatch:not([hidden]) #compose")');
+    await js('(() => { const form = document.querySelector("#compose"); form.parentElement.open=true;' +
+      'form.elements.title.value="核对交接记录"; form.elements.owner_role.value="资料席";' +
+      'form.elements.requirements.value="核查书面说明"; form.requestSubmit(); })()');
+    await wait('document.querySelector("#confirm-create")');
+    await js('document.querySelector("#confirm-create").click()');
+    await wait("document.querySelector('.result a[href^=\"/#/work-orders/\"]')");
+    await js("document.querySelector('.result a[href^=\"/#/work-orders/\"]').click()");
+    for (const [i, action] of ['approve','acknowledge','feedback','accept'].entries()) {
+      await wait('document.querySelector("[data-action=' + action + ']")');
+      await js('document.querySelector("#order-action [name=note]").value="文字确认 ' + i + '";' +
+        'document.querySelector("[data-action=' + action + ']").click()');
+      await wait('document.querySelector("#confirm-action")');
+      await js('document.querySelector("#confirm-action").click()');
+    }
+    await wait("document.querySelector('[data-state=resolved][data-version=\"5\"]')");
+    await layout('manual');
+    await win.loadURL(origin + '/#/notifications');
+    await wait('document.querySelectorAll(".entries input[type=checkbox]").length===5');
+    await js('document.querySelector(".entries input[type=checkbox]").click();document.querySelector("#mark-read").click()');
+    await wait('document.querySelector(".result").innerText.includes("已核实回执")');
+    const inbox = (await api('/api/notifications')).body;
+    assert.deepEqual([inbox.unread_count, inbox.pending_count], [4, 0]);
+    await layout('inbox');
     assert(!requests.some(path => /^\/(assets|swarm-assets|api\/(swarm|robots))\//.test(path)));
     assert(requests.includes('/dashboard-assets/app.mjs') && requests.includes('/dashboard-assets/app.css'));
     const assets = await workspace(origin);
@@ -234,7 +260,7 @@ async function run() {
     console.log('External dashboard passed', JSON.stringify({sandbox:true, auth:'session', anonymous:denied.status,
       redirects, catalog:catalog.length, target:target.target_id, mission:mid, reloaded:true,
       retry:retry.status, unique:list.body.missions.length, stale:stale.status, invalid:invalid.length,
-      wrongOrigin:wrong.status, unknownAPI:missing.status, assets, live:false, robot:false}));
+      wrongOrigin:wrong.status, unknownAPI:missing.status, assets, live:false, robot:false, manual:5, unread:4}));
   } finally {
     win.destroy();
     proxy.close();

@@ -1,10 +1,10 @@
 # RoadWatch · 路域智巡
 
-**短隧道智能巡检与联动处置中台** · 主线版本 [V0.10.8](https://github.com/Stlanchile/redesigned-potato/pull/14)
+**短隧道智能巡检与联动处置中台** · 本地候选 V0.11.1 · 基于 [V0.11.0](https://github.com/Stlanchile/redesigned-potato/pull/16)
 
 RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记录关联起来。巡检员可以从异常点位上报事件，值班人员在同一事件下核对证据、审批工单、查看现场反馈。验收后，班组可以把审核过的经验带到下一次巡检。
 
-[快速开始](#快速开始) · [演练路线](#演练路线) · [运行诊断](#运行诊断) · [接口与开发](#接口与开发) · [部署指南](docs/deployment.md)
+[工单与消息中心](docs/work-orders-inbox.md) · [快速开始](#快速开始) · [演练路线](#演练路线) · [运行诊断](#运行诊断) · [接口与开发](#接口与开发) · [部署指南](docs/deployment.md)
 
 ![RoadWatch 协同工作台，左侧显示配电柜原图和隧道点位，右侧展示智能体协同研判过程](artifacts/swarm-spatial-map/map-agent-interaction.png)
 
@@ -12,12 +12,13 @@ RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记�
 
 ## 选择联调入口
 
-应用 V0.10.8 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.10.7 和 SSE v1。
-[接口对照](docs/sdk-quickstart.md#接口对照)列出 SDK 封装的 14 项和仍沿用 HTTP 的 48 项。
+应用 V0.11.1 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.1 和 SSE v1。
+[接口对照](docs/sdk-quickstart.md#接口对照)列出 SDK 封装的 14 项和仍沿用 HTTP 的 58 项。
 综合态势只读团队状态。工作台按事件或证据创建或复用会话，人工确认才提交动作。助手按同一服务的 sid 只读概览。
 
 | 你手头的任务 | 第一步 |
 |---|---|
+| 办理工单、查看站内消息 | 按[接入手册](docs/work-orders-inbox.md)选择独立办公、Python 双入口演练或纯 Node Mock |
 | 只有离线交付包 | 按[前端接入单](docs/sdk-delivery.md)核对外层摘要，解压后运行 `node verify.mjs` |
 | 开发前端 | 启动[前端模拟](#前端模拟)或选择[七个本机场景](docs/sdk-scenarios.md)，无需真实模型和设备 |
 | 联调 Python | 见[本地联调](#本地联调)。隔离开发默认关闭 Live，本机直连 local_trusted 不能经代理 |
@@ -119,12 +120,13 @@ Analysis 和 Summarize 调用配置的模型。任务登记和报告可在关闭
 
 ## 接口与开发
 
-后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.10.7 的 [OpenAPI](contracts/openapi.json) 收录 62 个 HTTP 操作。参见[第三方接入与错误恢复](docs/api-integration.md)和[契约说明](contracts/README.md)。
+后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.11.1 的 [OpenAPI](contracts/openapi.json) 收录 72 个 HTTP 操作。参见[第三方接入与错误恢复](docs/api-integration.md)和[契约说明](contracts/README.md)。
 
 | 开发方向 | 主要代码 | 文档 |
 | --- | --- | --- |
 | 看板与协同工作台 | [index.html](index.html) · [assets](assets/) · [frontend](frontend/) | [开发与代理](docs/development.md) · [模块边界](docs/adr/094-modules.md) |
 | 视频与原图证据 | [robot_gateway.py](robot_gateway.py) · [evidence_store.py](evidence_store.py) | [相机桥](docs/robot-gateway-v0.2.md) · [取证上报](docs/inspection-evidence-v0.3.md) |
+| 工单与消息 | [roadwatch_work_orders](roadwatch_work_orders/) · [独立示例](docs/external-dashboard/) | [接入与回退](docs/work-orders-inbox.md) · [事实来源](docs/adr/0111-work-orders-inbox.md) |
 | 任务、空间与传感 | [roadwatch_missions](roadwatch_missions/) · [roadwatch_spatial](roadwatch_spatial/) · [roadwatch_sensors](roadwatch_sensors/) | [任务历史](docs/missions-v0.9.3.md) · [空间回放](docs/spatial-v0.9.0.md) · [传感批次](docs/sensors-v0.9.1.md) |
 | 智能体与知识检索 | [agent_runtime](agent_runtime/) · [incident_agents](incident_agents/) · [roadwatch_rag](roadwatch_rag/) | [运行时](docs/swarm-runtime-architecture.md) · [模型评测](docs/swarm-v0.8.2.md) · [工具](docs/swarm-v0.8.4.md) · [资料治理](docs/knowledge-v0.9.2.md) |
 | 设备与事件联动 | [roadwatch_devices](roadwatch_devices/) · [roadwatch_app](roadwatch_app/) | [设备契约](contracts/devices.md) · [跨模块约束](contracts/incident-closed-loop.md) · [回读核验](docs/adr/0102-execution-verification.md) |

@@ -414,5 +414,6 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
     return send(res, status, result);
   }
 
-  return {handle, binding, agentHistory, feedbackMatch, setSessionLookup(fn) { getSession = fn; }};
+  return {handle, binding, agentHistory, feedbackMatch, lookup:mid => missions.get(mid),
+    setSessionLookup(fn) { getSession = fn; }};
 }

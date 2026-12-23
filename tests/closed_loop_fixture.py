@@ -3,9 +3,31 @@ import json
 import os
 from pathlib import Path
 import signal
+import threading
 
+from indicator_sample import indicator
 from roadwatch_missions.service import Missions
 from test_incident_closed_loop import Joint, sample
+
+
+class Scenes:
+    """Only the mock camera changes. All captures, reports and pins use the real services."""
+    def __init__(self, case):
+        self.case = case
+        self.scenarios = {}
+        self.frames = {}
+        self.lock = threading.Lock()
+
+    def capture(self, mutate, service, mid, data):
+        with self.lock:
+            event = data.get('event_id')
+            stage = self.frames.get(event, 0) + 1 if event else 0
+            scenario = self.scenarios.get(mid, 0)
+            self.case.robot.image = indicator(min(stage, 2), scenario)
+            result = mutate(service, 'captures', mid, data)
+            if event:
+                self.frames[event] = stage
+            return result
 
 
 def run():
@@ -13,19 +35,23 @@ def run():
     folder = Path(os.environ['RW_CLOSED_LOOP_REPORT_DIR'])
     (folder / 'logs').mkdir(exist_ok=True)
     events = []
+    scenes = Scenes(case)
+    deferred = set()
     original = Missions.mutate
 
     def mutate(service, resource, mid, data):
         if resource == 'captures':
-            index = len(case.photos) if data.get('event_id') else 0
-            case.robot.image = case.images[index]
+            return scenes.capture(original, service, mid, data)
         result = original(service, resource, mid, data)
         if resource == 'incidents':
             event = result['event_id']
             events.append((event, mid))
-            if len(events) in (1, 3):
+            scenario = service.read(mid)['title']
+            if scenario == '旧授权演练':
+                deferred.add(event)
+            if scenario in ('一致演练', '冲突演练'):
                 record = case.rt.evidence.incident_record(event)
-                raw = sample(record, len(events) == 3)
+                raw = sample(record, scenario == '冲突演练')
                 case.rt.sensors.import_bytes(raw)
                 (folder / f'{event}.json').write_bytes(raw)
         return result
@@ -36,7 +62,7 @@ def run():
         create = case.rt.create_session
 
         def start(event):
-            if len(events) == 5 and event == events[-1][0]:
+            if event in deferred:
                 raw = sample(case.rt.evidence.incident_record(event), True)
                 case.rt.sensors.import_bytes(raw)
                 (folder / f'{event}.json').write_bytes(raw)

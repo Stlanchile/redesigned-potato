@@ -56,7 +56,7 @@ def sample(record, conflict=False, revision=1):
 
 
 class Joint(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, *, port=0, dashboard_mode='bundled'):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.robot = robot = self.enterContext(running(MockRobot(scenario="png")))
         self.images = [indicator(stage) for stage in range(3)]
@@ -64,7 +64,8 @@ class Joint(unittest.TestCase):
         settings = load(root, {}, {
             'security.mode': 'session', 'security.secure_cookie': False,
             'security.session_secret': uuid4().hex, 'security.login_password': 'roadwatch-mock-only',
-            'server.port': 0, 'robot.enabled': True, 'robot.source': 'mock',
+            'server.port': port, 'server.dashboard_mode': dashboard_mode,
+            'robot.enabled': True, 'robot.source': 'mock',
             'robot.base_url': f'http://127.0.0.1:{robot.server_port}', 'swarm.enabled': True,
             'model.base_url': 'http://127.0.0.1:1', 'model.analysis_model': 'fixture',
             'model.summarize_model': 'fixture', 'sensors.enabled': True,
@@ -73,7 +74,7 @@ class Joint(unittest.TestCase):
         rag.seed()
         rag.build_index()
         with patch('agent_runtime.runtime.Runtime', partial(Runtime, models=model)):
-            app = RoadWatchServer(('127.0.0.1', 0), RobotConfig.from_env(settings),
+            app = RoadWatchServer(('127.0.0.1', port), RobotConfig.from_env(settings),
                                   rag_store=rag, settings=settings, simulate_devices=True)
         self.app = self.enterContext(running(app))
         self.rt = app.swarm
