@@ -30,7 +30,7 @@ class SessionService(RuntimeQueries, Protocol):
     def control(self, sid: str, operation: str) -> None: ...
 
 
-def serve(handler, rt: SessionService, heartbeat_seconds):
+def serve(handler, rt: SessionService, heartbeat_seconds, *, session_created=None):
     if not handler.operator_authorized():
         return handler.send_json(403, {'error': '当前操作需要认证'})
     url = urlsplit(handler.path)
@@ -79,24 +79,15 @@ def serve(handler, rt: SessionService, heartbeat_seconds):
                 if not isinstance(incident, str):
                     raise InvalidAction('事件编号无效')
                 sid = handler.perform_write(rt.create_session, incident)
+                if session_created:
+                    session_created(created=True)
                 return handler.send_json(201, rt.get_session(sid))
             if resource == 'actions':
-                if (
-                    data.keys()
-                    - {
-                        'action_id',
-                        'session_id',
-                        'work_order_id',
-                        'expected_version',
-                        'interrupt_id',
-                        'action',
-                        'note',
-                        'evidence_refs',
-                    }
-                    or data.get('session_id', sid) != sid
-                ):
-                    raise InvalidAction('人工操作字段无效')
-                handler.perform_write(rt.resume_session, sid, data)
+                from .submission import Rejected, submit
+                try:
+                    return handler.send_json(202, submit(rt, sid, data, handler.perform_write))
+                except Rejected as exc:
+                    return handler.send_json(exc.status, {'error': str(exc)}, exc.reason)
             elif resource in ('cancel', 'retry'):
                 handler.perform_write(rt.control, sid, resource)
             else:

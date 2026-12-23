@@ -42,6 +42,10 @@ class InvalidAction(ValueError):
     pass
 
 
+class RuntimeClosed(RuntimeError):
+    pass
+
+
 class MissingResource(KeyError):
     pass
 
@@ -61,7 +65,8 @@ def limits(settings=None):
 
 
 class Runtime:
-    def __init__(self, root, evidence, rag, models=None, settings=None, robot=None, *, local_embedding=False):
+    def __init__(self, root, evidence, rag, models=None, settings=None, robot=None, *,
+                 local_embedding=False, before_recovery=None):
         self.settings = settings or load()
         root = Path(root)
         self.path = root / 'operations.sqlite3'
@@ -77,7 +82,7 @@ class Runtime:
             self.owner = (root / 'runtime.lock').open('a')
             self._resources.callback(self.owner.close)
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self._initialize(root, robot)
+            self._initialize(root, robot, before_recovery)
         except BaseException as error:
             try:
                 self.close()
@@ -85,7 +90,7 @@ class Runtime:
                 error.add_note(f'Runtime cleanup failed: {cleanup_error!r}')
             raise
 
-    def _initialize(self, root, robot):
+    def _initialize(self, root, robot, before_recovery):
         with self.db() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,incident TEXT UNIQUE,initial TEXT,
@@ -93,6 +98,9 @@ class Runtime:
                 active_seconds REAL DEFAULT 0, node_start REAL);
             CREATE TABLE IF NOT EXISTS events(sid TEXT,seq INTEGER,at TEXT,type TEXT,payload TEXT,
                 PRIMARY KEY(sid,seq));
+            CREATE INDEX IF NOT EXISTS dispatch_facts_v1 ON events(sid,type,seq);
+            CREATE INDEX IF NOT EXISTS dispatch_inbox_v1 ON events(type,sid,seq)
+                WHERE type IN ('workorder.created','workorder.updated','approval.required');
             CREATE TABLE IF NOT EXISTS turns(sid TEXT,input TEXT,node TEXT,result TEXT,
                 PRIMARY KEY(sid,input,node));
             CREATE TABLE IF NOT EXISTS messages(sid TEXT,id TEXT,body TEXT,PRIMARY KEY(sid,id));
@@ -106,6 +114,9 @@ class Runtime:
         # local_embedding remains accepted for older callers. Both retrieval contracts use local FTS5.
         self.registry = build_registry(self, robot, self, sensors=self.sensors)
         self.graph = build_graph(self, SqliteSaver(self.conn))
+        # An upgrading listener may only take its cutoff after acquiring runtime.lock.
+        if before_recovery:
+            before_recovery()
         with self.db() as db:
             # Charge unfinished execution up to the configured budget after abrupt shutdown.
             db.execute(
@@ -567,15 +578,23 @@ class Runtime:
                 if self.get_session(sid)['status'] == 'queued':
                     self.schedule(sid)
 
+    @contextmanager
+    def _registration(self):
+        with self.lock, ExitStack() as locks:
+            if self.closed:
+                raise RuntimeClosed('运行时已关闭')
+            with self.db(True) as db:
+                yield locks, db
+
     def resume_session(self, sid, body):
         aid = body.get('action_id')
         if not isinstance(aid, str) or not 1 <= len(aid) <= 100:
             raise InvalidAction('需要 action_id')
-        with self.lock, ExitStack() as locks, self.db(True) as db:
+        with self._registration() as (locks, db):
             row = self.row(db, sid)
             previous = db.execute('SELECT body FROM actions WHERE sid=? AND id=?', (sid, aid)).fetchone()
             if previous:
-                if json.loads(previous[0]) != body:
+                if json.dumps(json.loads(previous[0]), sort_keys=True) != json.dumps(body, sort_keys=True):
                     raise Conflict('操作编号冲突', 'ACTION_ID_CONFLICT')
                 return
             pending = json.loads(row['pending'] or 'null')

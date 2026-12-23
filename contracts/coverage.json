@@ -438,5 +438,75 @@
     "path": "/api/swarm/sessions/{sid}/timeline",
     "family": "Swarm sessions",
     "level": "consumer"
+  },
+  {
+    "operationId": "listWorkOrders",
+    "method": "GET",
+    "path": "/api/work-orders",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "createWorkOrder",
+    "method": "POST",
+    "path": "/api/work-orders",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getWorkOrder",
+    "method": "GET",
+    "path": "/api/work-orders/{order_id}",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getWorkOrderTimeline",
+    "method": "GET",
+    "path": "/api/work-orders/{order_id}/timeline",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postWorkOrderAction",
+    "method": "POST",
+    "path": "/api/work-orders/{order_id}/actions",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listNotifications",
+    "method": "GET",
+    "path": "/api/notifications",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "publishNotification",
+    "method": "POST",
+    "path": "/api/notifications",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "readNotifications",
+    "method": "POST",
+    "path": "/api/notifications/read",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getNotification",
+    "method": "GET",
+    "path": "/api/notifications/{notification_id}",
+    "family": "Work orders and notifications",
+    "level": "consumer"
+  },
+  {
+    "operationId": "lookupDispatchReceipt",
+    "method": "POST",
+    "path": "/api/dispatch/receipts/lookup",
+    "family": "Work orders and notifications",
+    "level": "consumer"
   }
 ]

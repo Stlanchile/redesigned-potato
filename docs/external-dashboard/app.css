@@ -24,3 +24,44 @@ li { padding: .9rem 0; border-top: 1px solid #dee7e7; }
 li span { display: block; color: #50616a; font-size: .9rem; }
 @media (max-width: 56rem) { main { margin: 1rem; } }
 @media (max-width: 36rem) { form button, label { flex: 1 1 100%; } header { gap: .5rem; } }
+nav, .buttons { display: flex; flex-wrap: wrap; gap: .65rem 1rem; }
+nav a { min-width: 0; }
+.buttons, .confirmation { width: 100%; }
+.secondary { background: #e6f2ef; color: #10594f; }
+.confirmation button { margin: 0 .5rem .5rem 0; }
+.confirmation:not(:empty), .result:not(:empty) { padding: .8rem; background: #fff6df; border-radius: .5rem; }
+.confirmation p { margin: 0 0 .6rem; }
+.facts { padding: 1.25rem 0; }
+.facts h2 { margin-top: .75rem; }
+.facts > a, .facts li a { display: block; }
+.state { font-size: .95rem; color: #006c60; border-radius: 1rem; background: #e6f2ef; padding: .3rem .75rem; }
+#dispatch > * + * { margin-top: 1rem; }
+#dispatch form:not(:empty) { border-block: 1px solid #c8dcda; padding: 1rem 0; }
+button:hover { filter: brightness(.93); }
+:focus-visible { outline: 3px solid #cf8000; outline-offset: 3px; }
+summary { cursor: pointer; font-weight: 600; color: #006c60; }
+details { margin: .65rem 0; }
+details[open] > summary { margin-bottom: .75rem; }
+.dispatch-body > details { padding: .6rem 0; border-bottom: 1px solid #dee7e7; }
+#filters label { flex-basis: 10rem; }
+#compose label:has(textarea), #event-supplement label:has(textarea), #order-action details { flex-basis: 100%; }
+#order-action details label { display: block; margin-bottom: .65rem; }
+textarea { font: inherit; color: inherit; padding: .7rem; margin-top: .35rem; display: block; width: 100%;
+  min-height: 5rem; border: 1px solid #b6c8c8; border-radius: .4rem; resize: vertical; }
+.plain { white-space: pre-wrap; }
+.entries li { display: flex; align-items: start; gap: .75rem; }
+.entries li > div { min-width: 0; }
+.entries input { width: 1.25rem; height: 1.25rem; flex-shrink: 0; accent-color: #006c60; }
+.last-note, .locator { background: #f1f7f6; border-left: 3px solid #008473; padding: .8rem 1rem; }
+.fine { color: #50616a; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.facts p { margin: .65rem 0; }
+.facts details a { display: block; }
+.facts ol { padding-left: 1.4rem; }
+.result a, .dispatch-body button + button { margin-right: .5rem; }
+button { max-width: 100%; height: auto; min-height: 2.75rem; }
+@media (max-width: 36rem) {
+  header nav { font-size: .9rem; gap: .4rem .85rem; }
+  main { padding: 1rem; margin: .65rem; }
+  .buttons { gap: .5rem; }
+  #reference, .fine { font-size: .77rem; }
+}

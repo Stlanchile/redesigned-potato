@@ -15,7 +15,7 @@ from robot_gateway import RobotConfig, RobotGateway
 from server import RoadWatchServer
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'roadwatch_devices', 'roadwatch_app', 'roadwatch_config', 'roadwatch_rag', 'roadwatch_sensors',
+PACKAGES = {'roadwatch_work_orders', 'roadwatch_devices', 'roadwatch_app', 'roadwatch_config', 'roadwatch_rag', 'roadwatch_sensors',
             'roadwatch_spatial', 'roadwatch_missions', 'agent_runtime', 'incident_agents'}
 FILES = {'server', 'robot_gateway', 'evidence_store', 'roadwatch_time'}
 

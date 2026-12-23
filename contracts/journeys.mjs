@@ -9,6 +9,128 @@ const missions = '/api/missions';
 const knowledge = '/api/knowledge';
 const sessions = '/api/swarm/sessions';
 
+const orders = '/api/work-orders';
+const notifications = '/api/notifications';
+const lookup = '/api/dispatch/receipts/lookup';
+const unknownOrder = 'WO-MAN-'+'f'.repeat(32);
+const unknownNotice = 'N-P-'+'f'.repeat(32);
+
+async function officeJourney(get,post,reject,sid,incident_id) {
+  const check = (path,data,status,code) => reject(data ? 'POST' : 'GET',path,data,status,code);
+  const order_id = 'WO-'+incident_id;
+  const link = orders+'/'+order_id;
+  const list = await get(orders+'?incident_id='+incident_id);
+  assert.equal(list.partial,false);
+  assert.equal(list.locator.state,'ordered');
+  assert.equal(list.locator.session_id,sid);
+  assert.deepEqual(list.items.map(row=>row.order_id),[order_id]);
+  const original = await get(link);
+  assert.equal(original.status,'resolved');
+  assert.equal(original.version,5);
+  assert.equal(original.receipts.length,4);
+  assert.equal(original.accepted,true);
+  const trail = await get(link+'/timeline');
+  assert.equal(trail.total,9);
+  assert.deepEqual(trail.items.filter(item=>item.type==='approval.received').map(item=>item.action_id),
+    ['test-approve','test-acknowledge','test-feedback','test-accept']);
+  assert.deepEqual(trail.items.filter(item=>item.version).map(item=>item.version),[1,2,3,4,5]);
+  assert.equal((await get(notifications+'?order_id='+order_id+'&type=work_order')).total,5);
+  await check(orders+'?limit=101',undefined,400,'INVALID_CURSOR');
+  await check(orders+'?source=demo',undefined,400,'INVALID_REQUEST');
+  await check(orders+'?incident_id=EVT-API-FFFFFFFFFFFF',undefined,404,'NOT_FOUND');
+  await check(orders+'/'+unknownOrder,undefined,404,'NOT_FOUND');
+  await check(link+'?write=1',undefined,400,'INVALID_REQUEST');
+  await check(link+'/timeline?cursor=unknown',undefined,400,'INVALID_CURSOR');
+  await check(orders+'/'+unknownOrder+'/timeline',undefined,404,'NOT_FOUND');
+  const draft = {title:'核对值班交接',owner_role:'值班席',requirements:'提交文字说明',
+    priority:'high',due_at:'2026-12-18T18:00:00+08:00',action_id:'dispatch-create'};
+  await check(orders,{...draft,related_incident_id:incident_id},400,'INVALID_REQUEST');
+  await check(orders,{...draft,source:'swarm'},400,'INVALID_REQUEST');
+  const creation = await post(orders,draft,201);
+  const oid = creation.order_id;
+  assert.match(oid,/^WO-MAN-[0-9a-f]{32}$/);
+  const path = orders+'/'+oid;
+  const actions = path+'/actions';
+  const supplement = await post(orders,{...draft,action_id:'supplement',relation:'supplement',
+    related_order_id:order_id,reason:'协助资料核对'},201);
+  assert.deepEqual((await get(link)).supplements,[supplement.order_id]);
+  assert.equal((await get(orders+'?related_incident_id='+incident_id)).total,1);
+  assert.equal((await get(orders+'?related_order_id='+order_id)).total,1);
+  assert.equal((await get(orders+'/'+supplement.order_id)).related_incident_id,incident_id);
+  const snapshot = await get(orders+'?source=manual&priority=high&limit=1');
+  assert(snapshot.next_cursor);
+  const action = {action:'approve',note:'同意',expected_version:1,action_id:'dispatch-approve'};
+  await check(actions,{...action,action:'accept'},409,'STATE_CONFLICT');
+  await check(actions,{...action,action:'edit',changes:{status:'resolved'}},400,'INVALID_REQUEST');
+  await check(orders+'/'+unknownOrder+'/actions',action,404,'NOT_FOUND');
+  const edit = {action:'edit',note:'修订要求',expected_version:1,action_id:'dispatch-edit',changes:{title:'核对交班记录'}};
+  const edited = await post(actions,edit);
+  assert.equal(edited.version,2);
+  await check(actions,action,409,'REVISION_CONFLICT');
+  await check(actions,{...edit,note:'different'},409,'ACTION_ID_CONFLICT');
+  let version = 2;
+  for (const name of ['approve','acknowledge','feedback','return_for_followup','feedback','accept']) {
+    const receipt = await post(actions,{action:name,note:'人工登记',action_id:'desk-'+version,expected_version:version});
+    assert.equal(receipt.version,++version);
+  }
+  const final = await get(path);
+  assert.equal(final.status,'resolved');
+  assert.equal(final.receipts.length,7);
+  assert.equal(final.receipts.at(-1).registration,'人工登记');
+  assert.deepEqual(await post(actions,edit),edited);
+  assert.deepEqual(await post(orders,draft,201),creation);
+  await check(orders,{...draft,title:'其他内容'},409,'ACTION_ID_CONFLICT');
+  const fresh = await get(orders+'?source=manual&priority=high&limit=1&cursor='+snapshot.next_cursor);
+  assert.equal(fresh.items[0].version,1);
+  assert.equal(fresh.items[0].order_id,oid);
+  await check(orders+'?source=manual&limit=1&cursor='+snapshot.next_cursor,undefined,400,'INVALID_CURSOR');
+  const first = await get(path+'/timeline?limit=1');
+  assert.equal(first.items[0].snapshot.title,draft.title);
+  const second = await get(path+'/timeline?limit=1&cursor='+first.next_cursor);
+  assert.equal(second.items[0].snapshot.title,edit.changes.title);
+  assert.deepEqual(await post(lookup,{scope:'order_action',order_id:oid,action_id:edit.action_id}),edited);
+  assert.deepEqual(await post(lookup,{scope:'create_order',action_id:draft.action_id}),creation);
+  await check(lookup,{scope:'order_action',action_id:edit.action_id},400,'INVALID_REQUEST');
+  await check(lookup,{scope:'publish',action_id:draft.action_id},404,'NOT_FOUND');
+  const publish = {title:'班次安排',content:'核对下一班巡检资料',owner_role:'调度组',order_id:oid,action_id:'dispatch-hint'};
+  await check(notifications,{...publish,url:'https://invalid.example'},400,'INVALID_REQUEST');
+  await check(notifications,{...publish,order_id:unknownOrder},404,'NOT_FOUND');
+  const notice = await post(notifications,publish,201);
+  assert.deepEqual(await post(notifications,publish,201),notice);
+  await check(notifications,{...publish,content:'变更'},409,'ACTION_ID_CONFLICT');
+  const url = notifications+'/'+notice.notification_id;
+  const row = await get(url);
+  assert.equal(row.order_id,oid);
+  assert.equal(row.unread,true);
+  assert.equal(row.content,publish.content);
+  assert.equal(row.current_status,'resolved');
+  assert.equal((await get(notifications+'?type=announcement&owner_role='+encodeURIComponent('调度组'))).total,1);
+  const stale = await get(notifications+'/'+creation.notification_id);
+  assert.equal(stale.current_status,'resolved');
+  assert.equal(stale.pending,false);
+  assert.equal(stale.unread,true);
+  const active = notifications+'?order_id='+supplement.order_id;
+  assert.equal((await get(active+'&pending=true')).pending_count,1);
+  await check(notifications+'?type=alarm',undefined,400,'INVALID_REQUEST');
+  await check(notifications+'?cursor=bad',undefined,400,'INVALID_CURSOR');
+  await check(notifications+'/'+unknownNotice,undefined,404,'NOT_FOUND');
+  await check(url+'?mark=read',undefined,400,'INVALID_REQUEST');
+  const read = notifications+'/read';
+  const mark = {action_id:'dispatch-read',notification_ids:[notice.notification_id,supplement.notification_id]};
+  await check(read,{...mark,notification_ids:[notice.notification_id,unknownNotice]},404,'NOT_FOUND');
+  await check(read,{...mark,notification_ids:[notice.notification_id,notice.notification_id]},400,'INVALID_REQUEST');
+  assert.equal((await get(url)).unread,true);
+  const seen = await post(read,mark);
+  assert.deepEqual(await post(read,mark),seen);
+  await check(read,{...mark,notification_ids:[notice.notification_id]},409,'ACTION_ID_CONFLICT');
+  assert.deepEqual(await post(lookup,{scope:'read',action_id:mark.action_id}),seen);
+  assert.deepEqual(await post(lookup,{scope:'publish',action_id:publish.action_id}),notice);
+  assert.equal((await get(url)).unread,false);
+  assert.equal((await get(active+'&pending=true')).pending_count,1);
+  assert.equal((await get(active+'&unread=true')).total,0);
+  assert.equal((await get(link)).version,5);
+}
+
 export async function journeys(call) {
   const get = (path, status=200, headers, options) => call('GET', path, undefined, status, headers, options);
   const post = (path, body, status=200, headers) => call('POST', path, body, status, headers);
@@ -31,6 +153,13 @@ export async function journeys(call) {
   assert.equal(capabilities.model.configured,true);
   await get('/auth/login');
   await get(missions, 403);
+  for (const path of [orders,orders+'/'+unknownOrder,orders+'/'+unknownOrder+'/timeline',
+    notifications,notifications+'/'+unknownNotice]) {
+    await reject('GET',path,undefined,403,'AUTH_REQUIRED');
+  }
+  for (const path of [orders,orders+'/'+unknownOrder+'/actions',notifications,notifications+'/read',lookup]) {
+    await reject('POST',path,{},403,'AUTH_REQUIRED');
+  }
   // A protected lookup cannot disclose resource existence to an anonymous seat.
   for (const path of [sessions,missing, ...['stream','messages','report','spatial','spatial/grid'].map(s=>missing+'/'+s),
     missions+'/catalog', missions+'/follow-ups',knowledge+'/documents',knowledge+'/lessons',
@@ -40,6 +169,10 @@ export async function journeys(call) {
   await post('/auth/login', new URLSearchParams({password:'wrong'}), 403);
   await post('/auth/login', new URLSearchParams({password:'roadwatch-mock-only'}), 403, {origin:null});
   await post('/auth/login?next=missions', new URLSearchParams({password:'roadwatch-mock-only'}), 303);
+  for (const path of [orders,notifications]) {
+    await reject('GET',path,undefined,403,'ORIGIN_REJECTED',{origin:'https://invalid.example'});
+    await reject('POST',path,{},403,'ORIGIN_REJECTED',{origin:'https://invalid.example'});
+  }
   for (const path of ['/api/ready','/api/runtime/status']) {
     await get(path,403,{cookie:'rw_session=expired'});
     await get(path,403,{origin:'https://invalid.example'});
@@ -164,8 +297,21 @@ export async function journeys(call) {
     }
     if (action==='approve') {
       await reject('POST',session+'/actions',{...body,expected_version:p.expected_version+1},409,'STALE_ACTION_CONTEXT');
+      const path = orders+'/'+p.work_order_id+'/actions';
+      await reject('POST',path,{...body,work_order_id:unknownOrder},400,'INVALID_REQUEST');
+      await reject('POST',path,{...body,expected_version:p.expected_version+1},409,'STALE_ACTION_CONTEXT');
+      assert.equal((await post(path,body,202)).session_id,session_id);
+      await reject('POST',path,{...body,evidence_refs:[]},409,'ACTION_ID_CONFLICT');
+    } else if (action==='supply_photo') {
+      const found = await get(orders+'?incident_id='+event.id);
+      assert.equal(found.total,0);
+      assert.equal(found.locator.state,'waiting_evidence');
+      assert.equal((await get(notifications+'?type=evidence&pending=true')).items[0].session_id,session_id);
+    } else if (action==='feedback') {
+      await reject('POST',orders+'/'+p.work_order_id+'/actions',{...body,evidence_refs:[]},400,'INVALID_EVIDENCE');
     }
     await post(session+'/actions',body,202);
+    if (action==='acknowledge') await post(orders+'/'+p.work_order_id+'/actions',body,202);
     if (action==='approve') {
       await reject('POST',session+'/actions',{...body,note:'不同决定'},409,'ACTION_ID_CONFLICT');
       await reject('POST',session+'/actions',{...body,action_id:'other-seat'},409,'STALE_ACTION_CONTEXT');
@@ -176,6 +322,7 @@ export async function journeys(call) {
   assert.equal(view.report_id,done.report_id);
   assert.equal(view.lesson_id,done.lesson_id);
   assert.equal(view.work_order.accepted,true);
+  await officeJourney(get,post,reject,session_id,event.id);
   assert.equal(view.assessment.decision,'plan');
   assert.equal(view.pending_action,null);
   assert.equal(view.next_step.owner,'none');
@@ -262,6 +409,12 @@ export async function journeys(call) {
       await post(path+'/actions',{...input,note:'不同操作'},409);
     }
     const review = await wait(s=>s.status==='needs_review',path);
+    const current = await get(orders+'?mission_id='+receipt.mission_id);
+    assert.deepEqual(current.items.map(i=>i.order_id),[review.work_order.order_id]);
+    const reviews = await get(notifications+'?type=review&pending=true&mission_id='+receipt.mission_id);
+    assert.equal(reviews.pending_count,1);
+    assert.equal(reviews.items[0].session_id,created.session_id);
+    assert.equal((await get(orders+'/'+review.work_order.order_id)).pending,false);
     assert.deepEqual(review.pending_action.actions,['record_review']);
     assert.equal(review.work_order.status,decision==='reject'?'rejected':'needs_review');
     assert.deepEqual(review.work_order.receipts.map(item=>item.action),gates);

@@ -22,6 +22,7 @@ def sample_branches():
     result['getReadiness']['503'] = ['LIVE_DISABLED', 'SERVICE_UNAVAILABLE']
     result['listDevices']['503'] = ['STORAGE_UNAVAILABLE']
     result['actOnDeviceOperation']['503'] = ['WRITE_RESULT_UNKNOWN']
+    result.update(deepcopy(check.DISPATCH_BRANCHES))
     return result
 
 
@@ -111,7 +112,7 @@ def sample_qol():
     data = dict(mode='--mock', sha256=sdk['sha256'], files=19,
                 completed=['documents', 'ide', 'diagnostics', 'manual', 'mock', 'mock-session',
                            'launch', 'delivery', 'guards'])
-    data['documents'] = dict(guides=8, mapped=sorted(check.sdk.OPERATIONS), original=48)
+    data['documents'] = dict(guides=8, mapped=sorted(check.sdk.OPERATIONS), original=58)
     data['ide'] = dict(typescript='5.9.3', negatives=24, browserEntry='浏览器同源', nodeEntry='Node 服务端',
                        browser=dict(method='overview', completions=['overview'], hover='会话概览'),
                        node=dict(method='ready', completions=['ready'], hover='接单'))
@@ -205,7 +206,7 @@ class Sample(unittest.TestCase):
         valid = dict(revision='a'*64, dirty=False, status='passed', build_digest='b'*64,
                      checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
                              for c in checks])
-        valid['checks'][0]['completion'] = dict(mock=62, branches=sample_branches(), node=dict(
+        valid['checks'][0]['completion'] = dict(mock=72, branches=sample_branches(), node=dict(
             tests=88, passed=88, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
@@ -318,7 +319,7 @@ class Sample(unittest.TestCase):
                                                         expected_failures=0, unexpected_successes=0)),
             (check.MOCK, 'node', dict(tests=88, passed=88, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
-            evidence = {language: counts, 'mock': 62, 'branches': sample_branches()}
+            evidence = {language: counts, 'mock': 72, 'branches': sample_branches()}
             check.validate_completion(command, evidence)
             previous = dict(total=374, executed=374) if language == 'python' else dict(tests=83, passed=83)
             with patch.dict(counts, previous), self.assertRaises(ValueError):
@@ -327,7 +328,7 @@ class Sample(unittest.TestCase):
                 with patch.dict(counts, {key: 1}), self.assertRaises(ValueError):
                     check.validate_completion(command, evidence)
             with self.assertRaises(ValueError):
-                check.validate_completion(command, {language: dict.fromkeys(counts, 0), 'mock': 62})
+                check.validate_completion(command, {language: dict.fromkeys(counts, 0), 'mock': 72})
 
     def test_sdk_gate_rejects_skips_missing_build_and_unverified_consumers(self):
         valid = sample_sdk()
@@ -475,10 +476,10 @@ class Sample(unittest.TestCase):
 
     def test_exact_http_counts(self):
         for command, key in ((check.MOCK_CONTRACTS, 'mock'), (check.CONTRACTS, 'proxy')):
-            check.validate_completion(command, {key: 62, 'branches': sample_branches()})
+            check.validate_completion(command, {key: 72, 'branches': sample_branches()})
             with self.assertRaises(ValueError):
                 check.validate_completion(command, {})
-            for count in (55, 58, 61, 63, '62', 62.0, True, None):
+            for count in (55, 58, 61, 62, 63, 71, 73, '72', 72.0, True, None):
                 with self.assertRaises(ValueError):
                     check.validate_completion(command, {key: count, 'branches': sample_branches()})
 
@@ -497,9 +498,40 @@ class Sample(unittest.TestCase):
                 branches = sample_branches()
                 change(branches)
                 with self.assertRaises(ValueError):
-                    check.validate_completion(command, {key: 62, 'branches': branches})
+                    check.validate_completion(command, {key: 72, 'branches': branches})
             with self.assertRaises(ValueError):
-                check.validate_completion(command, {key: 62})
+                check.validate_completion(command, {key: 72})
+
+    def test_dispatch_dual_provider_gate(self):
+        for command, key in ((check.MOCK_CONTRACTS, 'mock'), (check.CONTRACTS, 'proxy')):
+            complete = sample_branches()
+            for name, expected in check.DISPATCH_BRANCHES.items():
+                missing = deepcopy(complete)
+                missing.pop(name)
+                with self.subTest(key=key, missing=name), self.assertRaises(ValueError):
+                    check.validate_completion(command, {key: 72, 'branches': missing})
+                for status, reasons in expected.items():
+                    for reason in reasons:
+                        missing = deepcopy(complete)
+                        missing[name][status].remove(reason)
+                        if not missing[name][status]:
+                            del missing[name][status]
+                        with self.subTest(key=key, name=name, status=status, reason=reason), self.assertRaises(ValueError):
+                            check.validate_completion(command, {key: 72, 'branches': missing})
+            # Keep all new rows and enough overall statuses. Remove just one
+            # required legacy status below the original provider-specific floor.
+            legacy = {k:v for k,v in complete.items() if k not in check.DISPATCH_BRANCHES}
+            floor = 305 if key == 'proxy' else 269
+            for op, statuses in legacy.items():
+                if op in ('postLogin','postSwarmAction','getReadiness','listDevices','actOnDeviceOperation'):
+                    continue
+                for status in list(statuses):
+                    if int(status) >= 400 and sum(map(len, legacy.values())) >= floor:
+                        statuses.pop(status)
+            self.assertEqual(sum(map(len, legacy.values())), floor-1)
+            self.assertGreater(sum(map(len, complete.values())), floor)
+            with self.assertRaisesRegex(ValueError, 'Incomplete HTTP status coverage'):
+                check.validate_completion(command, {key: 72, 'branches': complete})
 
     def test_absent_completion_despite_zero_exit(self):
         with patch.object(check.subprocess, 'call', return_value=0):
@@ -514,7 +546,7 @@ class Sample(unittest.TestCase):
                 check.validate_completion(command, partial)
 
     def test_joint_browser_completion(self):
-        names = ['swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop', 'external_dashboard']
+        names = ['swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop', 'external_dashboard', 'work_orders']
         suites = [f'tests/{name}_browser.cjs' for name in names]
         check.validate_completion(check.BROWSER, dict(browser=suites))
         for missing in suites:

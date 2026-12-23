@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {check, directLoopback, integer, readBody, reject, RequestError, sameOrigin, send, trace, validOrigin} from './mock-http.mjs';
 import {makeDevices} from './mock-devices.mjs';
+import {makeDispatch} from './mock-dispatch.mjs';
 import {makeEvidence} from './mock-evidence.mjs';
 import {makeKnowledge} from './mock-knowledge.mjs';
 import {makeMissions} from './mock-missions.mjs';
@@ -47,6 +48,7 @@ export function createMock({log = console.error, operatorToken, readinessFault, 
   const swarm = makeSwarm(evidence, missions, knowledge, makeId, stamp, {interruptStreams, failFirstSession, now, readinessFault});
   const replay = spatial();
   missions.setSessionLookup(swarm.getSession);
+  const dispatch = makeDispatch({swarm, missions, evidence, makeId, stamp, now, readinessFault});
 
   const denial = req => {
     if (!sameOrigin(req)) return 'ORIGIN_REJECTED';
@@ -118,6 +120,10 @@ export function createMock({log = console.error, operatorToken, readinessFault, 
       swarm: {live_enabled: readinessFault !== 'LIVE_DISABLED', replay_enabled: true, default_mode: 'replay'}, model: {configured: true},
       rag: {configured: true}, robot: {enabled: true}, authentication: {mode: operatorToken !== undefined ? 'token' : requireSession ? 'session' : 'local_trusted'}});
     if (get && ['/api/spatial/replay', '/api/spatial/replay/grid'].includes(path)) return serveSpatial(res, url, replay);
+    if (/^\/api\/(?:work-orders|notifications|dispatch)(?:\/|$)/.test(path)) {
+      check(hasAuthorization(), '当前操作需要认证', 403, res.denial);
+      return dispatch(req, res, url);
+    }
     if (path.startsWith('/api/knowledge/')) {
       check(hasAuthorization(), '维护知识需要操作席认证', 403, res.denial);
       return knowledge.handle(req, res, url);

@@ -98,7 +98,7 @@ function evidenceFor(s, assessment) {
     truncated:all.length>64 || documents.size>16 || gaps.size>16};
 }
 
-function overview(s, as_of) {
+export function overview(s, as_of) {
   const {session_id,incident_id,mission_binding,status,report_id,lesson_id} = s;
   const p = s.pending_action;
   const pending_action = p && {interrupt_id:p.interrupt_id,actions:p.actions,

@@ -1,6 +1,7 @@
 """Run focused or combined offline RoadWatch checks from the current worktree."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 import re
@@ -21,12 +22,13 @@ MODULES = ('frontend', 'agent', 'evidence', 'spatial', 'knowledge', 'missions')
 INTEGRATED_BROWSER_SUITES = [
     'tests/swarm_browser.cjs', 'tests/swarm_live_browser.cjs', 'tests/robot_camera_browser.cjs',
     'tests/missions_browser.cjs', 'tests/development_browser.cjs', 'tests/closed_loop_browser.cjs',
-    'tests/external_dashboard_browser.cjs',
+    'tests/external_dashboard_browser.cjs', 'tests/work_orders_browser.cjs',
 ]
 PYTHON_TESTS = {
     'agent': ('test_incident_agents', 'test_provider_evaluation', 'test_swarm_api',
               'test_swarm_branches', 'test_swarm_graph', 'test_swarm_model_provider',
-              'test_swarm_recovery', 'test_swarm_runtime', 'test_swarm_tools', 'test_agent_team'),
+              'test_swarm_recovery', 'test_swarm_runtime', 'test_swarm_tools', 'test_agent_team',
+              'test_work_orders', 'test_work_orders_live'),
     'evidence': ('test_evidence', 'test_robot_gateway'),
     'spatial': ('test_sensor_runtime', 'test_sensors', 'test_spatial', 'test_spatial_runtime'),
     'knowledge': ('test_knowledge_governance', 'test_knowledge_runtime', 'test_knowledge_web',
@@ -170,15 +172,45 @@ def completion(command, folder):
     return evidence
 
 
+# Independent of the OpenAPI generator and of the observed provider traces.
+# Every dispatch operation must pass both its success cases and its own rejection cases.
+DISPATCH_BRANCHES = {
+    'listWorkOrders': {'200': ['OK'], '400': ['INVALID_REQUEST', 'INVALID_CURSOR'],
+                       '403': ['AUTH_REQUIRED', 'ORIGIN_REJECTED'], '404': ['NOT_FOUND']},
+    'createWorkOrder': {'201': ['OK'], '400': ['INVALID_REQUEST'], '403': ['AUTH_REQUIRED', 'ORIGIN_REJECTED'],
+                        '409': ['ACTION_ID_CONFLICT']},
+    'getWorkOrder': {'200': ['OK'], '400': ['INVALID_REQUEST'], '403': ['AUTH_REQUIRED'], '404': ['NOT_FOUND']},
+    'getWorkOrderTimeline': {'200': ['OK'], '400': ['INVALID_CURSOR'], '403': ['AUTH_REQUIRED'], '404': ['NOT_FOUND']},
+    'postWorkOrderAction': {'200': ['OK'], '202': ['OK'], '400': ['INVALID_REQUEST', 'INVALID_EVIDENCE'],
+                            '403': ['AUTH_REQUIRED'], '404': ['NOT_FOUND'],
+                            '409': ['REVISION_CONFLICT', 'STATE_CONFLICT', 'STALE_ACTION_CONTEXT', 'ACTION_ID_CONFLICT']},
+    'listNotifications': {'200': ['OK'], '400': ['INVALID_REQUEST', 'INVALID_CURSOR'],
+                          '403': ['AUTH_REQUIRED', 'ORIGIN_REJECTED']},
+    'publishNotification': {'201': ['OK'], '400': ['INVALID_REQUEST'], '403': ['AUTH_REQUIRED', 'ORIGIN_REJECTED'],
+                            '404': ['NOT_FOUND'], '409': ['ACTION_ID_CONFLICT']},
+    'readNotifications': {'200': ['OK'], '400': ['INVALID_REQUEST'], '403': ['AUTH_REQUIRED'],
+                          '404': ['NOT_FOUND'], '409': ['ACTION_ID_CONFLICT']},
+    'getNotification': {'200': ['OK'], '400': ['INVALID_REQUEST'], '403': ['AUTH_REQUIRED'], '404': ['NOT_FOUND']},
+    'lookupDispatchReceipt': {'200': ['OK'], '400': ['INVALID_REQUEST'], '403': ['AUTH_REQUIRED'], '404': ['NOT_FOUND']},
+}
+
+
 def validate_http(evidence, key):
-    if type(evidence.get(key)) is not int or evidence[key] != 62:
+    if type(evidence.get(key)) is not int or evidence[key] != 72 or key not in ('mock', 'proxy'):
         raise ValueError('Incomplete HTTP contracts')
     spec = json.loads((ROOT / 'contracts/openapi.json').read_text())
+    legacy = sorted((op['operationId'], verb.upper(), path) for path, item in spec['paths'].items()
+                    for verb, op in item.items() if op['operationId'] not in DISPATCH_BRANCHES)
+    signature = sha256(json.dumps(legacy, separators=(',', ':')).encode()).hexdigest()
+    if (spec['info']['version'] != '0.11.1' or len(legacy) != 62 or len(DISPATCH_BRANCHES) != 10 or
+            signature != '930e98d2347bcaa4087a6ec75ea91343ebab70e22337d157d0b92fe9b9b68386'):
+        raise ValueError('Incompatible HTTP inventory')
     catalog = spec['x-roadwatch-recovery']
     operations = {op['operationId']: op['responses']
                   for path in spec['paths'].values() for op in path.values()}
     branches = evidence.get('branches')
-    if not isinstance(branches, dict) or len(branches) != 62 or branches.keys() != operations.keys():
+    if (not isinstance(branches, dict) or len(branches) != 72 or branches.keys() != operations.keys()
+            or not DISPATCH_BRANCHES.keys() <= branches.keys()):
         raise ValueError('Incomplete HTTP operation evidence')
     count = 0
     for name, replies in branches.items():
@@ -194,7 +226,11 @@ def validate_http(evidence, key):
                   any(not isinstance(c, str) or c not in catalog or c == 'UNCLASSIFIED_ERROR' for c in codes)
                   or len(codes) != len(set(codes))):
                 raise ValueError('Invalid HTTP error evidence')
-            count += 1
+            if name not in DISPATCH_BRANCHES:
+                count += 1
+        for status, codes in DISPATCH_BRANCHES.get(name, {}).items():
+            if set(codes).difference(replies.get(status, [])):
+                raise ValueError(f'Missing dispatch branch for {name} HTTP {status}')
     # The in-memory mock has no storage outages. Require the observed status
     # branches on each provider, including multiple reasons at a single status.
     if count < (305 if key == 'proxy' else 269):

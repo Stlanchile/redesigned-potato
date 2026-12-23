@@ -72,7 +72,7 @@ function assemble(stage, artifact) {
   const build = buildId(root, base, source);
   save(join(root, 'version.json'), {base, source, build,
     sdk:{version:'0.10.8', sha256:artifact.sha256, bytes:artifact.bytes},
-    compatibility:{app:'V0.10.8', http:'V0.10.7', sse:'v1', mapped:14, total:62}});
+    compatibility:{app:'V0.11.1', http:'V0.11.1', sse:'v1', mapped:14, native:58, total:72}});
   writeFileSync(join(root, 'SHA256SUMS'), sums(root, [...payload, 'version.json'].sort()));
   verify(root);
   const name = 'roadwatch-sdk-0.10.8-qol-' + build;

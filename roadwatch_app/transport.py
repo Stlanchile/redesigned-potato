@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from agent_runtime import overview
 from roadwatch_config import auth
+from roadwatch_work_orders import api as dispatch
 from roadwatch_devices import api as devices
 from roadwatch_missions import api as missions
 from roadwatch_rag import api as knowledge
@@ -105,6 +106,10 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, Trace
             self.serve_static(url)
 
     def feature_route(self, path):
+        if path.startswith(('/api/work-orders/', '/api/notifications/', '/api/dispatch/')) or path in (
+                '/api/work-orders', '/api/notifications'):
+            dispatch.serve(self, self.server.dispatch)
+            return True
         if self.device_route():
             devices.serve(self, self.server.devices)
             return True
@@ -278,7 +283,8 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, Trace
             return self.send_json(503, {'error': self.server.live_error},
                                   readiness_reason(self.server.readiness.initial))
         from agent_runtime.api import serve
-        return serve(self, self.server.swarm, self.server.settings['sse.heartbeat_seconds'])
+        return serve(self, self.server.swarm, self.server.settings['sse.heartbeat_seconds'],
+                     session_created=self.server.dispatch.initialize)
 
     def same_origin(self):
         origin = self.headers.get('Origin')
