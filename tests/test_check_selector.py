@@ -62,7 +62,7 @@ class CheckSelectorTests(unittest.TestCase):
         self.assertIn('test_architecture', checks[0])
 
     def test_each_integrated_browser_suite_selects_integrated_browser_checks(self):
-        suites = ('development', 'missions', 'robot_camera', 'swarm', 'swarm_live')
+        suites = ('development', 'missions', 'robot_camera', 'swarm', 'swarm_live', 'closed_loop', 'external_dashboard')
         for suite in suites:
             with self.subTest(suite=suite):
                 modules = check.select_paths([f'tests/{suite}_browser.cjs'])

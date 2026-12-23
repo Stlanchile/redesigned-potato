@@ -134,11 +134,12 @@ class Authorization(unittest.TestCase):
 
     def test_denial_discards_fragments_with_a_shared_byte_limit(self):
         from roadwatch_app.transport import Handler
-        for size, limit in [(32768, 32768), (1000000, 65536)]:
+        for size, limit in [(32768, 32768), (65536, 65536), (65537, 65536), (1000000, 65536)]:
             handler = Mock(headers={'Content-Length': str(size)})
             handler.rfile.read1.side_effect = [b'x'*2000, b'y'*(limit-2000)]
             Handler.reject_write(handler)
             self.assertEqual(handler.rfile.read1.call_args_list, [call(limit), call(limit-2000)])
+            self.assertEqual(handler.wait_for_peer_close.call_count, int(size > limit))
             self.assertTrue(handler.close_connection)
 
     def test_public_allowlist_and_files(self):

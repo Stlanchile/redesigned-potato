@@ -34,7 +34,10 @@ if __name__ == '__main__':
     server = RoadWatchServer((args.host, args.port), robot_config, settings=settings, simulate_devices=simulate)
     logging.info('profile=%s auth=%s live=%s', settings.profile, settings['security.mode'], server.live_error or 'enabled')
     signal.signal(signal.SIGTERM, stop_on_sigterm)
-    print(f'RoadWatch Demo: http://{args.host}:{server.server_port}/', flush=True)
+    if settings['server.dashboard_mode'] == 'external':
+        print(f'RoadWatch API: http://{args.host}:{server.server_port}/api/health', flush=True)
+    else:
+        print(f'RoadWatch Demo: http://{args.host}:{server.server_port}/', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

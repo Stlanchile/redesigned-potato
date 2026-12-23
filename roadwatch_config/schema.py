@@ -62,6 +62,7 @@ FIELDS = {
     "storage.swarm_dir": ("SWARM_DATA_DIR", "data/swarm"),
     "server.host": ("", "127.0.0.1"),
     "server.port": ("", 8765),
+    "server.dashboard_mode": ("", "bundled"),
     "sse.heartbeat_seconds": ("", 8),
     "logging.level": ("", "INFO"),
 }

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -133,13 +134,14 @@ class EvidenceTests(unittest.TestCase):
         with self.fixture(enabled=False) as (robot, server, _):
             self.assertEqual(self.capture(server)[2]['code'], 'disabled')
             self.assertEqual(robot.frame_requests, 0)
-        unused = MockRobot()
-        port = unused.server_port
-        unused.server_close()
-        with tempfile.TemporaryDirectory() as root:
+        # Keep the offline address reserved so the dashboard cannot bind it and answer its own probes.
+        with socket.socket() as offline, tempfile.TemporaryDirectory() as root:
+            offline.bind(('127.0.0.1', 0))
+            port = offline.getsockname()[1]
             config = RobotConfig(enabled=True, base_url=f'http://127.0.0.1:{port}',
                                  connect_timeout=0.3, read_timeout=1)
             with running(RoadWatchServer(('127.0.0.1', 0), config, root)) as server:
+                self.assertNotEqual(server.server_port, port)
                 code, _, result = self.capture(server)
                 self.assertEqual((code, result['code']), (503, 'offline'))
 

@@ -82,6 +82,7 @@ swarm_dir = "data/swarm"
 [server]
 host = "127.0.0.1"
 port = 8765
+dashboard_mode = "bundled"
 
 [sse]
 heartbeat_seconds = 8

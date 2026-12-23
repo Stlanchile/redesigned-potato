@@ -41,6 +41,9 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix packages/road
 
 ## 启动与隔离
 
+独立看板团队请先看[同源接入与回切](external-dashboard.md)。`backend --dashboard-mode external`
+只关闭旧看板托管，保留认证、API 和工作台。默认 `bundled` 继续提供旧首页。
+
 为每个工作树分配不同的端口。以下端口仅为示例。
 
 | 模式 | 命令 |
@@ -86,7 +89,7 @@ ELECTRON_ARCHIVE=/path/to/electron-v45.7.0-linux-x64.zip \
 
 ## 集成门禁与本地复验
 
-[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和六套原有 Electron 测试。前端和集成组各自重新构建并独立验证 SDK。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
+[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和七套 Electron 测试（含独立看板）。前端和集成组各自重新构建并独立验证 SDK。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
 
 `--report PATH` 输出 JSON，包含提交、工作树状态、命令、耗时（秒）、退出码、结果、执行计数、完成记录和构建摘要。报告放在工作树外。检查失败时停止，后续步骤标记为 `not_run`，SIGINT 和 SIGTERM 标记为 `cancelled`，崩溃标记为 `failed`。空套件、跳过、取消或未完整执行的回归都不能通过。只有所有必需步骤均为 `passed` 才能通过。普通本地检查允许未提交修改，评测清单保留实际 dirty 值。`--expected-revision` 要求完整 SHA-256 历史、干净工作树和指定提交。PR 使用事件合并提交。三个作业必须分别从验证后的报告导出同一预期提交，前端与集成的全新构建摘要必须一致。
 

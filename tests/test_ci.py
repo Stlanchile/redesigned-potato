@@ -206,7 +206,7 @@ class Sample(unittest.TestCase):
                      checks=[dict(command=check.label(c), status='passed', seconds=1, exit_code=0)
                              for c in checks])
         valid['checks'][0]['completion'] = dict(mock=62, branches=sample_branches(), node=dict(
-            tests=83, passed=83, skipped=0, cancelled=0, todo=0, failed=0))
+            tests=88, passed=88, skipped=0, cancelled=0, todo=0, failed=0))
         valid['checks'][1]['completion'] = {}
         valid['checks'][2]['completion'] = dict(browser=['tests/development_browser.cjs'])
         valid['checks'][3]['completion'] = dict(sdk=sample_sdk(), qol=sample_qol())
@@ -314,12 +314,15 @@ class Sample(unittest.TestCase):
 
     def test_mandatory_counts(self):
         for command, language, counts in (
-            (check.GROUPS['backend'][3], 'python', dict(total=374, executed=374, skipped=0, failures=0,
+            (check.GROUPS['backend'][3], 'python', dict(total=380, executed=380, skipped=0, failures=0,
                                                         expected_failures=0, unexpected_successes=0)),
-            (check.MOCK, 'node', dict(tests=83, passed=83, skipped=0, cancelled=0, failed=0, todo=0)),
+            (check.MOCK, 'node', dict(tests=88, passed=88, skipped=0, cancelled=0, failed=0, todo=0)),
         ):
             evidence = {language: counts, 'mock': 62, 'branches': sample_branches()}
             check.validate_completion(command, evidence)
+            previous = dict(total=374, executed=374) if language == 'python' else dict(tests=83, passed=83)
+            with patch.dict(counts, previous), self.assertRaises(ValueError):
+                check.validate_completion(command, evidence)
             for key in counts:
                 with patch.dict(counts, {key: 1}), self.assertRaises(ValueError):
                     check.validate_completion(command, evidence)
@@ -511,11 +514,14 @@ class Sample(unittest.TestCase):
                 check.validate_completion(command, partial)
 
     def test_joint_browser_completion(self):
-        names = ['swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop']
+        names = ['swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop', 'external_dashboard']
         suites = [f'tests/{name}_browser.cjs' for name in names]
         check.validate_completion(check.BROWSER, dict(browser=suites))
+        for missing in suites:
+            with self.subTest(missing=missing), self.assertRaises(ValueError):
+                check.validate_completion(check.BROWSER, dict(browser=[s for s in suites if s != missing]))
         with self.assertRaises(ValueError):
-            check.validate_completion(check.BROWSER, dict(browser=suites[:-1]))
+            check.validate_completion(check.BROWSER, dict(browser=suites[:-1] + [suites[0]]))
 
     def test_nonwriting_build_cannot_reuse_dist(self):
         dist = self.root / 'frontend/dist'
@@ -532,7 +538,7 @@ class Sample(unittest.TestCase):
         revision = 'a'*64
         rows = [dict(command=check.label(c), status='passed', seconds=1, exit_code=0, completion={})
                 for c in check.GROUPS['backend']]
-        rows[3]['completion'] = dict(python=dict(total=374, executed=374, skipped=0, failures=0,
+        rows[3]['completion'] = dict(python=dict(total=380, executed=380, skipped=0, failures=0,
                                                  expected_failures=0, unexpected_successes=0))
         rows[4]['completion'] = dict(cases=196, citations=79, invalid=0)
         rows[5]['completion'] = dict(recovery=list(verification.RECOVERY.values()))

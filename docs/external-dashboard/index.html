@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>巡检演练 · 路域智巡</title>
+  <link rel="stylesheet" href="/dashboard-assets/app.css">
+  <script type="module" src="/dashboard-assets/app.mjs"></script>
+</head>
+<body>
+  <header>
+    <strong><svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+      <path d="M3 26V16a13 13 0 0 1 26 0v10M9 26l4-12m10 12-4-12M16 19v6" />
+    </svg>路域智巡</strong>
+    <nav><a href="/#/missions">任务列表</a><a href="/swarm.html?mode=replay">工作台回放 ↗</a></nav>
+  </header>
+  <main>
+    <small>独立看板 · 演练环境</small>
+    <h1 id="heading">巡检任务</h1>
+    <p id="reference"></p>
+    <p id="status" role="status">正在读取服务信息…</p>
+    <a id="login" class="button" href="/auth/login?next=missions" hidden>登录操作席</a>
+    <section id="missions" hidden>
+      <h2>新建演练</h2>
+      <form id="create">
+        <label>任务名称<input name="title" required maxlength="100" value="隧道点位巡检"></label>
+        <label>巡检目标<select name="target" required></select></label>
+        <button>创建任务</button>
+      </form>
+      <h2>任务记录</h2>
+      <ul id="list"></ul>
+    </section>
+    <section id="detail" hidden>
+      <h2 id="title"></h2>
+      <ul id="targets"></ul>
+      <a id="related"></a>
+    </section>
+    <noscript>请启用 JavaScript 后再打开此页。</noscript>
+  </main>
+</body>
+</html>
