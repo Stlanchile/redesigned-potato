@@ -14,6 +14,21 @@ from scripts import isolated_dev as dev
 
 
 class Launcher(unittest.TestCase):
+    def test_external_still_probes_public_contract_auth_and_built_workspace(self):
+        child = Mock()
+        child.poll.return_value = None
+        caps = {'profile': 'development', 'authentication': {'mode': 'session'}, 'swarm': {'live_enabled': False}}
+        with patch.object(dev, 'public_get', side_effect=[{'status': 'ok'}, caps, None, None]) as get:
+            dev.wait_http([child], 10101, 'session', dashboard_mode='external', swarm=True)
+        self.assertEqual([call.args[1] for call in get.call_args_list],
+                         ['/api/health', '/api/runtime/capabilities', '/auth/login', '/swarm.html?mode=replay'])
+        with (patch.object(dev, 'public_get', side_effect=[{'status': 'ok'}, caps]),
+              self.assertRaisesRegex(dev.LaunchError, '声明')):
+            dev.wait_http([child], 10101, 'local_trusted', dashboard_mode='external')
+        child.poll.return_value = 1
+        with self.assertRaisesRegex(dev.LaunchError, '提前退出'):
+            dev.wait_http([child], 10101, 'session', dashboard_mode='external')
+
     def test_only_public_gets_before_startup_and_no_early_announcement(self):
         calls = []
         child = Mock()

@@ -155,6 +155,8 @@ def validate(s):
             raise ValueError("Invalid " + key)
     if not s["server.host"].strip():
         raise ValueError("Invalid server.host")
+    if s["server.dashboard_mode"] not in ("bundled", "external"):
+        raise ValueError("Invalid server.dashboard_mode")
     if s["model.output_token_parameter"] not in ("max_tokens", "max_completion_tokens"):
         raise ValueError("Invalid model.output_token_parameter")
     if s["model.structured_output"] not in ("native_schema", "json_object"):

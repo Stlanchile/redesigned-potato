@@ -62,7 +62,7 @@ def clean_env(home):
     }
 
 
-def backend_env(root, state, env, mode):
+def backend_env(root, state, env, mode, dashboard_mode='bundled'):
     paths = {
         'ROADWATCH_EVIDENCE_DATA_DIR': str(local_path(state, 'evidence')),
         'ROADWATCH_RAG_DB_PATH': str(local_path(state, 'knowledge', 'knowledge.sqlite3')),
@@ -75,6 +75,7 @@ def backend_env(root, state, env, mode):
     settings = {
         'ROADWATCH_PROFILE': 'development',
         'ROADWATCH_SERVER_HOST': HOST,
+        'ROADWATCH_SERVER_DASHBOARD_MODE': dashboard_mode,
         'ROADWATCH_SECURITY_MODE': mode,
         'ROADWATCH_SECURITY_OPERATOR_TOKEN': '',
         'ROADWATCH_ROBOT_ENABLED': 'false',
@@ -195,9 +196,9 @@ def alive(children):
             raise LaunchError(f'子进程提前退出（{status}）。请核对锁定依赖、端口和本工作树的开发配置。')
 
 
-def wait_http(children, port, auth, *, mock=False, swarm=False, timeout=15):
+def wait_http(children, port, auth, *, mock=False, swarm=False, dashboard_mode='bundled', timeout=15):
     deadline = time.monotonic() + timeout
-    pages = ['/index.html']
+    pages = [] if dashboard_mode == 'external' else ['/index.html']
     if auth == 'session':
         pages.append('/auth/login')
     if swarm:
@@ -260,6 +261,7 @@ def run(args, state):
 
     dev = args.command == 'dev'
     mock = args.command == 'mock'
+    dashboard_mode = args.dashboard_mode if args.command == 'backend' else 'bundled'
     ports = [args.port, args.backend_port] if dev else [args.port]
     with ExitStack() as stack:
         lock = stack.enter_context(local_path(state, 'launch.lock').open('a'))
@@ -280,13 +282,13 @@ def run(args, state):
                 raise LaunchError('缺少 Python 依赖。请按开发指南创建本工作树的 .venv 并安装锁定依赖。')
             port = args.backend_port if dev else args.port
             command = [str(python), 'server.py', '--port', str(port)]
-            settings = backend_env(ROOT, state, env, auth)
+            settings = backend_env(ROOT, state, env, auth, dashboard_mode)
             if args.simulate_devices:
                 command.append('--simulate-devices')
                 settings['ROADWATCH_EVIDENCE_DATA_DIR'] = str(local_path(state, 'device-exercise'))
             children.append(start(stack, command, settings))
             built = (ROOT / 'frontend/dist/swarm.html').is_file()
-            pages = wait_http(children, port, auth, swarm=built and not dev)
+            pages = wait_http(children, port, auth, swarm=built and not dev, dashboard_mode=dashboard_mode)
             env['ROADWATCH_SERVER_URL'] = f'http://{HOST}:{port}'
         if mock or dev:
             script = 'dev:mock' if mock else 'dev'
@@ -297,14 +299,26 @@ def run(args, state):
 
         entry = f'http://{HOST}:{args.port}'
         alive(children)
-        if not mock:
-            print(f'RoadWatch Demo: http://{HOST}:{port}/')
-        source = 'Node Mock · 模拟身份' if mock else 'Vite 前端代理至同工作树 Python' if dev else 'Python 直连'
-        print(f'{source} · HTTP 可达 · 认证 {auth}')
-        print('页面', ' '.join(entry + path for path in pages))
-        print(f'公开 API {entry}/api/health 和 {entry}/api/runtime/capabilities')
+        if dashboard_mode == 'external':
+            print(f'Python 后端 · HTTP 可达 · 认证 {auth} · 外置看板')
+            print('后端端口不托管看板首页。')
+            if auth == 'session':
+                print('浏览器入口使用独立前端地址，请从该同源入口访问 /auth/login?next=missions。')
+            else:
+                print('local_trusted 仅限本机直连，前端代理请改用 --auth session。')
+            if built:
+                print('工作台已验证 /swarm.html?mode=replay')
+        else:
+            if not mock:
+                print(f'RoadWatch Demo: http://{HOST}:{port}/')
+            source = 'Node Mock · 模拟身份' if mock else 'Vite 前端代理至同工作树 Python' if dev else 'Python 直连'
+            print(f'{source} · HTTP 可达 · 认证 {auth}')
+            print('页面', ' '.join(entry + path for path in pages))
+        label = '后端 API' if dashboard_mode == 'external' else '公开 API'
+        print(f'{label} {entry}/api/health 和 {entry}/api/runtime/capabilities')
         if auth == 'session':
-            print(f'请在同源 /auth/login 登录，开发密码请读取 {(state / "session").relative_to(ROOT)} 第二行。')
+            login = '请在同源 /auth/login 登录，' if dashboard_mode == 'bundled' else ''
+            print(f'{login}开发密码请读取 {(state / "session").relative_to(ROOT)} 第二行。')
         if args.command == 'backend' and not built:
             print('未检测到前端构建。需要 React 工作台时先运行 npm --prefix frontend run build。')
         devices = '模拟设备' if mock or args.simulate_devices else '设备模拟关闭'
@@ -331,6 +345,8 @@ def main(*, state=None):
             scope.add_argument('--backend-port', type=port_number, required=True)
         if command == 'backend':
             scope.add_argument('--auth', choices=('session', 'local_trusted'), default='session')
+            scope.add_argument('--dashboard-mode', choices=('bundled', 'external'), default='bundled',
+                               help='是否由 Python 托管旧看板（默认 bundled，独立前端选 external）')
         if command == 'browser':
             scope.add_argument('--executable', default='chromium')
     args = parser.parse_args()

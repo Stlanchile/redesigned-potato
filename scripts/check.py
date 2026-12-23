@@ -18,10 +18,11 @@ from .verification import RECOVERY, build_digest, evaluation, git, history, iden
 from .isolated_dev import ROOT, check_checkout, clean_env, local_path
 
 MODULES = ('frontend', 'agent', 'evidence', 'spatial', 'knowledge', 'missions')
-INTEGRATED_BROWSER_SUITES = {
-    'tests/development_browser.cjs', 'tests/missions_browser.cjs', 'tests/robot_camera_browser.cjs',
-    'tests/closed_loop_browser.cjs', 'tests/swarm_browser.cjs', 'tests/swarm_live_browser.cjs',
-}
+INTEGRATED_BROWSER_SUITES = [
+    'tests/swarm_browser.cjs', 'tests/swarm_live_browser.cjs', 'tests/robot_camera_browser.cjs',
+    'tests/missions_browser.cjs', 'tests/development_browser.cjs', 'tests/closed_loop_browser.cjs',
+    'tests/external_dashboard_browser.cjs',
+]
 PYTHON_TESTS = {
     'agent': ('test_incident_agents', 'test_provider_evaluation', 'test_swarm_api',
               'test_swarm_branches', 'test_swarm_graph', 'test_swarm_model_provider',
@@ -214,17 +215,16 @@ def validate_completion(command, evidence):
     if command in sdk.COMMANDS:
         sdk.validate(command, evidence.get('sdk', {}), evidence.get('qol', {}))
     if command[1:3] == ['-m', 'scripts.python_tests']:
-        test_count(evidence.get('python', {}), 'python', 374 if 'discover' in command else 1)
+        test_count(evidence.get('python', {}), 'python', 380 if 'discover' in command else 1)
     if command == MOCK:
-        test_count(evidence.get('node', {}), 'node', 83)
+        test_count(evidence.get('node', {}), 'node', 88)
     if command in (MOCK, MOCK_CONTRACTS, CONTRACTS):
         validate_http(evidence, 'proxy' if command == CONTRACTS else 'mock')
     if command == RECOVER and evidence.get('recovery') != list(RECOVERY.values()):
         raise ValueError('Incomplete recovery')
     if command[0] == BROWSER[0]:
-        suites = ['development'] if 'mock' in command else [
-            'swarm', 'swarm_live', 'robot_camera', 'missions', 'development', 'closed_loop']
-        if evidence.get('browser') != [f'tests/{name}_browser.cjs' for name in suites]:
+        suites = ['tests/development_browser.cjs'] if 'mock' in command else INTEGRATED_BROWSER_SUITES
+        if evidence.get('browser') != suites:
             raise ValueError('Incomplete Electron suites')
     if command[1:3] == ['-m', 'roadwatch_evaluation']:
         minimum = 196 if command[-1] == 'all' else 1

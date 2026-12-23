@@ -64,11 +64,14 @@
 | storage.swarm_dir | ROADWATCH_STORAGE_SWARM_DIR | SWARM_DATA_DIR | `"data/swarm"` | 否 |
 | server.host | ROADWATCH_SERVER_HOST | — | `"127.0.0.1"` | 否 |
 | server.port | ROADWATCH_SERVER_PORT | — | `8765` | 否 |
+| server.dashboard_mode | ROADWATCH_SERVER_DASHBOARD_MODE | — | `"bundled"` | 否 |
 | sse.heartbeat_seconds | ROADWATCH_SSE_HEARTBEAT_SECONDS | — | `8` | 否 |
 | logging.level | ROADWATCH_LOGGING_LEVEL | — | `"INFO"` | 否 |
 | evidence.max_image_bytes | ROADWATCH_EVIDENCE_MAX_IMAGE_BYTES | — | 33554432 | 否 |
 
 ## 读取规则
+
+旧看板托管模式为 `bundled` 或 `external`。切换时重启服务，参见[独立看板接入与回切](external-dashboard.md)。
 
 要求 Python 3.11+。从包所在的仓库根目录读取 config/defaults.toml、config/<profile>.toml 和 .env，所有业务数据路径相对于该根目录。production 缺少私有文件时使用 production.example.toml。ROADWATCH_PROFILE 来自进程或 .env，默认 development。
 

@@ -1,84 +1,83 @@
-# Allowlisted dashboard assets and production React fallback.
+"""Serve only named dashboard assets and Swarm's production build or classic fallback."""
 import re
 from pathlib import Path
 
-INDEX = Path(__file__).resolve().parents[1] / 'index.html'
-SWARM_DIST = INDEX.parent / 'frontend' / 'dist'
-SWARM_ASSET = re.compile(r'/swarm-assets/([A-Za-z0-9_-]+\.(js|css))\Z')
-EVIDENCE_DIR = INDEX.parent / 'assets' / 'demo-evidence'
-EVIDENCE_ROUTES = {
-    f'/assets/demo-evidence/{name}': (EVIDENCE_DIR / name, mime)
-    for name, mime in (
-        ('construction-views.png', 'image/png'),
-        ('construction-portal.jpg', 'image/jpeg'),
-        ('construction-seep.jpg', 'image/jpeg'),
-        ('construction-gas.jpg', 'image/jpeg'),
-        ('construction-oxygen.jpg', 'image/jpeg'),
-        ('construction-inrush.jpg', 'image/jpeg'),
-        ('construction-collapse.jpg', 'image/jpeg'),
-        ('construction-ventilation.jpg', 'image/jpeg'),
-        ('construction-access.jpg', 'image/jpeg'),
-        ('jikeng-views.png', 'image/png'),
-        ('jikeng-standby.jpg', 'image/jpeg'),
-        ('jikeng-ignition.jpg', 'image/jpeg'),
-        ('jikeng-closure.jpg', 'image/jpeg'),
-        ('jikeng-smoke.jpg', 'image/jpeg'),
-        ('jikeng-passage.jpg', 'image/jpeg'),
-        ('jikeng-guidance.jpg', 'image/jpeg'),
-        ('jikeng-inspection.jpg', 'image/jpeg'),
-        ('jikeng-reopen.jpg', 'image/jpeg'),
-        ('lighting-a04-fault.jpg', 'image/jpeg'),
-        ('cabinet-before.jpg', 'image/jpeg'),
-        ('cabinet-after.jpg', 'image/jpeg'),
-    )
+ROOT = Path(__file__).resolve().parents[1]
+SWARM_DIST = ROOT / 'frontend' / 'dist'
+SWARM_ASSET = re.compile(r'/swarm-assets/([A-Za-z0-9_-]+\.(?:js|css))')
+MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.jpg': 'image/jpeg',
+    '.png': 'image/png',
 }
-EVIDENCE_ROUTES['/assets/demo-evidence/spatial-grate.jpg'] = (
-    INDEX.parent / 'roadwatch_evaluation' / 'fixtures' / 'grate.jpg', 'image/jpeg'
-)
-ASSET_DIR = INDEX.parent / 'assets'
-for name in ('mission-player.js', 'dispatch-studio.js', 'patrol-photos.js', 'patrol-film.js',
-             'mission-player.css', 'dispatch-studio.css', 'robot-camera.js', 'robot-camera.css',
-             'inspection-evidence.js', 'inspection-evidence.css', 'knowledge-rag.js', 'knowledge-rag.css',
-             'inspection-missions.js', 'inspection-missions.css', 'swarm.js', 'swarm-replay.js', 'swarm.css'):
-    mime = 'text/css' if name.endswith('.css') else 'text/javascript'
-    EVIDENCE_ROUTES['/assets/' + name] = (ASSET_DIR / name, mime + '; charset=utf-8')
-for photo in EVIDENCE_DIR.glob('*.jpg'):
-    EVIDENCE_ROUTES['/assets/demo-evidence/' + photo.name] = (photo, 'image/jpeg')
+
+
+def assets(files, photos):
+    return {
+        **{'/assets/' + name: ROOT / 'assets' / name for name in files},
+        **{'/assets/demo-evidence/' + name: ROOT / 'assets/demo-evidence' / name for name in photos},
+    }
+
+
+SHARED = assets((
+    'swarm.js', 'swarm.css', 'swarm-replay.js', 'robot-camera.js', 'robot-camera.css',
+    'inspection-evidence.js', 'inspection-evidence.css',
+), (
+    'cabinet-before.jpg', 'cabinet-after.jpg', 'patrol-jk-launch.jpg',
+))
+SHARED['/assets/demo-evidence/spatial-grate.jpg'] = ROOT / 'roadwatch_evaluation' / 'fixtures' / 'grate.jpg'
+
+# Never discover files by glob: new demo photos do not become public automatically.
+DASHBOARD = assets((
+    'mission-player.js', 'mission-player.css', 'dispatch-studio.js', 'dispatch-studio.css',
+    'patrol-photos.js', 'patrol-film.js', 'knowledge-rag.js', 'knowledge-rag.css',
+    'inspection-missions.js', 'inspection-missions.css',
+), (
+    'construction-views.png', 'construction-portal.jpg', 'construction-seep.jpg', 'construction-gas.jpg',
+    'construction-oxygen.jpg', 'construction-inrush.jpg', 'construction-collapse.jpg',
+    'construction-ventilation.jpg', 'construction-access.jpg',
+    'jikeng-views.png', 'jikeng-standby.jpg', 'jikeng-ignition.jpg', 'jikeng-closure.jpg',
+    'jikeng-smoke.jpg', 'jikeng-passage.jpg', 'jikeng-guidance.jpg', 'jikeng-inspection.jpg',
+    'jikeng-reopen.jpg', 'lighting-a04-fault.jpg', 'crack-after.jpg', 'crack-before.jpg',
+    'water-after.jpg', 'water-before.jpg', 'patrol-jk-cabinet.jpg', 'patrol-jk-cargo.jpg',
+    'patrol-jk-hardware.jpg', 'patrol-jk-receiver.jpg', 'patrol-jk-smokeline.jpg',
+    'patrol-jk-soot.jpg', 'patrol-jk-valve.jpg', 'patrol-of-ir.jpg', 'patrol-of-lidar.jpg',
+    'patrol-of-ramp.jpg', 'patrol-of-sample.jpg', 'patrol-of-thermal.jpg', 'patrol-of-upload.jpg',
+))
+DASHBOARD['/'] = DASHBOARD['/index.html'] = ROOT / 'index.html'
 
 
 class StaticRoutes:
     def serve_static(self, url):
         path = url.path
-        if path in ('/', '/index.html'):
-            self.send_bytes(200, INDEX.read_bytes(), 'text/html; charset=utf-8')
-        elif path == '/swarm.html':
-            if not url.query and self.server.settings['swarm.default_mode'] == 'live':
+        settings = self.server.settings
+        if path == '/swarm.html':
+            if not url.query and settings['swarm.default_mode'] == 'live':
                 self.send_response(302)
                 self.send_header('Location', '/swarm.html?mode=live')
                 self.send_header('Cache-Control', 'no-store')
                 self.end_headers()
                 return
-            try:
-                page = (SWARM_DIST / 'swarm.html').read_bytes()
-            except FileNotFoundError:
-                page = INDEX.with_name('swarm.html').read_bytes()
-            self.send_bytes(200, page, 'text/html; charset=utf-8')
-        elif asset := SWARM_ASSET.fullmatch(path):
-            file = SWARM_DIST / 'swarm-assets' / asset[1]
-            mime = 'text/css' if asset[2] == 'css' else 'text/javascript'
-            try:
-                content = file.read_bytes()
-            except FileNotFoundError:
-                self.send_json(404, {'error': 'asset not found'}, 'NOT_FOUND')
-            else:
-                self.send_bytes(200, content, mime + '; charset=utf-8')
-        elif path in EVIDENCE_ROUTES:
-            file, mime = EVIDENCE_ROUTES[path]
-            try:
-                content = file.read_bytes()
-            except FileNotFoundError:
-                self.send_json(404, {'error': 'asset not found'}, 'NOT_FOUND')
-            else:
-                self.send_bytes(200, content, mime)
-        else:
-            self.send_json(404, {'error': 'not found'}, 'NOT_FOUND')
+            return self.serve_file(SWARM_DIST / 'swarm.html', fallback=ROOT / 'swarm.html')
+        if asset := SWARM_ASSET.fullmatch(path):
+            return self.serve_file(SWARM_DIST / 'swarm-assets' / asset[1])
+        file = SHARED.get(path)
+        if file is None and settings['server.dashboard_mode'] == 'bundled':
+            file = DASHBOARD.get(path)
+        if file is None:
+            return self.send_json(404, {'error': 'not found'}, 'NOT_FOUND')
+        return self.serve_file(file)
+
+    def serve_file(self, file, *, fallback=None):
+        try:
+            # A build link must not turn a public asset name into a private file.
+            if file.resolve(strict=True) != file or not file.is_file():
+                raise OSError
+            content = file.read_bytes()
+        except (OSError, RuntimeError) as error:
+            if fallback is not None and isinstance(error, FileNotFoundError):
+                return self.serve_file(fallback)
+            return self.send_json(404, {'error': 'asset not found'}, 'NOT_FOUND')
+        self.send_bytes(200, content, MIME[file.suffix])

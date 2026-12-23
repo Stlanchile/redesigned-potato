@@ -1,5 +1,6 @@
 import json
 import re
+import select
 import socket
 import sqlite3
 import time
@@ -22,6 +23,7 @@ from .static import StaticRoutes
 
 TEAM = re.compile(r'/api/(?:agents(?:/status)?|swarm/sessions/(?:(.*)/)?(overview|timeline))')
 PROBES = ('/api/health', '/api/ready', '/api/runtime/status')
+DRAIN_LIMIT = 65536
 
 
 def invalid_number(_):
@@ -154,7 +156,8 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, Trace
         # A short read can leave another fragment queued and reset the response.
         try:
             self.connection.shutdown(socket.SHUT_WR)
-            remaining = min(65536, int(self.headers.get('Content-Length', '65536')))
+            length = int(self.headers.get('Content-Length', DRAIN_LIMIT))
+            remaining = min(DRAIN_LIMIT, length)
             deadline = time.monotonic() + 0.1
             while remaining > 0:
                 timeout = deadline - time.monotonic()
@@ -165,8 +168,23 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, Trace
                 if not fragment:
                     break
                 remaining -= len(fragment)
+            if length > DRAIN_LIMIT and remaining == 0:
+                self.wait_for_peer_close(deadline)
         except (OSError, ValueError):
             pass
+
+    def wait_for_peer_close(self, deadline):
+        # A close with unread bytes can reset the connection before the client
+        # sees the rejection. Give it the unused drain time, without reading more.
+        timeout = deadline - time.monotonic()
+        if timeout <= 0:
+            return
+        if hasattr(select, 'POLLRDHUP'):
+            poller = select.poll()
+            poller.register(self.connection, select.POLLRDHUP)
+            poller.poll(int(timeout * 1000))
+        else:
+            time.sleep(timeout)
 
     def do_POST(self):
         path = urlsplit(self.path).path
