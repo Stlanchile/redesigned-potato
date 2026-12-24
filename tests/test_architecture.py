@@ -15,7 +15,7 @@ from robot_gateway import RobotConfig, RobotGateway
 from server import RoadWatchServer
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'roadwatch_work_orders', 'roadwatch_devices', 'roadwatch_app', 'roadwatch_config', 'roadwatch_rag', 'roadwatch_sensors',
+PACKAGES = {'roadwatch_telemetry', 'roadwatch_work_orders', 'roadwatch_devices', 'roadwatch_app', 'roadwatch_config', 'roadwatch_rag', 'roadwatch_sensors',
             'roadwatch_spatial', 'roadwatch_missions', 'agent_runtime', 'incident_agents'}
 FILES = {'server', 'robot_gateway', 'evidence_store', 'roadwatch_time'}
 
@@ -58,6 +58,11 @@ class Architecture(unittest.TestCase):
                     self.assertNotIn(dependency, {'agent_runtime', 'roadwatch_app', 'server'}, edge)
                 if owner in {'agent_runtime', 'incident_agents'}:
                     self.assertNotEqual(dependency, 'roadwatch_devices', edge)
+                if owner == 'roadwatch_telemetry':
+                    self.assertNotIn(dependency, {'roadwatch_sensors', 'robot_gateway', 'roadwatch_devices',
+                                                  'roadwatch_work_orders', 'agent_runtime', 'incident_agents'}, edge)
+                if dependency == 'roadwatch_telemetry':
+                    self.assertIn(owner, {'roadwatch_app', 'roadwatch_telemetry'}, edge)
                 if owner == 'agent_runtime':
                     self.assertNotIn(dependency, {'server', 'roadwatch_app'}, edge)
                 if owner == 'roadwatch_rag':

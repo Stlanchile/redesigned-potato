@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
-import {build} from '../docs/external-dashboard/build.mjs';
+import {build, files} from '../docs/external-dashboard/build.mjs';
 import {listen} from '../docs/external-dashboard/proxy.mjs';
 import {readSse} from '../frontend/dev/interactions.mjs';
 
@@ -68,7 +68,7 @@ test('external proxy accepts only explicit loopback session targets without redi
     await assert.rejects(start(bad), /显式指定/);
   }
   const url = await start();
-  for (const path of ['/', '/index.html?mission=123', '/dashboard-assets/app.mjs', '/dashboard-assets/app.css']) {
+  for (const path of ['/', '/index.html?mission=123', ...files.keys()]) {
     const response = await fetch(url + path);
     assert.equal(response.status, 200);
     const file = path.startsWith('/dashboard-assets/') ? path.split('/').at(-1) : 'index.html';
@@ -77,6 +77,15 @@ test('external proxy accepts only explicit loopback session targets without redi
   for (const path of ['/assets/dispatch-studio.js', '/assets/demo-evidence/jikeng-smoke.jpg', '/.env',
     '/dashboard-assets/unknown.js', '/dashboard-assets/build.mjs', '/docs/', '/swarm-assets/d/secret.js', '/unknown']) {
     assert.equal((await fetch(url + path)).status, 404);
+  }
+});
+
+test('example nginx static allowlist covers the same browser modules as the standalone build', async () => {
+  const conf = await readFile(new URL('../docs/external-dashboard/nginx.conf',import.meta.url),'utf8');
+  const pattern = new RegExp(conf.match(/location ~ (\^\/\(index[^\s]+) \{/)[1]);
+  for (const path of files.keys()) assert(pattern.test(path),path);
+  for (const path of ['/.env','/dashboard-assets/proxy.mjs','/dashboard-assets/telemetry-fake.mjs']) {
+    assert(!pattern.test(path),path);
   }
 });
 

@@ -508,5 +508,33 @@
     "path": "/api/dispatch/receipts/lookup",
     "family": "Work orders and notifications",
     "level": "consumer"
+  },
+  {
+    "operationId": "getTelemetryLatest",
+    "method": "GET",
+    "path": "/api/telemetry/latest",
+    "family": "Robot telemetry and reviews",
+    "level": "consumer"
+  },
+  {
+    "operationId": "getTelemetryHistory",
+    "method": "GET",
+    "path": "/api/telemetry/history",
+    "family": "Robot telemetry and reviews",
+    "level": "consumer"
+  },
+  {
+    "operationId": "listTelemetryAlerts",
+    "method": "GET",
+    "path": "/api/telemetry/alerts",
+    "family": "Robot telemetry and reviews",
+    "level": "consumer"
+  },
+  {
+    "operationId": "postTelemetryReview",
+    "method": "POST",
+    "path": "/api/telemetry/alerts/{alert_id}/reviews",
+    "family": "Robot telemetry and reviews",
+    "level": "consumer"
   }
 ]

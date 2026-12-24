@@ -1,6 +1,6 @@
 # RoadWatch 轻量 SDK 快速入门
 
-`@roadwatch/sdk@0.10.8` 是 RoadWatch V0.11.1 的私有 ESM 包，适配 HTTP V0.11.1 与 SSE v1。
+`@roadwatch/sdk@0.10.8` 是 RoadWatch V0.11.2 的私有 ESM 包，适配 HTTP V0.11.2 与 SSE v1。
 对照 [版本与回退](sdk-compatibility.md) 核实 `version.json` 中的 QoL 构建标识。运行时第三方依赖为零，公开声明随包提供。
 请勿从 `dist` 深层导入。三个入口共用同一服务实例的会话，SDK 不保存业务副本。
 
@@ -23,7 +23,7 @@ node examples/dashboard.mjs
 ```
 
 [Doctor](sdk-examples/doctor.mjs) 使用有时限的六个 GET。先看公开 health、capabilities，再看操作席 ready、status、角色目录和团队状态。
-首次 403 即停止，认证不匹配不会尝试换身份。服务声明与单次读取均不能证明全部 72 项操作兼容。
+首次 403 即停止，认证不匹配不会尝试换身份。服务声明与单次读取均不能证明全部 76 项操作兼容。
 自检成功返回 0，环境、协议、网络或服务失败返回 1，预期降级返回 2，认证或来源不符返回 3，取消返回 130。
 `CHECK_FAILED` 表示检查失败。`LIVE_DISABLED` 可按服务声明使用回放。仅成功读取团队状态时判断空场。
 模型能力未知，硬件未测。遇到前后状态变化请重新核对。详见[排障说明](sdk-troubleshooting.md)。
@@ -233,7 +233,7 @@ watch(() => props.sid, (sid, _, onCleanup) => {
 `actions.inspect` 只读概览，`actions.check` 只读概览、详情和 SSE。`swarm.subscribe` 除流握手外会加载和刷新概览。
 动作结果为 `registered / stale / rejected / check_result` 的联合类型。
 
-### 仍沿用原 HTTP 的 58 项
+### 仍沿用原 HTTP 的 62 项
 
 | operationId | 方法与路径 |
 |---|---|
@@ -295,6 +295,12 @@ watch(() => props.sid, (sid, _, onCleanup) => {
 | `readNotifications` | `POST /api/notifications/read` |
 | `getNotification` | `GET /api/notifications/{notification_id}` |
 | `lookupDispatchReceipt` | `POST /api/dispatch/receipts/lookup` |
+| `getTelemetryLatest` | `GET /api/telemetry/latest` |
+| `getTelemetryHistory` | `GET /api/telemetry/history` |
+| `listTelemetryAlerts` | `GET /api/telemetry/alerts` |
+| `postTelemetryReview` | `POST /api/telemetry/alerts/{alert_id}/reviews` |
+
+遥测需操作席认证。读取最新值、按通道分页查询历史和查看复核列表均无业务写入。复核写入使用唯一 action_id 和 expected_version。若未收到响应，在原路径提交 action 为 lookup 及原 action_id 核对回执，勿换号重发。
 
 工单与消息新增的 10 项调用使用原生同源 HTTP。人工单收到 200 后按原回执核对，Swarm 的 202 只表示登记。写入响应丢失时，人工业务查询原操作回执，Swarm 查原始连续事件。
 

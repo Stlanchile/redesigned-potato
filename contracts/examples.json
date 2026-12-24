@@ -3007,5 +3007,815 @@
     "schema": "DispatchCursor",
     "valid": false,
     "value": "9007199254740993"
+  },
+  {
+    "name": "telemetry all channels",
+    "schema": "TelemetryLatest",
+    "valid": true,
+    "value": {
+      "recording": true,
+      "controls": {
+        "buzzer": true,
+        "gimbal": false,
+        "pending": false,
+        "centering": false,
+        "alarms": [
+          "smoke"
+        ],
+        "alarms_complete": true
+      },
+      "channels": {
+        "ch4": {
+          "channel": "ch4",
+          "unit": "%LEL",
+          "value": 0.0,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "%LEL",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "o2": {
+          "channel": "o2",
+          "unit": "%VOL",
+          "value": 20.9,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "%VOL",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "co": {
+          "channel": "co",
+          "unit": "ppm",
+          "value": 4.0,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "ppm",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "h2s": {
+          "channel": "h2s",
+          "unit": "ppm",
+          "value": 0.25,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "ppm",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "thermal": {
+          "channel": "thermal",
+          "unit": "°C",
+          "value": 32.5,
+          "fps": null,
+          "module_status": null,
+          "hint": false,
+          "reported_unit": null,
+          "quality": "ok",
+          "sampled_at": "2026-12-23T09:59:59.900000Z",
+          "original_time": "2026-12-23T17:59:59.900000+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.1,
+          "ttl_seconds": 5.0,
+          "available": true,
+          "age_seconds": 0.1,
+          "freshness": "fresh"
+        },
+        "rgb1": {
+          "channel": "rgb1",
+          "unit": null,
+          "value": null,
+          "fps": 9.9,
+          "module_status": null,
+          "hint": false,
+          "reported_unit": null,
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 2.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "rgb2": {
+          "channel": "rgb2",
+          "unit": null,
+          "value": null,
+          "fps": 10.1,
+          "module_status": null,
+          "hint": false,
+          "reported_unit": null,
+          "quality": "ok",
+          "sampled_at": "2026-12-23T09:59:59.950000Z",
+          "original_time": "2026-12-23T17:59:59.950000+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.05,
+          "ttl_seconds": 2.0,
+          "available": true,
+          "age_seconds": 0.05,
+          "freshness": "fresh"
+        }
+      },
+      "enabled": true,
+      "link": "connected",
+      "source": {
+        "source_id": "synthetic-station",
+        "origin": "synthetic",
+        "purpose": "exercise",
+        "generation": null,
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "target_id": null
+      },
+      "provider": "tunnel",
+      "as_of": "2026-12-23T10:00:00.000Z",
+      "last_poll": "2026-12-23T10:00:00.000Z",
+      "last_success": "2026-12-23T10:00:00.000Z"
+    }
+  },
+  {
+    "name": "telemetry image rejected",
+    "schema": "TelemetryLatest",
+    "valid": false,
+    "value": {
+      "recording": true,
+      "controls": {
+        "buzzer": true,
+        "gimbal": false,
+        "pending": false,
+        "centering": false,
+        "alarms": [
+          "smoke"
+        ],
+        "alarms_complete": true
+      },
+      "channels": {
+        "ch4": {
+          "channel": "ch4",
+          "unit": "%LEL",
+          "value": 0.0,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "%LEL",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "o2": {
+          "channel": "o2",
+          "unit": "%VOL",
+          "value": 20.9,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "%VOL",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "co": {
+          "channel": "co",
+          "unit": "ppm",
+          "value": 4.0,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "ppm",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "h2s": {
+          "channel": "h2s",
+          "unit": "ppm",
+          "value": 0.25,
+          "fps": null,
+          "module_status": "normal",
+          "hint": false,
+          "reported_unit": "ppm",
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 15.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "thermal": {
+          "channel": "thermal",
+          "unit": "°C",
+          "value": 32.5,
+          "fps": null,
+          "module_status": null,
+          "hint": false,
+          "reported_unit": null,
+          "quality": "ok",
+          "sampled_at": "2026-12-23T09:59:59.900000Z",
+          "original_time": "2026-12-23T17:59:59.900000+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.1,
+          "ttl_seconds": 5.0,
+          "available": true,
+          "age_seconds": 0.1,
+          "freshness": "fresh"
+        },
+        "rgb1": {
+          "channel": "rgb1",
+          "unit": null,
+          "value": null,
+          "fps": 9.9,
+          "module_status": null,
+          "hint": false,
+          "reported_unit": null,
+          "quality": "ok",
+          "sampled_at": "2026-12-23T10:00:00.000000Z",
+          "original_time": "2026-12-23T18:00:00+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.0,
+          "ttl_seconds": 2.0,
+          "available": true,
+          "age_seconds": 0.0,
+          "freshness": "fresh"
+        },
+        "rgb2": {
+          "channel": "rgb2",
+          "unit": null,
+          "value": null,
+          "fps": 10.1,
+          "module_status": null,
+          "hint": false,
+          "reported_unit": null,
+          "quality": "ok",
+          "sampled_at": "2026-12-23T09:59:59.950000Z",
+          "original_time": "2026-12-23T17:59:59.950000+08:00",
+          "received_at": "2026-12-23T10:00:00.000000Z",
+          "lag_seconds": 0.05,
+          "ttl_seconds": 2.0,
+          "available": true,
+          "age_seconds": 0.05,
+          "freshness": "fresh"
+        }
+      },
+      "enabled": true,
+      "link": "connected",
+      "source": {
+        "source_id": "synthetic-station",
+        "origin": "synthetic",
+        "purpose": "exercise",
+        "generation": null,
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "target_id": null
+      },
+      "provider": "tunnel",
+      "as_of": "2026-12-23T10:00:00.000Z",
+      "last_poll": "2026-12-23T10:00:00.000Z",
+      "last_success": "2026-12-23T10:00:00.000Z",
+      "image": "private"
+    }
+  },
+  {
+    "name": "telemetry zero LEL",
+    "schema": "TelemetrySample",
+    "valid": true,
+    "value": {
+      "channel": "ch4",
+      "unit": "%LEL",
+      "value": 0.0,
+      "fps": null,
+      "module_status": "normal",
+      "hint": false,
+      "reported_unit": "%LEL",
+      "quality": "ok",
+      "sampled_at": "2026-12-23T10:00:00.000000Z",
+      "original_time": "2026-12-23T18:00:00+08:00",
+      "received_at": "2026-12-23T10:00:00.000000Z",
+      "lag_seconds": 0.0,
+      "ttl_seconds": 15.0
+    }
+  },
+  {
+    "name": "telemetry wrong methane unit",
+    "schema": "TelemetrySample",
+    "valid": false,
+    "value": {
+      "channel": "ch4",
+      "unit": "%VOL",
+      "value": 0.0,
+      "fps": null,
+      "module_status": "normal",
+      "hint": false,
+      "reported_unit": "%LEL",
+      "quality": "ok",
+      "sampled_at": "2026-12-23T10:00:00.000000Z",
+      "original_time": "2026-12-23T18:00:00+08:00",
+      "received_at": "2026-12-23T10:00:00.000000Z",
+      "lag_seconds": 0.0,
+      "ttl_seconds": 15.0
+    }
+  },
+  {
+    "name": "telemetry RGB without an image",
+    "schema": "TelemetryReading",
+    "valid": true,
+    "value": {
+      "channel": "rgb1",
+      "unit": null,
+      "value": null,
+      "fps": 9.9,
+      "module_status": null,
+      "hint": false,
+      "reported_unit": null,
+      "quality": "ok",
+      "sampled_at": "2026-12-23T10:00:00.000000Z",
+      "original_time": "2026-12-23T18:00:00+08:00",
+      "received_at": "2026-12-23T10:00:00.000000Z",
+      "lag_seconds": 0.0,
+      "ttl_seconds": 2.0,
+      "available": true,
+      "age_seconds": 0.0,
+      "freshness": "fresh"
+    }
+  },
+  {
+    "name": "telemetry stale hidden",
+    "schema": "TelemetryReading",
+    "valid": true,
+    "value": {
+      "channel": "co",
+      "unit": "ppm",
+      "value": null,
+      "fps": null,
+      "module_status": "normal",
+      "hint": false,
+      "reported_unit": "ppm",
+      "quality": "ok",
+      "sampled_at": "2026-12-23T10:00:00.000000Z",
+      "original_time": "2026-12-23T18:00:00+08:00",
+      "received_at": "2026-12-23T10:00:00.000000Z",
+      "lag_seconds": 0.0,
+      "ttl_seconds": 15.0,
+      "available": false,
+      "age_seconds": 20,
+      "freshness": "stale"
+    }
+  },
+  {
+    "name": "telemetry stale exposed",
+    "schema": "TelemetryReading",
+    "valid": false,
+    "value": {
+      "channel": "co",
+      "unit": "ppm",
+      "value": 4.0,
+      "fps": null,
+      "module_status": "normal",
+      "hint": false,
+      "reported_unit": "ppm",
+      "quality": "ok",
+      "sampled_at": "2026-12-23T10:00:00.000000Z",
+      "original_time": "2026-12-23T18:00:00+08:00",
+      "received_at": "2026-12-23T10:00:00.000000Z",
+      "lag_seconds": 0.0,
+      "ttl_seconds": 15.0,
+      "available": false,
+      "age_seconds": 20,
+      "freshness": "stale"
+    }
+  },
+  {
+    "name": "telemetry warming is not zero",
+    "schema": "TelemetrySample",
+    "valid": false,
+    "value": {
+      "channel": "co",
+      "unit": "ppm",
+      "value": 0,
+      "fps": null,
+      "module_status": "warming",
+      "hint": false,
+      "reported_unit": "ppm",
+      "quality": "warming",
+      "sampled_at": "2026-12-23T10:00:00.000000Z",
+      "original_time": "2026-12-23T18:00:00+08:00",
+      "received_at": "2026-12-23T10:00:00.000000Z",
+      "lag_seconds": 0.0,
+      "ttl_seconds": 15.0
+    }
+  },
+  {
+    "name": "telemetry gap",
+    "schema": "TelemetryHistory",
+    "valid": true,
+    "value": {
+      "source": {
+        "source_id": "synthetic-station",
+        "origin": "synthetic",
+        "purpose": "exercise",
+        "generation": null,
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "target_id": null
+      },
+      "channel": "co",
+      "start": "2026-12-23T09:59:00Z",
+      "end": "2026-12-23T10:00:00.000Z",
+      "next_cursor": null,
+      "items": [
+        {
+          "kind": "sample",
+          "at": "2026-12-23T10:00:00.000000Z",
+          "sample": {
+            "channel": "co",
+            "unit": "ppm",
+            "value": 4.0,
+            "fps": null,
+            "module_status": "normal",
+            "hint": false,
+            "reported_unit": "ppm",
+            "quality": "ok",
+            "sampled_at": "2026-12-23T10:00:00.000000Z",
+            "original_time": "2026-12-23T18:00:00+08:00",
+            "received_at": "2026-12-23T10:00:00.000000Z",
+            "lag_seconds": 0.0,
+            "ttl_seconds": 15.0
+          }
+        },
+        {
+          "kind": "gap",
+          "at": "2026-12-23T09:59:55Z",
+          "reason": "offline",
+          "sampled_at": null,
+          "ended_at": "2026-12-23T10:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "telemetry no RGB history",
+    "schema": "TelemetryScalarChannel",
+    "valid": false,
+    "value": "rgb1"
+  },
+  {
+    "name": "telemetry no smoke concentration",
+    "schema": "TelemetryScalarChannel",
+    "valid": false,
+    "value": "smoke"
+  },
+  {
+    "name": "telemetry requires timezone",
+    "schema": "TelemetryTime",
+    "valid": false,
+    "value": "2026-12-23T10:00:00"
+  },
+  {
+    "name": "telemetry nonmeasurement",
+    "schema": "TelemetryControls",
+    "valid": false,
+    "value": {
+      "buzzer": true,
+      "gimbal": false,
+      "pending": false,
+      "centering": false,
+      "alarms": [
+        "smoke"
+      ],
+      "alarms_complete": true,
+      "smoke_ppm": 0
+    }
+  },
+  {
+    "name": "telemetry smoke report",
+    "schema": "TelemetryAlerts",
+    "valid": true,
+    "value": {
+      "source": {
+        "source_id": "synthetic-station",
+        "origin": "synthetic",
+        "purpose": "exercise",
+        "generation": null,
+        "robot_id": "TRON1-01",
+        "mission_id": null,
+        "target_id": null
+      },
+      "pending_count": 1,
+      "items": [
+        {
+          "recording": true,
+          "buzzer": false,
+          "alert_id": "TEL-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "channel": "smoke",
+          "source": {
+            "source_id": "synthetic-station",
+            "origin": "synthetic",
+            "purpose": "exercise",
+            "generation": null,
+            "robot_id": "TRON1-01",
+            "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "target_id": "P04-SENSOR"
+          },
+          "basis": null,
+          "first_seen": "2026-12-23T10:00:00.000Z",
+          "last_seen": "2026-12-23T10:00:00.000Z",
+          "read_at": null,
+          "reviewed_at": null,
+          "association": null,
+          "changes": [
+            {
+              "recording": true,
+              "buzzer": false,
+              "at": "2026-12-23T10:00:00.000Z",
+              "action": "upstream",
+              "action_id": null,
+              "note": null,
+              "operator": null,
+              "version": 1,
+              "state": "reported",
+              "signals": [
+                "linkage"
+              ],
+              "quality": "status_only"
+            }
+          ],
+          "version": 1,
+          "state": "reported",
+          "signals": [
+            "linkage"
+          ],
+          "quality": "status_only"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "name": "telemetry no safety verdict",
+    "schema": "TelemetryAlert",
+    "valid": false,
+    "value": {
+      "recording": true,
+      "buzzer": false,
+      "alert_id": "TEL-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "channel": "smoke",
+      "source": {
+        "source_id": "synthetic-station",
+        "origin": "synthetic",
+        "purpose": "exercise",
+        "generation": null,
+        "robot_id": "TRON1-01",
+        "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_id": "P04-SENSOR"
+      },
+      "basis": null,
+      "first_seen": "2026-12-23T10:00:00.000Z",
+      "last_seen": "2026-12-23T10:00:00.000Z",
+      "read_at": null,
+      "reviewed_at": null,
+      "association": null,
+      "changes": [
+        {
+          "recording": true,
+          "buzzer": false,
+          "at": "2026-12-23T10:00:00.000Z",
+          "action": "upstream",
+          "action_id": null,
+          "note": null,
+          "operator": null,
+          "version": 1,
+          "state": "reported",
+          "signals": [
+            "linkage"
+          ],
+          "quality": "status_only"
+        }
+      ],
+      "version": 1,
+      "state": "safe",
+      "signals": [
+        "linkage"
+      ],
+      "quality": "status_only"
+    }
+  },
+  {
+    "name": "telemetry no ESP32",
+    "schema": "TelemetrySource",
+    "valid": false,
+    "value": {
+      "source_id": "synthetic-station",
+      "origin": "esp32",
+      "purpose": "exercise",
+      "generation": null,
+      "robot_id": "TRON1-01",
+      "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "target_id": "P04-SENSOR"
+    }
+  },
+  {
+    "name": "telemetry link existing",
+    "schema": "TelemetryReview",
+    "valid": true,
+    "value": {
+      "action": "link",
+      "expected_version": 1,
+      "note": "已核对演练任务、原图及点位时间",
+      "action_id": "check-01",
+      "association": {
+        "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_id": "P04-SENSOR",
+        "mode": "exercise",
+        "incident_id": "EVT-API-BBBBBBBBBBBB",
+        "observation_id": "OBS-cccccccccccccccccccccccccccccccc",
+        "evidence_id": "EV-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "observed_at": "2026-12-23T10:00:00.000Z"
+      }
+    }
+  },
+  {
+    "name": "telemetry reject supplied digest",
+    "schema": "TelemetryReview",
+    "valid": false,
+    "value": {
+      "action": "link",
+      "expected_version": 1,
+      "note": "已核对演练任务、原图及点位时间",
+      "action_id": "check-01",
+      "association": {
+        "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_id": "P04-SENSOR",
+        "mode": "exercise",
+        "incident_id": "EVT-API-BBBBBBBBBBBB",
+        "observation_id": "OBS-cccccccccccccccccccccccccccccccc",
+        "evidence_id": "EV-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "observed_at": "2026-12-23T10:00:00.000Z",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "telemetry no automatic order",
+    "schema": "TelemetryReview",
+    "valid": false,
+    "value": {
+      "action": "link",
+      "expected_version": 1,
+      "note": "已核对演练任务、原图及点位时间",
+      "action_id": "check-01",
+      "association": {
+        "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_id": "P04-SENSOR",
+        "mode": "exercise",
+        "incident_id": "EVT-API-BBBBBBBBBBBB",
+        "observation_id": "OBS-cccccccccccccccccccccccccccccccc",
+        "evidence_id": "EV-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "observed_at": "2026-12-23T10:00:00.000Z"
+      },
+      "create_order": true
+    }
+  },
+  {
+    "name": "telemetry no URL",
+    "schema": "TelemetryReview",
+    "valid": false,
+    "value": {
+      "action": "link",
+      "expected_version": 1,
+      "note": "已核对演练任务、原图及点位时间",
+      "action_id": "check-01",
+      "association": {
+        "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_id": "P04-SENSOR",
+        "mode": "exercise",
+        "incident_id": "EVT-API-BBBBBBBBBBBB",
+        "observation_id": "OBS-cccccccccccccccccccccccccccccccc",
+        "evidence_id": "EV-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "observed_at": "2026-12-23T10:00:00.000Z"
+      },
+      "url": "upstream"
+    }
+  },
+  {
+    "name": "telemetry lookup",
+    "schema": "TelemetryReview",
+    "valid": true,
+    "value": {
+      "action": "lookup",
+      "action_id": "check-01"
+    }
+  },
+  {
+    "name": "telemetry requires version",
+    "schema": "TelemetryReview",
+    "valid": false,
+    "value": {
+      "action": "review",
+      "action_id": "check-01",
+      "note": "已复核"
+    }
+  },
+  {
+    "name": "telemetry action receipt",
+    "schema": "TelemetryReceipt",
+    "valid": true,
+    "value": {
+      "alert_id": "TEL-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "association": {
+        "mission_id": "MIS-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_id": "P04-SENSOR",
+        "mode": "exercise",
+        "incident_id": "EVT-API-BBBBBBBBBBBB",
+        "observation_id": "OBS-cccccccccccccccccccccccccccccccc",
+        "evidence_id": "EV-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "observed_at": "2026-12-23T10:00:00.000Z",
+        "robot_id": "TRON1-01",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "catalog_version": "tuanshan-v1",
+        "photo_at": "2026-12-23T10:00:00.000Z",
+        "photo_clock": "received_at"
+      },
+      "change": {
+        "recording": true,
+        "buzzer": false,
+        "at": "2026-12-23T10:00:00.000Z",
+        "action": "link",
+        "action_id": "check-01",
+        "note": "已核对演练任务、原图及点位时间",
+        "operator": "部署授权操作席",
+        "version": 2,
+        "state": "reported",
+        "signals": [
+          "linkage"
+        ],
+        "quality": "status_only"
+      }
+    }
+  },
+  {
+    "name": "telemetry no device control",
+    "schema": "TelemetryReview",
+    "valid": false,
+    "value": {
+      "action": "buzzer",
+      "expected_version": 1,
+      "action_id": "check-02"
+    }
   }
 ]

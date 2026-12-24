@@ -1,10 +1,10 @@
 # RoadWatch · 路域智巡
 
-**短隧道智能巡检与联动处置中台** · 本地候选 V0.11.1 · 基于 [V0.11.0](https://github.com/Stlanchile/redesigned-potato/pull/16)
+**短隧道智能巡检与联动处置中台** · 本地候选 V0.11.2 · 基于 [V0.11.1](https://github.com/Stlanchile/redesigned-potato/pull/17)
 
 RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记录关联起来。巡检员可以从异常点位上报事件，值班人员在同一事件下核对证据、审批工单、查看现场反馈。验收后，班组可以把审核过的经验带到下一次巡检。
 
-[工单与消息中心](docs/work-orders-inbox.md) · [快速开始](#快速开始) · [演练路线](#演练路线) · [运行诊断](#运行诊断) · [接口与开发](#接口与开发) · [部署指南](docs/deployment.md)
+[实时传感与复核](docs/telemetry.md) · [工单与消息中心](docs/work-orders-inbox.md) · [快速开始](#快速开始) · [演练路线](#演练路线) · [运行诊断](#运行诊断) · [接口与开发](#接口与开发) · [部署指南](docs/deployment.md)
 
 ![RoadWatch 协同工作台，左侧显示配电柜原图和隧道点位，右侧展示智能体协同研判过程](artifacts/swarm-spatial-map/map-agent-interaction.png)
 
@@ -12,8 +12,8 @@ RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记�
 
 ## 选择联调入口
 
-应用 V0.11.1 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.1 和 SSE v1。
-[接口对照](docs/sdk-quickstart.md#接口对照)列出 SDK 封装的 14 项和仍沿用 HTTP 的 58 项。
+应用 V0.11.2 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.2 和 SSE v1。
+[接口对照](docs/sdk-quickstart.md#接口对照)列出 SDK 封装的 14 项和仍沿用 HTTP 的 62 项。
 综合态势只读团队状态。工作台按事件或证据创建或复用会话，人工确认才提交动作。助手按同一服务的 sid 只读概览。
 
 | 你手头的任务 | 第一步 |
@@ -120,7 +120,7 @@ Analysis 和 Summarize 调用配置的模型。任务登记和报告可在关闭
 
 ## 接口与开发
 
-后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.11.1 的 [OpenAPI](contracts/openapi.json) 收录 72 个 HTTP 操作。参见[第三方接入与错误恢复](docs/api-integration.md)和[契约说明](contracts/README.md)。
+后端由 Python HTTP 服务装配各业务模块，使用 SQLite 保存业务记录和会话检查点，通过 SSE 推送进度。根目录看板使用本地脚本和 Three.js，协同工作台使用 React、Vite 和 Tailwind CSS。V0.11.2 的 [OpenAPI](contracts/openapi.json) 收录 76 个 HTTP 操作。参见[第三方接入与错误恢复](docs/api-integration.md)和[契约说明](contracts/README.md)。
 
 | 开发方向 | 主要代码 | 文档 |
 | --- | --- | --- |

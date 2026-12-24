@@ -16,6 +16,24 @@ freshness_seconds = 2.0
 [sensors]
 enabled = false
 
+[telemetry]
+enabled = false
+provider = "tunnel"
+local_port = 8765
+source_id = ""
+generation = ""
+origin = "physical"
+purpose = "exercise"
+robot_id = ""
+mission_id = ""
+target_id = ""
+interval_seconds = 1.0
+timeout_seconds = 2.0
+gas_ttl = 15.0
+thermal_ttl = 5.0
+rgb_ttl = 2.0
+retention_days = 7
+
 [evidence]
 max_image_bytes = 33554432
 data_dir = "data/evidence"

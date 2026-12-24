@@ -1,13 +1,15 @@
-# RoadWatch V0.11.1 版本与回退
+# RoadWatch V0.11.2 版本与回退
 
 | 层级 | 兼容范围 |
 |---|---|
-| 应用 | V0.11.1，综合态势、智能体工作台和全局助手共用一个监听实例 |
+| 应用 | V0.11.2，综合态势、智能体工作台和全局助手共用一个监听实例 |
 | SDK | 私有 ESM 0.10.8，使用 version.json 中的 build 与 sdk.sha256 唯一识别本轮交付 |
-| HTTP | HTTP V0.11.1，72 项操作，其中 SDK 封装 14 项，保留 58 项原 HTTP 入口，见[完整清单](sdk-quickstart.md) |
+| HTTP | HTTP V0.11.2，76 项操作，其中 SDK 封装 14 项，保留 62 项原 HTTP 入口，见[完整清单](sdk-quickstart.md) |
 | 事件流 | SSE v1。连续原始序号与时间线 next_after 分开，按 bigint 或无损十进制处理 |
 | 消费 | Node 26.2.0、npm 12.0.1，浏览器需支持 Fetch、Web Streams、AbortSignal.any、Web Crypto 和 JSON.parse 数字源文本 |
 | 维护验证 | Python 3.11.16、TypeScript 5.9.3、Vite 8.4.2、Electron 45.7.0 |
+
+V0.11.2 增加 4 项遥测和复核操作，保留上一版全部 72 项定义。SDK 未添加方法。关闭采集后保留本地审计与关联。
 
 V0.11.1 增加 10 项工单与消息 HTTP 操作，原 62 项继续兼容。SDK 仍为 0.10.8，新增入口使用原生 HTTP。
 

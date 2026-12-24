@@ -6,6 +6,11 @@ export const output = resolve('data/development/dashboard');
 export const files = new Map([
   ['/index.html', 'text/html'],
   ['/dashboard-assets/app.mjs', 'text/javascript'],
+  ['/dashboard-assets/telemetry.mjs', 'text/javascript'],
+  ['/dashboard-assets/telemetry-labels.mjs', 'text/javascript'],
+  ['/dashboard-assets/telemetry-chart.mjs', 'text/javascript'],
+  ['/dashboard-assets/telemetry-reviews.mjs', 'text/javascript'],
+  ['/dashboard-assets/mission-observation.mjs', 'text/javascript'],
   ['/dashboard-assets/dispatch.mjs', 'text/javascript'],
   ['/dashboard-assets/dispatch-ui.mjs', 'text/javascript'],
   ['/dashboard-assets/dispatch-forms.mjs', 'text/javascript'],
