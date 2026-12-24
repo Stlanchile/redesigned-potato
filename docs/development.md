@@ -89,7 +89,7 @@ ELECTRON_ARCHIVE=/path/to/electron-v45.7.0-linux-x64.zip \
 
 ## 集成门禁与本地复验
 
-[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和八套 Electron 测试（含独立看板及双入口工单）。前端和集成组各自重新构建并独立验证 SDK。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
+[集成决策](adr/095-integration.md)要求面向 main 的 PR 和 main 推送运行全部三组检查。后端组不安装前端依赖，前端组只用 Python 标准库启动检查，集成组运行双端 HTTP 契约、生产构建和九套 Electron 测试（含独立看板、双入口工单与传感复核）。前端和集成组各自重新构建并独立验证 SDK。组合验证只构建一次，开发浏览器套件包含独立模拟流程。
 
 `--report PATH` 输出 JSON，包含提交、工作树状态、命令、耗时（秒）、退出码、结果、执行计数、完成记录和构建摘要。报告放在工作树外。检查失败时停止，后续步骤标记为 `not_run`，SIGINT 和 SIGTERM 标记为 `cancelled`，崩溃标记为 `failed`。空套件、跳过、取消或未完整执行的回归都不能通过。只有所有必需步骤均为 `passed` 才能通过。普通本地检查允许未提交修改，评测清单保留实际 dirty 值。`--expected-revision` 要求完整 SHA-256 历史、干净工作树和指定提交。PR 使用事件合并提交。三个作业必须分别从验证后的报告导出同一预期提交，前端与集成的全新构建摘要必须一致。
 
@@ -162,13 +162,17 @@ PYTHONPATH=.:tests .venv/bin/python tests/test_device_gateway_http.py --demo
 
 参见[运行状态与接入指南](runtime-readiness.md)，包括三种认证、现场排障、离线冒烟和性能测量。
 
+## V0.11.2 实时传感与复核
+
+[接入与复核演练](telemetry.md)使用独立回环服务、临时库和外置站点。变更涉及共享契约时运行全量检查。单跑双浏览器及复核用 `bash scripts/test-electron.sh telemetry`。
+
 ## V0.11.1 独立工单与消息中心
 
 [接入手册](work-orders-inbox.md)给出 Live 关闭、联合演练和 Node Mock 三种启动方式及专项复验命令。[ADR 0111](adr/0111-work-orders-inbox.md)说明分界、事务和锁顺序。独立页面按 `node docs/external-dashboard/build.mjs` 构建。双入口用 `scripts/test-electron.sh work-orders` 验证。升级和回退脚本仅对临时副本执行，要求完整的 Git 历史。
 
 ## V0.10.6 智能体团队与会话概览
 
-参见[接入指南](agent-team-overview.md)和[同源示例](agent-team-example.mjs)。双端旅程各校验 72 个 HTTP 操作。
+参见[接入指南](agent-team-overview.md)和[同源示例](agent-team-example.mjs)。双端旅程各校验 76 个 HTTP 操作。
 
 ## V0.10.7 请求追踪和错误恢复
 
@@ -200,8 +204,8 @@ PYTHONPATH=.:tests .venv/bin/python tests/api_errors_perf.py --output data/devel
 
 ## V0.10.8 轻量 SDK
 
-应用 V0.11.1 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.1 和 SSE v1。
-[前端接入单](sdk-delivery.md)与[完整清单](sdk-quickstart.md#接口对照)说明 14 项映射、58 项原 HTTP 操作及三个入口的共享会话。
+应用 V0.11.2 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.2 和 SSE v1。
+[前端接入单](sdk-delivery.md)与[完整清单](sdk-quickstart.md#接口对照)说明 14 项映射、62 项原 HTTP 操作及三个入口的共享会话。
 浏览器使用已登录的同源 session，Node 使用服务端 token 或独占回环直连 local_trusted。
 
 消费端请从[中文快速入门](sdk-quickstart.md)开始。包与应用分别使用锁文件，SDK 没有运行时依赖。

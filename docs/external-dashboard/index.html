@@ -13,7 +13,8 @@
       <path d="M3 26V16a13 13 0 0 1 26 0v10M9 26l4-12m10 12-4-12M16 19v6" />
     </svg>路域智巡</strong>
     <nav><a href="/#/missions">任务列表</a><a href="/#/work-orders">工单中心</a>
-      <a href="/#/notifications">消息中心</a><a href="/swarm.html?mode=replay">工作台回放 ↗</a></nav>
+      <a href="/#/notifications">消息中心</a><a href="/#/telemetry">传感复核<span id="telemetry-count"></span></a>
+      <a href="/swarm.html?mode=replay">工作台回放 ↗</a></nav>
   </header>
   <main>
     <small>独立看板 · 演练环境</small>
@@ -21,7 +22,9 @@
     <p id="reference"></p>
     <p id="status" role="status">正在读取服务信息…</p>
     <a id="login" class="button" href="/auth/login?next=missions" hidden>登录操作席</a>
+    <aside id="telemetry-preview" hidden></aside>
     <section id="dispatch" hidden></section>
+    <section id="telemetry" hidden></section>
     <section id="missions" hidden>
       <h2>新建演练</h2>
       <form id="create">

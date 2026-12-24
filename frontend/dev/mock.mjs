@@ -8,6 +8,7 @@ import {makeMissions} from './mock-missions.mjs';
 import {serveSpatial, spatial} from './mock-spatial.mjs';
 import {teamRoute} from './mock-overview.mjs';
 import {makeSwarm} from './mock-swarm.mjs';
+import {makeTelemetry} from './mock-telemetry.mjs';
 
 const password = 'roadwatch-mock-only';
 const cookieName = 'rw_session';
@@ -16,7 +17,7 @@ const loginPage = action => `<!doctype html><html lang="zh"><meta charset="utf-8
 <label>模拟操作席密码 <input name="password" type="password" required autocomplete="current-password"></label>
 <button>登录</button><p>开发模拟密码为 roadwatch-mock-only。</p></form></html>`;
 
-export function createMock({log = console.error, operatorToken, readinessFault, deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false} = {}) {
+export function createMock({log = console.error, operatorToken, readinessFault, deviceDispatch, deviceVerify, requireSession = false, now = Date.now, sessionSeconds = 3600, interruptStreams = true, failFirstSession = false, telemetryExercise = false} = {}) {
   if (!integer(sessionSeconds, 1)) throw new TypeError('sessionSeconds must be a positive integer');
   const faults = {
     LIVE_DISABLED: ['runtime', 'disabled', '使用 Replay，按需启用 Live。'],
@@ -49,6 +50,8 @@ export function createMock({log = console.error, operatorToken, readinessFault, 
   const replay = spatial();
   missions.setSessionLookup(swarm.getSession);
   const dispatch = makeDispatch({swarm, missions, evidence, makeId, stamp, now, readinessFault});
+  const telemetry = makeTelemetry({now, missions, evidence,
+    missionId:telemetryExercise ? missions.exerciseIncident(now()) : null});
 
   const denial = req => {
     if (!sameOrigin(req)) return 'ORIGIN_REJECTED';
@@ -120,6 +123,10 @@ export function createMock({log = console.error, operatorToken, readinessFault, 
       swarm: {live_enabled: readinessFault !== 'LIVE_DISABLED', replay_enabled: true, default_mode: 'replay'}, model: {configured: true},
       rag: {configured: true}, robot: {enabled: true}, authentication: {mode: operatorToken !== undefined ? 'token' : requireSession ? 'session' : 'local_trusted'}});
     if (get && ['/api/spatial/replay', '/api/spatial/replay/grid'].includes(path)) return serveSpatial(res, url, replay);
+    if (path.startsWith('/api/telemetry/')) {
+      check(hasAuthorization(), '当前操作需要认证', 403, res.denial);
+      return telemetry(req, res, url);
+    }
     if (/^\/api\/(?:work-orders|notifications|dispatch)(?:\/|$)/.test(path)) {
       check(hasAuthorization(), '当前操作需要认证', 403, res.denial);
       return dispatch(req, res, url);

@@ -44,7 +44,7 @@ export function verify(root) {
   assert.equal(version.build, buildId(root, version.base, version.source));
   const file = join(root, 'package', tarball);
   assert.deepEqual(version.sdk, {version:'0.10.8', bytes:lstatSync(file).size, sha256:hashFile(file)});
-  assert.deepEqual(version.compatibility, {app:'V0.11.1', http:'V0.11.1', sse:'v1', mapped:14, native:58, total:72});
+  assert.deepEqual(version.compatibility, {app:'V0.11.2', http:'V0.11.2', sse:'v1', mapped:14, native:62, total:76});
   return version;
 }
 

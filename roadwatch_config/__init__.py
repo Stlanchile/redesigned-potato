@@ -2,6 +2,7 @@
 
 import math
 import os
+import re
 import tomllib
 from pathlib import Path
 from types import MappingProxyType
@@ -128,6 +129,13 @@ def load(root=ROOT, environ=None, overrides=None):
 
 def validate(s):
     ranges = {
+        "telemetry.local_port": (1, 65535),
+        "telemetry.interval_seconds": (0.2, 60),
+        "telemetry.timeout_seconds": (0.1, 10),
+        "telemetry.gas_ttl": (0.2, 3600),
+        "telemetry.thermal_ttl": (0.2, 3600),
+        "telemetry.rgb_ttl": (0.2, 3600),
+        "telemetry.retention_days": (1, 365),
         "spatial.freshness_seconds": (0, 3600),
         "evidence.max_image_bytes": (1, 33554432),
         "server.port": (0, 65535),
@@ -155,6 +163,20 @@ def validate(s):
             raise ValueError("Invalid " + key)
     if not s["server.host"].strip():
         raise ValueError("Invalid server.host")
+    if s["telemetry.provider"] not in ("tunnel", "go2"):
+        raise ValueError("Invalid telemetry.provider")
+    if s["telemetry.origin"] not in ("physical", "synthetic") or s["telemetry.purpose"] not in ("exercise", "field"):
+        raise ValueError("Invalid telemetry provenance")
+    if s["telemetry.origin"] == "synthetic" and (s["telemetry.purpose"] == "field" or s.profile == "production"):
+        raise ValueError("Synthetic telemetry requires a nonproduction exercise")
+    for name in ("source_id", "generation", "robot_id", "target_id"):
+        value = s["telemetry." + name]
+        if value and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value):
+            raise ValueError("Invalid telemetry." + name)
+    if s["telemetry.mission_id"] and not re.fullmatch(r"MIS-[0-9a-f]{32}", s["telemetry.mission_id"]):
+        raise ValueError("Invalid telemetry.mission_id")
+    if s["telemetry.enabled"] and not s["telemetry.source_id"]:
+        raise ValueError("Configure telemetry.source_id")
     if s["server.dashboard_mode"] not in ("bundled", "external"):
         raise ValueError("Invalid server.dashboard_mode")
     if s["model.output_token_parameter"] not in ("max_tokens", "max_completion_tokens"):

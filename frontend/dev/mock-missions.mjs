@@ -414,6 +414,24 @@ export function makeMissions(evidence, makeId, stamp, knowledge) {
     return send(res, status, result);
   }
 
-  return {handle, binding, agentHistory, feedbackMatch, lookup:mid => missions.get(mid),
+  // An opt-in, pre-existing managed incident for the isolated contract host.
+  function exerciseIncident(now) {
+    const target_id = 'P04-SENSOR', at = new Date(now-10000).toISOString();
+    const run = (resource, body, id) => {
+      const [mission, result] = change(resource, id, body, at);
+      mission.revision++;
+      return {...result, mission_id:mission.mission_id};
+    };
+    const {mission_id:id} = run('create', {title:'传感复核演练', mode:'exercise',
+      targets:[{target_id, requirement:'演练核对'}]});
+    run('actions', {action:'activate'}, id);
+    const {evidence_id} = run('captures', {target_id}, id);
+    const {observation_id} = run('observations', {target_id, observed_at:at, result:'abnormal',
+      category:'environment_anomaly', note:'合成演练', evidence_ids:[evidence_id]}, id);
+    run('incidents', {observation_id, evidence_id}, id);
+    return id;
+  }
+
+  return {handle, binding, exerciseIncident, agentHistory, feedbackMatch, lookup:mid => missions.get(mid),
     setSessionLookup(fn) { getSession = fn; }};
 }

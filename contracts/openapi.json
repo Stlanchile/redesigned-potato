@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "RoadWatch HTTP API",
-    "version": "0.11.1",
+    "version": "0.11.2",
     "description": "Stable browser and local integration contracts for the RoadWatch modular monolith."
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -36,6 +36,9 @@
     },
     {
       "name": "Work orders and notifications"
+    },
+    {
+      "name": "Robot telemetry and reviews"
     }
   ],
   "paths": {
@@ -11197,6 +11200,723 @@
           }
         }
       }
+    },
+    "/api/telemetry/latest": {
+      "get": {
+        "operationId": "getTelemetryLatest",
+        "tags": [
+          "Robot telemetry and reviews"
+        ],
+        "summary": "Read the listener cache and channel freshness",
+        "description": "Passive read. Values and FPS are null when unavailable. A smoke entry is only an upstream signal. No camera image or connection address is returned. Top-level source never assigns a mission or point. A disabled registered source can expose the local archive read-only.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "Read the listener cache and channel freshness.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryLatest"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry/history": {
+      "get": {
+        "operationId": "getTelemetryHistory",
+        "tags": [
+          "Robot telemetry and reviews"
+        ],
+        "summary": "Read recent samples and gaps for one scalar channel",
+        "description": "Newest first. Default and maximum span 24 hours. Use identical filters for each cursor. A gap uses observed interruption times. The sample TTL is the original policy, current freshness can be stricter. No interpolation.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryScalarChannel"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryTime"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryTime"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryCursor"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "Read recent samples and gaps for one scalar channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryHistory"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry/alerts": {
+      "get": {
+        "operationId": "listTelemetryAlerts",
+        "tags": [
+          "Robot telemetry and reviews"
+        ],
+        "summary": "Read episodes, decisions and audited changes",
+        "description": "Shared pending count, independent of notifications. Supply either pending or alert_id. An alert_id pages through the change history for a single episode. Reads never mark items read.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "alert_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryAlertId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryCursor"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "responses": {
+          "200": {
+            "description": "Read episodes, decisions and audited changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryAlerts"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telemetry/alerts/{alert_id}/reviews": {
+      "post": {
+        "operationId": "postTelemetryReview",
+        "tags": [
+          "Robot telemetry and reviews"
+        ],
+        "summary": "Record a local review or look up its original receipt",
+        "description": "read marks read only, note retains the pending state, review completes manual review and link verifies and records an existing managed event. lookup reads the exact action receipt. No automatic retries, dispatch or device commands. Link requires the original time-qualified observation and assignment. With acquisition off, only prior receipts are available.",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "OperatorToken": []
+          },
+          {
+            "LocalTrustedOrigin": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TelemetryAlertId"
+            }
+          }
+        ],
+        "x-authorization": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryReview"
+              }
+            }
+          },
+          "description": "Maximum body size 8192 bytes."
+        },
+        "responses": {
+          "200": {
+            "description": "Record a local review or look up its original receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryReceipt"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request, parameters, or inconsistent identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator authorization or same-origin checks failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource is missing or inaccessible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Action ID, revision, current interruption, business fact or evidence conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body is empty or above the operation’s limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request content type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Source unavailable, read timeout, Live disabled or uncertain write outcome. Check the recovery headers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-RoadWatch-Error-Code": {
+                "$ref": "#/components/headers/RoadWatchErrorCode"
+              },
+              "X-RoadWatch-Recovery": {
+                "$ref": "#/components/headers/RoadWatchRecovery"
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11226,6 +11946,1688 @@
       }
     },
     "schemas": {
+      "TelemetryTime": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+      },
+      "TelemetrySource": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "enum": [
+              "physical",
+              "synthetic"
+            ]
+          },
+          "purpose": {
+            "enum": [
+              "exercise",
+              "field"
+            ]
+          },
+          "robot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source_id",
+          "generation",
+          "origin",
+          "purpose",
+          "robot_id",
+          "mission_id",
+          "target_id"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryAlertId": {
+        "type": "string",
+        "pattern": "^TEL-[a-f0-9]{32}$"
+      },
+      "TelemetryScalarChannel": {
+        "enum": [
+          "ch4",
+          "o2",
+          "co",
+          "h2s",
+          "thermal"
+        ]
+      },
+      "TelemetryAlarmSource": {
+        "enum": [
+          "ch4",
+          "o2",
+          "co",
+          "h2s",
+          "thermal",
+          "smoke"
+        ]
+      },
+      "TelemetryCursor": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{32}$"
+      },
+      "TelemetryQuality": {
+        "enum": [
+          "ok",
+          "module_fault",
+          "warming",
+          "unit_mismatch",
+          "null_value",
+          "invalid_value",
+          "missing",
+          "invalid_time",
+          "clock_future",
+          "out_of_order",
+          "conflict"
+        ]
+      },
+      "TelemetrySample": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/TelemetryScalarChannel"
+          },
+          "unit": {
+            "enum": [
+              "%LEL",
+              "%VOL",
+              "ppm",
+              "°C",
+              null
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "module_status": {
+            "enum": [
+              "access_fault",
+              "calibration_required",
+              "communication_fault",
+              "data_error",
+              "high_alarm",
+              "low_alarm",
+              "normal",
+              "over_range",
+              "read_error",
+              "reserved",
+              "sensor_fault",
+              "stel_alarm",
+              "timeout",
+              "twa_alarm",
+              "warming",
+              "warning",
+              "unknown",
+              null
+            ]
+          },
+          "reported_unit": {
+            "enum": [
+              "ppm",
+              "%LEL",
+              "%VOL",
+              "mg/m3",
+              "ppb",
+              null
+            ]
+          },
+          "hint": {
+            "type": "boolean"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/TelemetryQuality"
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "received_at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "lag_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ttl_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "channel",
+          "unit",
+          "value",
+          "fps",
+          "module_status",
+          "reported_unit",
+          "hint",
+          "quality",
+          "sampled_at",
+          "original_time",
+          "received_at",
+          "lag_seconds",
+          "ttl_seconds"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "ch4"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "%LEL"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "o2"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "%VOL"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "co"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "ppm"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "h2s"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "ppm"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "thermal"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "°C"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "enum": [
+                    "rgb1",
+                    "rgb2"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": null
+                },
+                "value": {
+                  "const": null
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "fps": {
+                  "const": null
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "quality": {
+                  "not": {
+                    "const": "ok"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "const": null
+                }
+              }
+            }
+          }
+        ]
+      },
+      "TelemetryReading": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "enum": [
+              "ch4",
+              "o2",
+              "co",
+              "h2s",
+              "thermal",
+              "rgb1",
+              "rgb2"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "%LEL",
+              "%VOL",
+              "ppm",
+              "°C",
+              null
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "module_status": {
+            "enum": [
+              "access_fault",
+              "calibration_required",
+              "communication_fault",
+              "data_error",
+              "high_alarm",
+              "low_alarm",
+              "normal",
+              "over_range",
+              "read_error",
+              "reserved",
+              "sensor_fault",
+              "stel_alarm",
+              "timeout",
+              "twa_alarm",
+              "warming",
+              "warning",
+              "unknown",
+              null
+            ]
+          },
+          "reported_unit": {
+            "enum": [
+              "ppm",
+              "%LEL",
+              "%VOL",
+              "mg/m3",
+              "ppb",
+              null
+            ]
+          },
+          "hint": {
+            "type": "boolean"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/TelemetryQuality"
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "received_at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "lag_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ttl_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freshness": {
+            "enum": [
+              "unknown",
+              "fresh",
+              "stale",
+              "future"
+            ]
+          }
+        },
+        "required": [
+          "channel",
+          "unit",
+          "value",
+          "fps",
+          "module_status",
+          "reported_unit",
+          "hint",
+          "quality",
+          "sampled_at",
+          "original_time",
+          "received_at",
+          "lag_seconds",
+          "ttl_seconds",
+          "available",
+          "age_seconds",
+          "freshness"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "ch4"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "%LEL"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "o2"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "%VOL"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "co"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "ppm"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "h2s"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "ppm"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "const": "thermal"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": "°C"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "channel": {
+                  "enum": [
+                    "rgb1",
+                    "rgb2"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "const": null
+                },
+                "value": {
+                  "const": null
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "fps": {
+                  "const": null
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "quality": {
+                  "not": {
+                    "const": "ok"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "const": null
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "available": {
+                  "const": false
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "const": null
+                },
+                "fps": {
+                  "const": null
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "quality": {
+                  "const": "ok"
+                },
+                "freshness": {
+                  "const": "fresh"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "TelemetryControls": {
+        "type": "object",
+        "properties": {
+          "alarms": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TelemetryAlarmSource"
+                },
+                "uniqueItems": true,
+                "maxItems": 6
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alarms_complete": {
+            "type": "boolean"
+          },
+          "buzzer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gimbal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "centering": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "alarms",
+          "alarms_complete",
+          "buzzer",
+          "gimbal",
+          "centering",
+          "pending"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryLatest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "link": {
+            "enum": [
+              "waiting",
+              "disabled",
+              "connected",
+              "offline",
+              "http_error",
+              "timeout",
+              "invalid_response",
+              "too_large",
+              "storage_error"
+            ]
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "last_poll": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_success": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetrySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "enum": [
+              "tunnel",
+              "go2",
+              "mock",
+              null
+            ]
+          },
+          "controls": {
+            "$ref": "#/components/schemas/TelemetryControls"
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channels": {
+            "type": "object",
+            "properties": {
+              "ch4": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "ch4"
+                      }
+                    }
+                  }
+                ]
+              },
+              "o2": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "o2"
+                      }
+                    }
+                  }
+                ]
+              },
+              "co": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "co"
+                      }
+                    }
+                  }
+                ]
+              },
+              "h2s": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "h2s"
+                      }
+                    }
+                  }
+                ]
+              },
+              "thermal": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "thermal"
+                      }
+                    }
+                  }
+                ]
+              },
+              "rgb1": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "rgb1"
+                      }
+                    }
+                  }
+                ]
+              },
+              "rgb2": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TelemetryReading"
+                  },
+                  {
+                    "properties": {
+                      "channel": {
+                        "const": "rgb2"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "required": [
+              "ch4",
+              "o2",
+              "co",
+              "h2s",
+              "thermal",
+              "rgb1",
+              "rgb2"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enabled",
+          "link",
+          "as_of",
+          "last_poll",
+          "last_success",
+          "source",
+          "provider",
+          "controls",
+          "recording",
+          "channels"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryGap": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "gap"
+          },
+          "at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "enum": [
+              "interrupted",
+              "stale",
+              "offline",
+              "http_error",
+              "timeout",
+              "invalid_response",
+              "too_large",
+              "storage_error",
+              "module_fault",
+              "warming",
+              "unit_mismatch",
+              "null_value",
+              "invalid_value",
+              "missing",
+              "invalid_time",
+              "clock_future",
+              "out_of_order",
+              "conflict"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "ended_at",
+          "sampled_at",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryHistory": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetrySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/TelemetryScalarChannel"
+          },
+          "start": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "end": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TelemetryGap"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "sample"
+                    },
+                    "at": {
+                      "$ref": "#/components/schemas/TelemetryTime"
+                    },
+                    "sample": {
+                      "$ref": "#/components/schemas/TelemetrySample"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "at",
+                    "sample"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "source",
+          "channel",
+          "start",
+          "end",
+          "next_cursor",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetrySelection": {
+        "type": "object",
+        "properties": {
+          "mission_id": {
+            "$ref": "#/components/schemas/MissionId"
+          },
+          "target_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "mode": {
+            "enum": [
+              "exercise",
+              "field"
+            ]
+          },
+          "incident_id": {
+            "type": "string",
+            "pattern": "^EVT-API-[0-9A-F]{12}$"
+          },
+          "observation_id": {
+            "type": "string",
+            "pattern": "^OBS-[0-9a-f]{32}$"
+          },
+          "evidence_id": {
+            "$ref": "#/components/schemas/EvidenceId"
+          },
+          "observed_at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          }
+        },
+        "required": [
+          "mission_id",
+          "target_id",
+          "mode",
+          "incident_id",
+          "observation_id",
+          "evidence_id",
+          "observed_at"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryAssociation": {
+        "type": "object",
+        "properties": {
+          "mission_id": {
+            "$ref": "#/components/schemas/MissionId"
+          },
+          "target_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "mode": {
+            "enum": [
+              "exercise",
+              "field"
+            ]
+          },
+          "incident_id": {
+            "type": "string",
+            "pattern": "^EVT-API-[0-9A-F]{12}$"
+          },
+          "observation_id": {
+            "type": "string",
+            "pattern": "^OBS-[0-9a-f]{32}$"
+          },
+          "evidence_id": {
+            "$ref": "#/components/schemas/EvidenceId"
+          },
+          "observed_at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "robot_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "catalog_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "photo_at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "photo_clock": {
+            "enum": [
+              "received_at",
+              "source_capture_time"
+            ]
+          }
+        },
+        "required": [
+          "mission_id",
+          "target_id",
+          "mode",
+          "incident_id",
+          "observation_id",
+          "evidence_id",
+          "observed_at",
+          "robot_id",
+          "sha256",
+          "catalog_version",
+          "photo_at",
+          "photo_clock"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryChange": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buzzer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "reported",
+              "unknown",
+              "cleared"
+            ]
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "module",
+                "linkage"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 2
+          },
+          "quality": {
+            "enum": [
+              "status_only",
+              "fresh",
+              "stale",
+              "future",
+              "unknown",
+              "ok",
+              "module_fault",
+              "warming",
+              "unit_mismatch",
+              "null_value",
+              "invalid_value",
+              "missing",
+              "invalid_time",
+              "clock_future",
+              "out_of_order",
+              "conflict",
+              "offline",
+              "http_error",
+              "timeout",
+              "invalid_response",
+              "too_large",
+              "storage_error"
+            ]
+          },
+          "action": {
+            "enum": [
+              "upstream",
+              "read",
+              "note",
+              "review",
+              "link"
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "action_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operator": {
+            "enum": [
+              null,
+              "部署授权操作席"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "recording",
+          "buzzer",
+          "state",
+          "signals",
+          "quality",
+          "action",
+          "at",
+          "action_id",
+          "note",
+          "operator"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryAlert": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buzzer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "reported",
+              "unknown",
+              "cleared"
+            ]
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "module",
+                "linkage"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 2
+          },
+          "quality": {
+            "enum": [
+              "status_only",
+              "fresh",
+              "stale",
+              "future",
+              "unknown",
+              "ok",
+              "module_fault",
+              "warming",
+              "unit_mismatch",
+              "null_value",
+              "invalid_value",
+              "missing",
+              "invalid_time",
+              "clock_future",
+              "out_of_order",
+              "conflict",
+              "offline",
+              "http_error",
+              "timeout",
+              "invalid_response",
+              "too_large",
+              "storage_error"
+            ]
+          },
+          "alert_id": {
+            "$ref": "#/components/schemas/TelemetryAlertId"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/TelemetryAlarmSource"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TelemetrySource"
+          },
+          "first_seen": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "last_seen": {
+            "$ref": "#/components/schemas/TelemetryTime"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "association": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryAssociation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TelemetryChange"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "version",
+          "recording",
+          "buzzer",
+          "state",
+          "signals",
+          "quality",
+          "alert_id",
+          "channel",
+          "source",
+          "first_seen",
+          "last_seen",
+          "read_at",
+          "reviewed_at",
+          "association",
+          "basis",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryAlerts": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetrySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TelemetryAlert"
+            },
+            "maxItems": 50
+          },
+          "pending_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "items",
+          "pending_count",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "TelemetryReview": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+              },
+              "action": {
+                "const": "lookup"
+              }
+            },
+            "required": [
+              "action_id",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "action": {
+                "const": "read"
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_version",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "action": {
+                "enum": [
+                  "note",
+                  "review"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_version",
+              "action",
+              "note"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,100}$"
+              },
+              "expected_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "action": {
+                "const": "link"
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "\\S"
+              },
+              "association": {
+                "$ref": "#/components/schemas/TelemetrySelection"
+              }
+            },
+            "required": [
+              "action_id",
+              "expected_version",
+              "action",
+              "note",
+              "association"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "TelemetryReceipt": {
+        "type": "object",
+        "properties": {
+          "alert_id": {
+            "$ref": "#/components/schemas/TelemetryAlertId"
+          },
+          "change": {
+            "$ref": "#/components/schemas/TelemetryChange"
+          },
+          "association": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryAssociation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "alert_id",
+          "change",
+          "association"
+        ],
+        "additionalProperties": false
+      },
       "DispatchActionId": {
         "type": "string",
         "pattern": "^[A-Za-z0-9_.:-]{1,100}$"

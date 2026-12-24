@@ -1,0 +1,28 @@
+{
+  "gas": {
+    "time": "2026-12-23T18:00:00.000000+08:00",
+    "readings": {
+      "ch4": {"value": "0.0", "unit": "%LEL", "status": "normal", "message": null},
+      "o2": {"value": "20.90", "unit": "%VOL", "status": "normal", "message": null},
+      "co": {"value": "4", "unit": "ppm", "status": "normal", "message": null},
+      "h2s": {"value": "0.25", "unit": "ppm", "status": "normal", "message": null}
+    }
+  },
+  "images": {
+    "time": "2026-12-23T18:00:02.300000+08:00",
+    "times": {
+      "thermal": "2026-12-23T18:00:02.000000+08:00",
+      "rgb1": "2026-12-23T18:00:02.300000+08:00",
+      "rgb2": "2026-12-23T18:00:02.200000+08:00"
+    },
+    "fps": {"rgb1": 9.9, "rgb2": 10.1},
+    "maximum_c": 32.5,
+    "visible": true,
+    "rgb1": true,
+    "rgb2": true,
+    "thermal": true,
+    "image": null
+  },
+  "recording": true,
+  "controls": {"alarms": [], "buzzer": false, "gimbal": false, "pending": false, "centering": false}
+}

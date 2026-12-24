@@ -1,8 +1,8 @@
 # 独立看板接入与回切
 
-前端团队可以单独构建[示例页面](external-dashboard/)，通过同源会话读写任务、工单和站内通知。新团队可从[三种启动方式与操作步骤](work-orders-inbox.md)开始。下文说明部署路径、登录、回跳和旧链接兼容。
+前端团队可以单独构建[示例页面](external-dashboard/)，通过同源会话读写任务、工单和站内通知，并独立查看[实时传感与复核](telemetry.md)。新团队可从[三种启动方式与操作步骤](work-orders-inbox.md)开始。下文说明部署路径、登录、回跳和旧链接兼容。
 
-后端使用 HTTP V0.11.1 和 SSE v1，见 [OpenAPI](../contracts/openapi.json)。示例用浏览器原生 API。独立办公无需 SDK、旧看板、React、Live、相机或模型服务。双入口演练需构建原 React 工作台。
+后端使用 HTTP V0.11.2 和 SSE v1，见 [OpenAPI](../contracts/openapi.json)。示例用浏览器原生 API。独立办公无需 SDK、旧看板、React、Live、相机或模型服务。双入口演练需构建原 React 工作台。
 
 ## 从空白工作树联调
 
@@ -27,14 +27,14 @@ node docs/external-dashboard/proxy.mjs --port 5193 --backend http://127.0.0.1:88
 3. 登录后，示例读取 `/api/runtime/capabilities`、`/api/missions/catalog?mode=exercise` 和 `/api/missions`。选择目录目标，填写任务名称，点击“创建任务”。标题和点位来自业务响应，详情地址包含服务端返回的 `mission_id`。
 4. 刷新页面，核对编号、版本、目标和要求。详情取自 `GET /api/missions/{id}`。已结束任务可查看 `GET /api/missions/{id}/report` 的归档快照。示例不执行设备指令、任务激活或结束。
 
-端口冲突时更换对应的监听端口、代理目标和浏览器入口。代理只接受显式的 `http://127.0.0.1:端口`，启动前读取能力声明并拒绝重定向及非 `session` 后端。内存中的七份静态文件在启动时载入，更新页面后重新构建并重启代理。
+端口冲突时更换对应的监听端口、代理目标和浏览器入口。代理只接受显式的 `http://127.0.0.1:端口`，启动前读取能力声明并拒绝重定向及非 `session` 后端。代理在启动时载入[构建清单](external-dashboard/build.mjs)中的静态文件，更新页面后重新构建并重启代理。
 
 ## 同源入口和路径归属
 
 | 浏览器路径 | 处理方与约束 |
 |---|---|
 | `/`、`/index.html` | 外部站点返回自己的 HTML，包括登录回跳及旧链接。 |
-| `/dashboard-assets/` 内的 `app.css`、`app.mjs`、`dispatch.mjs`、`dispatch-ui.mjs`、`dispatch-forms.mjs` 和 `receipts.mjs` | 独立构建产物。换成正式产物时同步调整前端静态文件清单。 |
+| `/dashboard-assets/` 内的样式、入口、工单、回执、传感、复核和演练取证模块 | 仅放行[构建清单](external-dashboard/build.mjs)列出的文件。换成正式产物时同步更新[代理白名单](external-dashboard/nginx.conf)。 |
 | `/api/`、`/auth/` | 路径、查询、请求体和响应由 Python 处理。未知 API 保留原始 404 与 JSON。 |
 | `/swarm.html`、`/swarm-assets/` | Python 优先使用 `frontend/dist/swarm.html` 和构建的 JS、CSS。缺少入口时沿用根目录经典页。 |
 | `/assets/` 下的共享文件 | 只转发 `swarm.js`、`swarm.css`、`swarm-replay.js`、`robot-camera.js`、`robot-camera.css`、`inspection-evidence.js`、`inspection-evidence.css`。 |
@@ -75,7 +75,7 @@ nginx -e stderr -p "$PWD/data/development/" -c "$PWD/docs/external-dashboard/ngi
 
 任务编号为 `MIS-` 加 32 位小写十六进制。事件编号兼容 `EVT-26002` 这类五位数字样例、`EVT-API-` 加 12 位大写十六进制，以及旧页面生成的八位大写三十六进制时间戳和三位后缀。事件页保留编号，持久事件可点击“定位事件主单”。已有主单直接打开详情，尚未出单先展示会话和当前阶段。确认前不会启动研判。缺失、重复、多余参数，未知视图或非法编号进入 `/#/invalid`，不请求业务数据或外部 URL。
 
-## 工单与消息入口
+## 工单、消息和传感入口
 
 | 站内地址 | 页面行为 |
 |---|---|
@@ -84,6 +84,7 @@ nginx -e stderr -p "$PWD/data/development/" -c "$PWD/docs/external-dashboard/ngi
 | `/#/work-orders?mission_id=<mission_id>` | 从任务详情反查同一任务的工单 |
 | `/#/notifications`、`/#/notifications/<notification_id>` | 查看未读、待办及历史事实，发布普通通知，显式标读 |
 | `/#/notifications?order_id=<order_id>` | 查看工单相关消息。任务维度用 `mission_id` |
+| `/#/telemetry`、`/#/telemetry?alert_id=<alert_id>` | 查看各通道状态、近期曲线和传感待复核。独立计数、核查回执及明确关联任务事件。合成演练可分步人工取证 |
 | `/swarm.html?mode=live&session=<sid>` | 原工作台处理补证、复核、重新研判及查看会话报告 |
 
 [页面控制](external-dashboard/dispatch.mjs)负责刷新、过期筛选和核查入口，[输入表单](external-dashboard/dispatch-forms.mjs)按现行可办理动作收集说明、证据和确认。[回执校验](external-dashboard/receipts.mjs)演示无损序号、原文重放和连续原始 SSE 核查。未确认写入暂存于本标签页，勿将工单或凭据放入 localStorage。登录失效时同标签重新登录，再打开中心查看待核查项。
@@ -129,4 +130,4 @@ scripts/test-electron.sh external-dashboard
 scripts/test-electron.sh work-orders
 ```
 
-旧页面的演示事件、模拟工单、已读记录、调度、示意地图和统计继续留在原浏览器。新中心不导入这些记录。已有 Swarm、知识、任务报告和空间回放沿用原接口。工单和通知新增 10 项 HTTP 操作，SDK 0.10.8 保持原来的 14 项映射。全量巡检统计、通用附件管理和地图编辑未包含在本次接口内。换成团队实际页面后需重新验证登录、深链、错误恢复和流式连接。
+旧页面的演示事件、模拟工单、已读记录、调度、示意地图和统计继续留在原浏览器。新中心不导入这些记录。已有 Swarm、知识、任务报告和空间回放沿用原接口。V0.11.1 新增工单和通知 10 项操作，V0.11.2 新增传感和复核 4 项，共 76 项 HTTP 操作。SDK 0.10.8 保持 14 项映射。全量巡检统计、通用附件管理和地图编辑未包含在本次接口内。换成团队实际页面后需重新验证登录、深链、错误恢复和流式连接。

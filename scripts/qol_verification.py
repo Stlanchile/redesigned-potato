@@ -78,7 +78,7 @@ def archive(folder, delivery):
             and re.fullmatch('[a-f0-9]{64}', version['base']) and re.fullmatch('[a-f0-9]{64}', source['sha256'])
             and type(source['dirty']) is bool and (source['revision'], source['dirty']) == identity()
             and version['sdk'] == dict(version='0.10.8', bytes=len(contents[TARBALL]), sha256=delivery['packageSha256'])
-            and version['compatibility'] == dict(app='V0.11.1', http='V0.11.1', sse='v1', mapped=14, native=58, total=72),
+            and version['compatibility'] == dict(app='V0.11.2', http='V0.11.2', sse='v1', mapped=14, native=62, total=76),
             'version and source')
 
 
@@ -233,7 +233,7 @@ def validate(result, mode, sdk, operations):
                 and set(result) == set(expected) | {'mode', 'sha256', 'files', 'completed'}, 'completion list')
         check_execution(result, result['diagnostics']['stop'])
         docs = result['documents']
-        require(docs['guides'] == 8 and docs['original'] == 58 and len(docs['mapped']) == 14
+        require(docs['guides'] == 8 and docs['original'] == 62 and len(docs['mapped']) == 14
                 and set(docs['mapped']) == operations, 'documentation')
         tools(result, mode)
         for provider in (['mock'] if mode == '--mock' else ['mock', 'python']):

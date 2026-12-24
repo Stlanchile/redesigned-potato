@@ -13,6 +13,7 @@ import signal
 import socket
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from threading import Timer
 import time
 
@@ -80,6 +81,12 @@ def backend_env(root, state, env, mode, dashboard_mode='bundled'):
         'ROADWATCH_SECURITY_OPERATOR_TOKEN': '',
         'ROADWATCH_ROBOT_ENABLED': 'false',
         'ROADWATCH_SENSORS_ENABLED': 'false',
+        'ROADWATCH_TELEMETRY_ENABLED': 'false',
+        'ROADWATCH_TELEMETRY_SOURCE_ID': '',
+        'ROADWATCH_TELEMETRY_GENERATION': '',
+        'ROADWATCH_TELEMETRY_ROBOT_ID': '',
+        'ROADWATCH_TELEMETRY_MISSION_ID': '',
+        'ROADWATCH_TELEMETRY_TARGET_ID': '',
         'ROADWATCH_SWARM_ENABLED': 'false',
         'ROADWATCH_MODEL_BASE_URL': '',
         'ROADWATCH_MODEL_API_KEY': '',
@@ -263,6 +270,11 @@ def run(args, state):
     mock = args.command == 'mock'
     dashboard_mode = args.dashboard_mode if args.command == 'backend' else 'bundled'
     ports = [args.port, args.backend_port] if dev else [args.port]
+    simulation = getattr(args, 'simulate_telemetry', None)
+    if simulation:
+        if simulation == args.port:
+            raise LaunchError('合成快照和中台不能共用端口，请修改 --simulate-telemetry。')
+        ports.append(simulation)
     with ExitStack() as stack:
         lock = stack.enter_context(local_path(state, 'launch.lock').open('a'))
         try:
@@ -283,9 +295,24 @@ def run(args, state):
             port = args.backend_port if dev else args.port
             command = [str(python), 'server.py', '--port', str(port)]
             settings = backend_env(ROOT, state, env, auth, dashboard_mode)
+            if simulation:
+                # Keep simulated samples, mission data and receipts out of
+                # both regular development and device exercise databases.
+                scratch = Path(stack.enter_context(TemporaryDirectory(dir=state, prefix='telemetry-')))
+                children.append(start(stack, [str(python), '-m', 'scripts.telemetry_fixture', '--source',
+                                              args.telemetry_provider, '--port', str(simulation)], env))
+                settings.update(ROADWATCH_TELEMETRY_ENABLED='true', ROADWATCH_TELEMETRY_ORIGIN='synthetic',
+                                ROADWATCH_TELEMETRY_PURPOSE='exercise',
+                                ROADWATCH_EVIDENCE_DATA_DIR=str(scratch / 'evidence'),
+                                ROADWATCH_STORAGE_SWARM_DIR=str(scratch / 'swarm'),
+                                ROADWATCH_RAG_DB_PATH=str(scratch / 'knowledge.sqlite3'),
+                                ROADWATCH_TELEMETRY_SOURCE_ID='loopback-fixture',
+                                ROADWATCH_TELEMETRY_LOCAL_PORT=str(simulation),
+                                ROADWATCH_TELEMETRY_PROVIDER=args.telemetry_provider)
             if args.simulate_devices:
                 command.append('--simulate-devices')
-                settings['ROADWATCH_EVIDENCE_DATA_DIR'] = str(local_path(state, 'device-exercise'))
+                if not simulation:
+                    settings['ROADWATCH_EVIDENCE_DATA_DIR'] = str(local_path(state, 'device-exercise'))
             children.append(start(stack, command, settings))
             built = (ROOT / 'frontend/dist/swarm.html').is_file()
             pages = wait_http(children, port, auth, swarm=built and not dev, dashboard_mode=dashboard_mode)
@@ -299,6 +326,8 @@ def run(args, state):
 
         entry = f'http://{HOST}:{args.port}'
         alive(children)
+        if simulation:
+            print(f'合成传感服务 · {args.telemetry_provider} · 临时数据库，退出后清理。请在传感复核页核对读数和链路。')
         if dashboard_mode == 'external':
             print(f'Python 后端 · HTTP 可达 · 认证 {auth} · 外置看板')
             print('后端端口不托管看板首页。')
@@ -344,6 +373,9 @@ def main(*, state=None):
         if command == 'dev':
             scope.add_argument('--backend-port', type=port_number, required=True)
         if command == 'backend':
+            scope.add_argument('--simulate-telemetry', type=port_number, metavar='PORT',
+                               help='启动仅回环的合成快照并启用采集')
+            scope.add_argument('--telemetry-provider', choices=('tunnel', 'go2'), default='tunnel')
             scope.add_argument('--auth', choices=('session', 'local_trusted'), default='session')
             scope.add_argument('--dashboard-mode', choices=('bundled', 'external'), default='bundled',
                                help='是否由 Python 托管旧看板（默认 bundled，独立前端选 external）')

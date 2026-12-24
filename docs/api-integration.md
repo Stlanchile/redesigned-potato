@@ -1,9 +1,9 @@
-# RoadWatch V0.11.1 第三方 HTTP 接入
+# RoadWatch V0.11.2 第三方 HTTP 接入
 
-本文面向综合态势、智能体工作台和全局助手的接入开发者。先看 [72 项操作及请求、响应定义](../contracts/openapi.json)，再按下文处理并发、失败和人工核查。[只读示例](agent-team-example.mjs)与[人工动作示例](api-actions-example.mjs)可一起复制到接入站点。两个模块仅使用平台 API，无需 React、构建步骤或 SDK。
+本文面向综合态势、智能体工作台和全局助手的接入开发者。先看 [76 项操作及请求、响应定义](../contracts/openapi.json)，再按下文处理并发、失败和人工核查。[只读示例](agent-team-example.mjs)与[人工动作示例](api-actions-example.mjs)可一起复制到接入站点。两个模块仅使用平台 API，无需 React、构建步骤或 SDK。
 
-应用 V0.11.1 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.1 和 SSE v1。
-[SDK 与原 HTTP 入口](sdk-quickstart.md#接口对照)逐项列出 14 项映射和其余 58 项。
+应用 V0.11.2 使用私有 SDK 0.10.8（QoL 构建见交付包 `version.json`）、HTTP V0.11.2 和 SSE v1。
+[SDK 与原 HTTP 入口](sdk-quickstart.md#接口对照)逐项列出 14 项映射和其余 62 项。
 综合态势只读团队，工作台按事件创建或复用会话，助手按同一实例的 sid 只读概览。人工审批需另行确认。
 在原工作台用 `summary` 查看当次失败，另一次 [Doctor 采样](sdk-troubleshooting.md)会产生新请求编号。
 
@@ -309,6 +309,8 @@ PY
 - `health` 成功仅表明能响应。`ready` 是当次 Live 接单条件。`runtime/status` 的 200 可以包含降级。查询会话成功时，`failed` 或 `needs_review` 仍需处置。202 后还须关注执行、工单、报告和经验审核。设备 `verification_failed`、`unknown`、`timed_out` 是业务结果，HTTP 可以是 200。人工核查不解除风险锁定。演练结果不能证明现场隐患已经消除。
 
 ## 兼容与回退
+
+V0.11.2 增加[实时传感与复核](telemetry.md)四个原生 HTTP 操作，共 76 个操作、246 个 Schema、168 个示例。仅复核请求能写本地复核库。最新状态来自监听实例缓存。曲线缺口和各通道时效要单独显示。
 
 V0.11.1 增加[工单与消息中心](work-orders-inbox.md)的 10 个操作，合计 72 个操作、226 个 Schema 和 144 个示例。原有 62 个操作、181 个 Schema、104 个示例、设备小写码、图表冲突快照、图片、栅格、SSE v1 和跳转语义保留。旧消费者可忽略新增响应头。两端对合法但不存在的知识修订沿用各自原状态，Python 为 400，Mock 为 503，均用 `NOT_FOUND` 解释原因。不要按某一端的状态推断另一端的操作结果。
 

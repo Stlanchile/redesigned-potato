@@ -43,10 +43,12 @@ elif [[ ${1:-} == external-dashboard ]]; then
     run_suite tests/external_dashboard_browser.cjs
 elif [[ ${1:-} == work-orders ]]; then
     run_suite tests/work_orders_browser.cjs
+elif [[ ${1:-} == telemetry ]]; then
+    run_suite tests/telemetry_browser.cjs
 elif [[ ${1:-} == parity ]]; then
     run_suite tests/development_browser.cjs
 else
-    for suite in swarm swarm_live robot_camera missions development closed_loop external_dashboard work_orders; do
+    for suite in swarm swarm_live robot_camera missions development closed_loop external_dashboard work_orders telemetry; do
         echo "Starting $suite"
         time run_suite "tests/${suite}_browser.cjs"
     done

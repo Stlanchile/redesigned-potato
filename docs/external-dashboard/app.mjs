@@ -1,4 +1,5 @@
 import {mount} from './dispatch.mjs';
+import {mountTelemetry, preview} from './telemetry.mjs';
 import {incidentID, link as centerLink, route as centerRoute} from './dispatch-ui.mjs';
 
 const element = id => document.getElementById(id);
@@ -69,8 +70,19 @@ async function render() {
   const {signal} = reading;
   element('dispatch').hidden = true;
   element('dispatch').replaceChildren();
+  element('telemetry').hidden = true;
+  element('telemetry').replaceChildren();
+  element('telemetry-preview').hidden = true;
+  element('telemetry-preview').replaceChildren();
+  element('telemetry-count').textContent = '';
+  const telemetry = /^#\/telemetry(?:\?alert_id=(TEL-[0-9a-f]{32}))?$/.exec(location.hash);
+  if (!location.search && telemetry) {
+    element('login').hidden = element('missions').hidden = element('detail').hidden = true;
+    return mountTelemetry(signal, telemetry[1]);
+  }
   const center = !location.search && centerRoute(location.hash);
   if (center) {
+    if (center.inbox && !center.id) preview(signal);
     element('login').hidden = element('missions').hidden = element('detail').hidden = true;
     return mount(center, signal);
   }

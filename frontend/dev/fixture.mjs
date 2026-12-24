@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 export async function fixture(mock, browser = false, scenario, middleware) {
   if (mock && scenario) {
     const {createMock} = await import('./mock.mjs');
-    const route = createMock({requireSession:true, failFirstSession:scenario==='retry',
+    const route = createMock({requireSession:true, failFirstSession:scenario==='retry', telemetryExercise:scenario==='telemetry',
       readinessFault:({disabled:'LIVE_DISABLED',outage:'CHECK_FAILED'})[scenario]});
     const server = httpServer(middleware ? (req,res)=>middleware(req,res,()=>route(req,res)) : route);
     server.listen(0, '127.0.0.1');
@@ -31,8 +31,9 @@ export async function fixture(mock, browser = false, scenario, middleware) {
   }
   try {
     if (!mock) {
-      child = spawn(process.env.PYTHON || root + '.venv/bin/python', ['tests/swarm_live_fixture.py', '--session',
-        ...(scenario ? ['--'+scenario] : [])],
+      const script = scenario === 'telemetry' ? ['tests/telemetry_fixture.py'] :
+        ['tests/swarm_live_fixture.py', '--session', ...(scenario ? ['--'+scenario] : [])];
+      child = spawn(process.env.PYTHON || root + '.venv/bin/python', script,
         {cwd:root, env:{PYTHONPATH:root, PYTHONDONTWRITEBYTECODE:'1', PATH:process.env.PATH, TMPDIR:tmpdir()},
           stdio:['ignore','pipe','inherit']});
       stopped = once(child,'exit');

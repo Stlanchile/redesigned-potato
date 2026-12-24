@@ -58,10 +58,53 @@ textarea { font: inherit; color: inherit; padding: .7rem; margin-top: .35rem; di
 .facts details a { display: block; }
 .facts ol { padding-left: 1.4rem; }
 .result a, .dispatch-body button + button { margin-right: .5rem; }
+.readings { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .65rem; }
+.readings article { padding: .85rem; background: #eff7f5; border-top: 3px solid #138171; }
+.readings article[data-channel=thermal] { grid-column: span 2; }
+.readings article[data-available=false] { background: #fff6e8; border-color: #b76412; color: #894414; }
+.readings span, .readings strong { display: block; font-variant-numeric: tabular-nums; }
+.readings span { font-size: .85rem; }
+.readings strong { font-size: clamp(1.05rem, 2.3vw, 1.45rem); margin: .25rem 0; }
+@media (max-width: 46rem) {
+  .readings { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .readings article { padding: .65rem; }
+}
 button { max-width: 100%; height: auto; min-height: 2.75rem; }
 @media (max-width: 36rem) {
   header nav { font-size: .9rem; gap: .4rem .85rem; }
   main { padding: 1rem; margin: .65rem; }
   .buttons { gap: .5rem; }
   #reference, .fine { font-size: .77rem; }
+}
+#telemetry-preview:not([hidden]) { display: flex; flex-wrap: wrap; gap: .55rem 1rem; font-size: .88rem;
+  background: #eff7f5; padding: .8rem; margin: 1rem 0; }
+#telemetry section { border-top: 1px solid #d5e4e2; margin-top: 1.6rem; padding-top: 1.25rem; }
+.telemetry-head, .scale, .review-panel > ul > li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.telemetry-head, .review-panel > ul > li { flex-wrap: wrap; }
+.telemetry-head h2 { margin: 0; }
+.telemetry-head select { width: auto; max-width: 100%; margin: 0; height: 2.6rem; }
+.chart-view svg { display: block; width: 100%; height: 9rem; border-radius: .35rem; background: #f4f8f7; }
+.scale { margin: .3rem 0 1rem; text-align: center; }
+.trend-records, .audit { max-height: 20rem; overflow: auto; font-variant-numeric: tabular-nums; }
+.trend-records ol, .audit { font-size: .9rem; list-style: none; padding: 0; }
+.review-panel > ul > li > div { flex: 1 1 15rem; min-width: 0; }
+.review-panel nav, #telemetry .confirmation, #telemetry .result:not(:empty) { margin-top: 1rem; }
+.review-panel .verify { display: flex; align-items: start; gap: .6rem; margin: 1rem 0; }
+.review-panel .verify input { width: 1.3rem; height: 1.3rem; flex: none; margin: .1rem 0; accent-color: #006c60; }
+.review-panel .confirmation label { display: block; margin-bottom: 1rem; }
+.review-panel .confirmation label.verify { display: flex; }
+.mission-steps img { display: block; max-width: 100%; max-height: 16rem; object-fit: contain; margin-block: .6rem; }
+.review-panel .alert-summary { padding: .3rem 0; }
+.review-panel .locator { margin: .6rem 0; }
+.review-panel .locator p { margin: .3rem 0; }
+@media (max-width: 36rem) {
+  .telemetry-head select { font-size: .9rem; padding: 0 .6rem; }
+  .chart-view svg { height: 7rem; }
+  .scale { font-size: .71rem; }
+  .review-panel > ul > li > button { font-size: .9rem; }
+}
+@media (max-width: 22rem) {
+  .readings article { padding: .55rem .45rem; }
+  .readings strong { font-size: .95rem; }
+  .readings span { font-size: .75rem; }
 }

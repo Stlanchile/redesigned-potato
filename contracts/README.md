@@ -1,6 +1,6 @@
 # RoadWatch HTTP contracts
 
-[openapi.json](openapi.json) defines 72 HTTP operations in V0.11.1, including [passive readiness](../docs/runtime-readiness.md), four [team and session queries](../docs/agent-team-overview.md) and seven [simulated device interactions](devices.md). Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
+[openapi.json](openapi.json) defines 76 HTTP operations in V0.11.2, including [telemetry and review](../docs/telemetry.md), [passive readiness](../docs/runtime-readiness.md), four [team and session queries](../docs/agent-team-overview.md) and seven [simulated device interactions](devices.md). Its component schemas use JSON Schema 2020-12. [coverage.json](coverage.json) records each operation ID, method, path template, API family and validation scope. Static pages and assets, upstream bridge routes and local maintenance commands are outside the HTTP operation inventory.
 
 | Scope | Meaning |
 |---|---|
@@ -15,14 +15,16 @@
 Every declared response references the required `X-Request-ID` header. Application errors also require
 `X-RoadWatch-Error-Code` and `X-RoadWatch-Recovery`. The OpenAPI extension `x-roadwatch-recovery`
 defines the 29 code-to-action mappings. [Error samples](error-cases.json) exercise valid pairs and
-invalid combinations independently of the 144 body examples. See the [integration guide](../docs/api-integration.md)
+invalid combinations independently of the 168 body examples. See the [integration guide](../docs/api-integration.md)
 and the [standalone consumer](../docs/api-actions-example.mjs) for explicit reconciliation after response loss.
 
 The [work orders and notifications](../docs/work-orders-inbox.md) extension adds ten operations.
-The two providers check all 226 schemas and 144 examples. Original HTTP 0.10.7 declarations,
+The [telemetry journey](telemetry.mjs) adds four operations with 17 required status branches on each provider.
+The two providers check all 246 schemas and 168 examples. The V0.11.1 paths, 226 schemas, coverage of 72 operations
+and 144 examples are fingerprinted together with independent checks for the previous baseline. Original HTTP 0.10.7 declarations,
 headers, coverage entries, 181 schemas and 104 examples are fingerprinted separately against
 the V0.11.0 base. The original 62 operations retain their distinct minimums of 305 Python and
-269 Mock status branches. The runner also checks each of the 43 new status branches and
+269 Mock status branches. The runner also checks each of the 43 dispatch status branches and
 their required error codes on both providers, including both 200 and 202 action replies.
 
 Both providers must demonstrate a success for every operation. Each check report also records observed

@@ -108,9 +108,11 @@ class ExternalLauncher(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for package in ('roadwatch_work_orders', 'roadwatch_app', 'roadwatch_config', 'roadwatch_missions', 'roadwatch_spatial',
-                        'roadwatch_devices', 'roadwatch_rag', 'roadwatch_sensors', 'agent_runtime', 'incident_agents'):
+                        'roadwatch_devices', 'roadwatch_rag', 'roadwatch_sensors', 'roadwatch_telemetry',
+                        'agent_runtime', 'incident_agents'):
             shutil.copytree(ROOT / package, self.root / package, ignore=shutil.ignore_patterns('__pycache__'))
-        for name in ('scripts/isolated_dev.py', 'contracts/coverage.json', 'config/defaults.toml',
+        for name in ('scripts/isolated_dev.py', 'scripts/telemetry_fixture.py', 'scripts/telemetry_snapshot.json',
+                     'contracts/coverage.json', 'config/defaults.toml',
                      'config/development.toml', 'server.py', 'robot_gateway.py', 'evidence_store.py',
                      'evidence_schema.sql', 'roadwatch_time.py', 'swarm.html'):
             (self.root / name).parent.mkdir(exist_ok=True)
@@ -183,6 +185,37 @@ class ExternalLauncher(unittest.TestCase):
             listener.bind(('127.0.0.1', self.port))
             listener.listen()
             rejected('已占用')
+
+    def test_telemetry_only_launcher_excludes_host_registration_and_cleans_both_providers(self):
+        venv.EnvBuilder(symlinks=True).create(self.root / '.venv')
+        with (self.root / 'config/development.toml').open('a') as config:
+            config.write('\n[telemetry]\nsource_id = "other"\ngeneration = "private"\nrobot_id = "other"\n')
+        for provider in ('tunnel', 'go2'):
+            with self.subTest(provider=provider):
+                port = next(p for p in ports(2) if p != self.port)
+                with self.launch('--dashboard-mode', 'external', '--simulate-telemetry', str(port),
+                                 '--telemetry-provider', provider) as summary:
+                    self.assertIn('合成传感服务', summary)
+                    self.assertNotIn('private', summary)
+                    self.assertEqual(request(self.backend, 'GET', '/')[0], 404)
+                    auth = self.login()
+                    end = time.monotonic() + 5
+                    while True:
+                        status, _, raw = request(self.backend, 'GET', '/api/telemetry/latest', auth)
+                        self.assertEqual(status, 200)
+                        data = json.loads(raw)
+                        if data['link'] == 'connected':
+                            break
+                        self.assertLess(time.monotonic(), end, data['link'])
+                        time.sleep(.05)
+                    self.assertEqual(data['provider'], provider)
+                    self.assertEqual(data['source'], dict(source_id='loopback-fixture', origin='synthetic',
+                                     purpose='exercise', generation=None, robot_id=None, mission_id=None, target_id=None))
+                    self.assertTrue(all(c['available'] for c in data['channels'].values()))
+                    self.assertEqual(len(list(self.state.glob('telemetry-*/evidence/telemetry.sqlite3'))), 1)
+                released(port)
+                self.assertFalse(list(self.state.glob('telemetry-*')))
+                self.assertFalse((self.state / 'evidence/telemetry.sqlite3').exists())
 
     def test_external_without_dashboard_then_restart_bundled_on_same_database(self):
         venv.EnvBuilder(symlinks=True).create(self.root / '.venv')

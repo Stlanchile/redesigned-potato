@@ -50,8 +50,9 @@ test('T15 quickstart inventories all operations, exact templates and machine cod
   const doc=readFileSync(new URL('../../../docs/sdk-quickstart.md',import.meta.url),'utf8');
   const operations=Object.entries(spec.paths).flatMap(([path,ops])=>
     Object.entries(ops).map(([method,{operationId}])=>[operationId,method.toUpperCase()+' '+path]));
-  assert.equal(spec.info.version,'0.11.1');
-  assert.equal(operations.length,72);
+  assert.equal(spec.info.version,'0.11.2');
+  assert.equal(operations.length,76);
+  assert.equal(operations.filter(([,route])=>route.includes(' /api/telemetry/')).length,4);
   assert.equal(operations.filter(([,route])=>/ \/api\/(work-orders|notifications|dispatch)(\/|$)/.test(route)).length,10);
   assert.equal(pkg.version,'0.10.8');
   for(const [id,path] of operations) {

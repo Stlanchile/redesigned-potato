@@ -12,6 +12,7 @@ from roadwatch_missions.linkage import recover_links
 from roadwatch_missions.operations import journal, UNAVAILABLE_JOURNAL
 from roadwatch_missions.service import Missions
 from roadwatch_rag import IndexNotReady, RagError, RagStore
+from roadwatch_telemetry.service import Telemetry
 from roadwatch_work_orders.common import Problem
 from roadwatch_work_orders.relations import Relations
 from roadwatch_work_orders.service import Dispatch
@@ -50,6 +51,8 @@ class RoadWatchServer(ThreadingHTTPServer):
         self.swarm = None
         super().__init__(address, Handler)
         try:
+            if s['telemetry.enabled'] and s['telemetry.local_port'] == self.server_port:
+                raise ValueError('Telemetry and RoadWatch must use different local ports')
             relations = Relations(self.evidence.database, self.dispatch_reader, self.evidence._read_original)
             self.dispatch_store = Store(self.evidence.root / 'dispatch.sqlite3', self.dispatch_reader)
             self.dispatch = Dispatch(Swarm(self.dispatch_source, self.dispatch_reader, overview, relations),
@@ -69,7 +72,9 @@ class RoadWatchServer(ThreadingHTTPServer):
                         raise RuntimeError('设备联动日志暂不可用')
                     recover_links(self.evidence, ops)
             self.readiness = Readiness(self, initial)
+            self.telemetry = Telemetry(s, self.evidence)
             self.robot.start()
+            self.telemetry.start()
         except BaseException as error:
             try:
                 self.server_close()
@@ -137,3 +142,5 @@ class RoadWatchServer(ThreadingHTTPServer):
                 resources.callback(self.swarm.close)
             if hasattr(self, 'readiness'):
                 resources.callback(self.readiness.close)
+            if hasattr(self, 'telemetry'):
+                resources.callback(self.telemetry.close)

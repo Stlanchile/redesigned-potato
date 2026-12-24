@@ -13,6 +13,7 @@ from roadwatch_devices import api as devices
 from roadwatch_missions import api as missions
 from roadwatch_rag import api as knowledge
 from roadwatch_spatial import spatial_response
+from roadwatch_telemetry import api as telemetry
 
 from .camera import CameraRoutes
 from .dashboard import DashboardRoutes
@@ -106,6 +107,9 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, Trace
             self.serve_static(url)
 
     def feature_route(self, path):
+        if path.startswith('/api/telemetry/'):
+            telemetry.serve(self, self.server.telemetry)
+            return True
         if path.startswith(('/api/work-orders/', '/api/notifications/', '/api/dispatch/')) or path in (
                 '/api/work-orders', '/api/notifications'):
             dispatch.serve(self, self.server.dispatch)
