@@ -261,6 +261,26 @@ def browser(args, state, env):
         return 0
 
 
+def start_tron(stack, args, env):
+    from fusion01.bridge import picture, read, snapshot
+
+    python = local_path(ROOT, '.venv-fusion01') / 'bin/python'
+    if not python.is_file():
+        raise LaunchError('缺少 .venv-fusion01，请按 fusion01/README.md 单独安装模拟器依赖。')
+    source = start(stack, [str(python), '-B', 'fusion01/simulator/run.py',
+                           '--port', str(args.sim_port), '--live-port', str(args.live_port)], env)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        alive([source])
+        try:
+            snapshot(read(args.sim_port, '/sim'))
+            picture(args.sim_port)
+            return source
+        except (OSError, HTTPException, ValueError, TypeError, KeyError):
+            time.sleep(0.1)
+    raise LaunchError('TRON1 模拟器未能提供有效快照与 RGB1，请核对独立依赖和端口。')
+
+
 def run(args, state):
     env = clean_env(local_path(state, 'home'))
     if args.command == 'browser':
@@ -268,9 +288,18 @@ def run(args, state):
 
     dev = args.command == 'dev'
     mock = args.command == 'mock'
-    dashboard_mode = args.dashboard_mode if args.command == 'backend' else 'bundled'
-    ports = [args.port, args.backend_port] if dev else [args.port]
+    dashboard = args.command == 'fusion01'
+    dashboard_mode = args.dashboard_mode if args.command == 'backend' or dashboard else 'bundled'
+    ports = [args.port, args.backend_port] if dev or dashboard else [args.port]
+    managed = dashboard and args.with_sim
+    fusion = args.sim_port if managed else getattr(args, 'fusion_sim', None)
     simulation = getattr(args, 'simulate_telemetry', None)
+    if fusion and (args.auth != 'session' or simulation or args.telemetry_provider != 'tunnel' or fusion in ports):
+        raise LaunchError('V2.1 演练需要 session 和独立模拟器端口，不能同时启用合成快照或其他传感源。')
+    if managed:
+        if args.live_port in [*ports, fusion]:
+            raise LaunchError('V2.1 模拟器控制、订阅、前端与后端必须使用不同端口。')
+        ports.extend((fusion, args.live_port))
     if simulation:
         if simulation == args.port:
             raise LaunchError('合成快照和中台不能共用端口，请修改 --simulate-telemetry。')
@@ -287,12 +316,13 @@ def run(args, state):
             raise LaunchError('缺少 npm 或 Vite。请核对 Node 版本并运行 npm --prefix frontend ci --ignore-scripts。')
         print(f'正在启动 {args.command}，检查子进程与公开入口…', flush=True)
         children = []
+        sim_process = start_tron(stack, args, env) if managed else None
         auth = 'local_trusted' if mock else 'session' if dev else args.auth
         if not mock:
             python = ROOT / '.venv/bin/python'
             if not python.is_file():
                 raise LaunchError('缺少 Python 依赖。请按开发指南创建本工作树的 .venv 并安装锁定依赖。')
-            port = args.backend_port if dev else args.port
+            port = args.backend_port if dev or dashboard else args.port
             command = [str(python), 'server.py', '--port', str(port)]
             settings = backend_env(ROOT, state, env, auth, dashboard_mode)
             if simulation:
@@ -309,6 +339,10 @@ def run(args, state):
                                 ROADWATCH_TELEMETRY_SOURCE_ID='loopback-fixture',
                                 ROADWATCH_TELEMETRY_LOCAL_PORT=str(simulation),
                                 ROADWATCH_TELEMETRY_PROVIDER=args.telemetry_provider)
+            if fusion:
+                from fusion01.bridge import simulator
+                settings.update(stack.enter_context(simulator(fusion)))
+                print('TRON1-SIM · 只读模拟源。请在页面分别核对画面与传感状态。', flush=True)
             if args.simulate_devices:
                 command.append('--simulate-devices')
                 if not simulation:
@@ -317,6 +351,12 @@ def run(args, state):
             built = (ROOT / 'frontend/dist/swarm.html').is_file()
             pages = wait_http(children, port, auth, swarm=built and not dev, dashboard_mode=dashboard_mode)
             env['ROADWATCH_SERVER_URL'] = f'http://{HOST}:{port}'
+        if dashboard:
+            if not shutil.which('node', path=env['PATH']):
+                raise LaunchError('缺少 Node.js，请按开发指南准备环境。')
+            children.append(start(stack, ['node', 'fusion01/proxy.mjs', '--port', str(args.port),
+                                          '--backend', env['ROADWATCH_SERVER_URL']], env))
+            pages = wait_http(children, args.port, auth, swarm=built)
         if mock or dev:
             script = 'dev:mock' if mock else 'dev'
             command = ['npm', '--prefix', 'frontend', 'run', script, '--',
@@ -328,7 +368,14 @@ def run(args, state):
         alive(children)
         if simulation:
             print(f'合成传感服务 · {args.telemetry_provider} · 临时数据库，退出后清理。请在传感复核页核对读数和链路。')
-        if dashboard_mode == 'external':
+        if dashboard:
+            print(f'巡联智枢 AI · 同源操作席 {entry}/auth/login?next=missions')
+            print(f'Python 外置看板后端 · 127.0.0.1:{port} · session')
+            if managed:
+                print(f'TRON1 模拟器 http://{HOST}:{fusion}/ · 已读取模拟快照与 RGB1，请登录核对相机。')
+            else:
+                print('未接入相机，可登记文字观察。需要模拟器时请加 --with-sim。')
+        elif dashboard_mode == 'external':
             print(f'Python 后端 · HTTP 可达 · 认证 {auth} · 外置看板')
             print('后端端口不托管看板首页。')
             if auth == 'session':
@@ -348,13 +395,16 @@ def run(args, state):
         if auth == 'session':
             login = '请在同源 /auth/login 登录，' if dashboard_mode == 'bundled' else ''
             print(f'{login}开发密码请读取 {(state / "session").relative_to(ROOT)} 第二行。')
-        if args.command == 'backend' and not built:
+        if (args.command == 'backend' or dashboard) and not built:
             print('未检测到前端构建。需要 React 工作台时先运行 npm --prefix frontend run build。')
         devices = '模拟设备' if mock or args.simulate_devices else '设备模拟关闭'
         live = '模拟 Live，接单条件请由操作席核对 /api/ready' if mock else 'Live 关闭，使用回放'
         print(f'{devices} · {live} · 未探测外部模型与实机。按 Ctrl+C 停止本次服务。', flush=True)
         while True:
             alive(children)
+            if sim_process is not None and sim_process.poll() is not None:
+                print('模拟器已退出。操作席和任务服务保持运行，可在原端口恢复模拟器。', flush=True)
+                sim_process = None
             time.sleep(0.2)
 
 
@@ -365,14 +415,21 @@ def terminate(signum, _frame):
 def main(*, state=None):
     parser = Arguments(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for command in ('mock', 'dev', 'backend', 'browser'):
+    for command in ('mock', 'dev', 'backend', 'browser', 'fusion01'):
         scope = commands.add_parser(command)
         scope.add_argument('--port', type=port_number, required=True)
-        if command in ('dev', 'backend'):
+        if command in ('dev', 'backend', 'fusion01'):
             scope.add_argument('--simulate-devices', action='store_true')
-        if command == 'dev':
+        if command in ('dev', 'fusion01'):
             scope.add_argument('--backend-port', type=port_number, required=True)
+        if command == 'fusion01':
+            scope.set_defaults(auth='session', dashboard_mode='external', telemetry_provider='tunnel')
+            scope.add_argument('--with-sim', action='store_true', help='同时启动本机 TRON1 V2.1 演练模拟器')
+            scope.add_argument('--sim-port', type=port_number, default=18796)
+            scope.add_argument('--live-port', type=port_number, default=18797)
         if command == 'backend':
+            scope.add_argument('--fusion-sim', type=port_number, metavar='PORT',
+                               help='只读接入回环 TRON1 V2.1 模拟器，使用演练相机和合成传感')
             scope.add_argument('--simulate-telemetry', type=port_number, metavar='PORT',
                                help='启动仅回环的合成快照并启用采集')
             scope.add_argument('--telemetry-provider', choices=('tunnel', 'go2'), default='tunnel')

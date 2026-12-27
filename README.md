@@ -18,6 +18,7 @@ RoadWatch 把一次巡检的原图、点位、研判依据、工单和复检记�
 
 | 你手头的任务 | 第一步 |
 |---|---|
+| 用 01 原型完成一轮巡检 | 按 [fusion01 启动与回切](fusion01/README.md)登录同源操作席，可选 TRON1 模拟器 |
 | 办理工单、查看站内消息 | 按[接入手册](docs/work-orders-inbox.md)选择独立办公、Python 双入口演练或纯 Node Mock |
 | 只有离线交付包 | 按[前端接入单](docs/sdk-delivery.md)核对外层摘要，解压后运行 `node verify.mjs` |
 | 开发前端 | 启动[前端模拟](#前端模拟)或选择[七个本机场景](docs/sdk-scenarios.md)，无需真实模型和设备 |

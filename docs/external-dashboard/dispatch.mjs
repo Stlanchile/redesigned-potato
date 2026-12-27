@@ -21,7 +21,6 @@ function savePending() {
   } catch { return false; }
 }
 const $ = id => document.getElementById(id);
-const status = $('status');
 
 function tracking({signal, result, run, pending, onCommit}) {
   function record(receipt) {
@@ -174,7 +173,7 @@ function decisionKey(order) {
     order.evidence, order.mission_binding, order.plan, order.required_inputs];
 }
 
-function renderer({inbox, id, preset}, path, context, panel, change) {
+function renderer({inbox, id, preset}, path, context, panel, change, status) {
   const {signal, result, run, commit, get} = context;
   const top = el('div'), controls = el('div'), content = el('div'), foot = el('div'), related = el('div');
   const selected = new Set();
@@ -293,7 +292,8 @@ function renderer({inbox, id, preset}, path, context, panel, change) {
   return {renderList, renderOrder, renderNotice, reset};
 }
 
-export function mount(route, signal) {
+export function mount(route, signal, {onOrder, onList, onReceipt} = {}) {
+  const status = $('status');
   const {page, inbox, id, preset} = route;
   const path = '/api/' + page + (id ? '/' + id : '');
   $('heading').textContent = inbox ? id ? '消息详情' : '消息中心' : id ? '工单详情' : '工单中心';
@@ -312,13 +312,14 @@ export function mount(route, signal) {
   const write = async (url, data, options) => (await request(url, signal,
     {method:'POST',body:JSON.stringify(data), ...options})).value;
   const context = {signal, result, run, get, write};
-  Object.assign(context, tracking({...context, pending, onCommit() {
+  Object.assign(context, tracking({...context, pending, onCommit(receipt) {
+    onReceipt?.(receipt);
     if (!id) {
       cursor = undefined;
       display.reset();
     }
   }}));
-  const display = renderer(route, path, context, body, change);
+  const display = renderer(route, path, context, body, change, status);
   function change(filters, token) {
     query = filters;
     cursor = token;
@@ -362,9 +363,14 @@ export function mount(route, signal) {
         location.replace('/#/work-orders/' + data.locator.order_id);
         return;
       }
-      if (!id) display.renderList(data, query, cursor);
-      else if (inbox) display.renderNotice(data);
-      else await display.renderOrder(data, current, read);
+      if (!id) {
+        display.renderList(data, query, cursor);
+        onList?.(data, query, cursor);
+      } else if (inbox) display.renderNotice(data);
+      else {
+        await display.renderOrder(data, current, read);
+        if (current()) onOrder?.(data);
+      }
       if (!current()) return;
       $('login').hidden = true;
       panel.hidden = false;

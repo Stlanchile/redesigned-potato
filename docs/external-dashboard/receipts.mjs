@@ -133,8 +133,13 @@ export async function request(path, signal, {method='GET', body, capture=false} 
     cache:'no-store', signal:AbortSignal.any([signal, AbortSignal.timeout(6000)])});
   if (!response.ok) {
     const {message, code, requestId, recovery} = parseError(response, {write:method !== 'GET'});
-    await response.body?.cancel();
     const error = Error([message, code, requestId && '请求 ' + requestId].filter(Boolean).join(' · '));
+    if (code === 'SERVICE_UNAVAILABLE' && path.startsWith('/api/knowledge/') &&
+        /^application\/json\b/i.test(response.headers.get('Content-Type'))) {
+      // The knowledge service distinguishes an uninitialized index from a read failure.
+      const detail = await response.json().catch(() => null);
+      error.indexNotReady = detail?.code === 'index_not_ready';
+    } else await response.body?.cancel();
     error.rejected = !['CHECK_RESULT','RETRY_LATER'].includes(recovery) && code !== 'UNCLASSIFIED_ERROR';
     error.code = code;
     throw error;

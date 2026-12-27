@@ -17,3 +17,5 @@ __pycache__/
 
 /packages/roadwatch-sdk/node_modules/
 /packages/roadwatch-sdk/dist/
+
+/.venv-fusion01/

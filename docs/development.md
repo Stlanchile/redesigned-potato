@@ -44,6 +44,10 @@ env -i PATH="$PATH" HOME="$PWD/data/development/home" npm --prefix packages/road
 独立看板团队请先看[同源接入与回切](external-dashboard.md)。`backend --dashboard-mode external`
 只关闭旧看板托管，保留认证、API 和工作台。默认 `bundled` 继续提供旧首页。
 
+[fusion01 操作席](../fusion01/README.md)复用 external 模式和会话代理。使用
+`.venv/bin/python -m scripts.isolated_dev fusion01 --port 5196 --backend-port 8896 --simulate-devices`
+启动，追加 `--with-sim` 可接入单独环境中的 TRON1 V2.1。仅此可选模拟源退出时，操作席继续提供文字登记。
+
 为每个工作树分配不同的端口。以下端口仅为示例。
 
 | 模式 | 命令 |

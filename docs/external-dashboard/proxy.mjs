@@ -66,10 +66,10 @@ function forward(req, res, port) {
   req.pipe(upstream);
 }
 
-export async function listen({backend, port = 5193, directory = output}) {
+export async function listen({backend, port = 5193, directory = output, assets = files}) {
   const target = await sessionPort(backend);
   const pages = new Map();
-  for (const [url, mime] of files) {
+  for (const [url, mime] of assets) {
     const file = join(resolve(directory), url);
     if (await realpath(file) !== file) throw Error('示例文件不能是链接。');
     pages.set(url, {mime, body: await readFile(file)});

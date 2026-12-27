@@ -43,6 +43,8 @@ elif [[ ${1:-} == external-dashboard ]]; then
     run_suite tests/external_dashboard_browser.cjs
 elif [[ ${1:-} == work-orders ]]; then
     run_suite tests/work_orders_browser.cjs
+elif [[ ${1:-} == fusion01 ]]; then
+    RW_FUSION_PROFILE="$tmp/browser" run_suite tests/fusion01_browser.cjs
 elif [[ ${1:-} == telemetry ]]; then
     run_suite tests/telemetry_browser.cjs
 elif [[ ${1:-} == parity ]]; then

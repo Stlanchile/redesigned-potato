@@ -1,0 +1,87 @@
+const icons={kAsk:'M3 4h18v13H9l-6 4zM7 9h10M7 13h6',tpLink:'M9 3h6v5H9zM2 16h6v5H2zm14 0h6v5h-6zM12 8v4H5v4m7-4h7v4',mount:'M2 19L9.5 5l4.1 7L16 8l6 11zM7 10l2 1 2-1',cam:'M2 5h13v14H2zM15 10l7-4v12l-7-4',shot:'M3 7h5l2-3h4l2 3h5v13H3zM12 10a3.6 3.6 0 1 0 .01 0',wave:'M2 13h4l3-8 5 14 3-9 2 3h3',temp:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v9M18 5h3M18 9h2',power:'M8 3v6m8-6v6M5 9h14v3a7 7 0 0 1-14 0zM12 19v3',exitWay:'M12 5V3H3v18h9v-2M8 12h13M16 7l5 5-5 5',time:'M12 3a9 9 0 1 0 .01 0M12 7v6l4 2',beam:'M3 20l12-12 3 3L6 23zM17 2v4M15 4h4M5 6v6M2 9h6M19 15v6M16 18h6',shield:'M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM9 12l2 2 4-5',nodes:'M12 3a3 3 0 1 0 .01 0M5 15a3 3 0 1 0 .01 0M19 15a3 3 0 1 0 .01 0M10 9l-4 6M14 9l4 6M8 18h8',save:'M3 5v16h18V7l-4-4H3zM7 3v6h9V3M7 21v-8h10v8',scan:'M3 8V4h5M16 4h5v4M21 16v4h-5M8 20H3v-4M3 12h18M8 8h8M8 16h8',alarm:'M5 16v-5a7 7 0 0 1 14 0v5l2 2H3zM10 21h4M12 2v2M12 8v3M12 14v.2',chart:'M3 3v18h18M6 14l5-5 4 3 6-7M6 17h3M12 16h3M18 13h3',bot:'M3 8h18v6H3zM7 11h1M16 11h1M12 8V4h3M7 14l1 3-3 2M17 14l-1 3 3 2M5 17a2 2 0 1 0 .01 0M19 17a2 2 0 1 0 .01 0M9 5H6',wide:'M3 4h18v16H3zM7 4v16M17 4v16',plain:'M3 4h18v16H3zM7 8h10M7 12h6',crack:'M3 3h18v18H3zM15 3l-5 7 5 2-6 9M10 10l-4-2',light:'M9 17v-2a7 7 0 1 1 6 0v2zM9 21h6M12 17v-5M10 10l2 2 2-2',water:'M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13zM8 15q0 3 3 3',file:'M5 3h10l4 4v14H5zM15 3v5h4M9 12h6M9 16h5',check:'M3 13l6 6L21 5',pin:'M12 22s7-8 7-13a7 7 0 0 0-14 0c0 5 7 13 7 13zM12 6a3 3 0 1 0 .01 0',box:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',cut:'M4 16v-5a8 8 0 0116 0v5M2 16h20M5 20h14M12 4v8',layers:'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',route:'M5 8a2.5 2.5 0 1 0-.01 0M19 21a2.5 2.5 0 1 0-.01 0M5 8v1q0 3 3 3h8q3 0 3 3v1M17 3h4v4h-4z',map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15M15 6v15',full:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',exit:'M9 3v6H3M15 3v6h6M3 15h6v6M15 21v-6h6',i:'M12 21a9 9 0 1 0-.01 0M12 11v5M12 7.5v.2',plus:'M5 12h14M12 5v14',minus:'M5 12h14',focus:'M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M12 16a4 4 0 1 0-.01 0',tunnel:'M2 19v-7a10 10 0 0 1 20 0v7h-3v-7a7 7 0 0 0-14 0v7zM10 13l-2 7M14 13l2 7',road:'M9 3 3 21M15 3l6 18M12 5v2m0 4v2m0 4v3',spin:'M6 8C1 9-1 15 7 17c5 2 15 0 15-5 0-3-4-5-11-5M14 4l-3 3 3 3M11 13h2',close:'M5 5l14 14M5 19 19 5',play:'M6 4v16l13-8z',pause:'M8 4v16M16 4v16',mouse:'M5 10v5a7 7 0 0014 0V9a7 7 0 00-14 0zM12 6v5'};
+Object.assign(icons,{
+ ixdashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ ixcalendar:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15l3 3 5-5',
+ ixlist:'M3 5l1.5 1.5L7 4M10 5h11M3 12l1.5 1.5L7 11M10 12h11M3 19l1.5 1.5L7 18M10 19h11',
+ ixplay:'M12 2a10 10 0 1 0 .01 0M10 8l6 4-6 4z',
+ ixreport:'M5 3h10l4 4v14H5zM14 3v5h5M9 16v-2m3 2v-5m3 5v-3',
+ ixsearch:'M10.5 3a7.5 7.5 0 1 0 .01 0M16 16l5 5',ixleft:'M15 5l-7 7 7 7',ixright:'M9 5l7 7-7 7',
+ ixsend:'M3 10L21 3l-6 18-4-8zM11 13L21 3',ixdown:'M12 3v12M7 10l5 5 5-5M3 15v5h18v-5',
+ ixbag:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',ixedit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+ ixwarn:'M12 3L22 21H2zM12 10v4m0 3v.2',ixloc:'M12 22S4 13 4 10a8 8 0 0 1 16 0c0 4-8 12-8 12zM12 7a3 3 0 1 0 .01 0',
+ ixrefresh:'M20 9A9 9 0 1 0 20 16M20 3v6h-6',ixfolder:'M2 6h8l2 2h10v12H2zM2 11h20',
+ ixstairs:'M2 19h6v-5h5V9h5V4h4M3 12l8-8M5 4h6v6'
+});
+Object.assign(icons,{
+ aiTune:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10M8 4v4h4V4zM14 10v4h4v-4zM6 16v4h4v-4z',
+ aiCrack:'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4M11 3l3 5-4 4 4 3-3 6m-1-9-4-2',
+ aiLamp:'M9 18h6m-5 3h4M9 15c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7ZM9 8l3 3 3-3m-3 3v4',
+ aiPair:'M10 4H3v16h7m4-16h7v16h-7M12 2v20M6 8h2m-5 9 5-5 2 2m4-1 2-2 5 5',
+ aiReview:'M8 5H5v16h14V5h-3M9 3h6v4H9zm-1 11 3 3 5-6',
+ aiChip:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+ aiPlus:'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16m6 14 5 5M8 11h6m-3-3v6',
+ aiMinus:'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16m6 14 5 5M8 11h6',
+ aiFit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 9h8v6H8z',
+ aiBox:'M4 4h16v16H4zM1 4h6M4 1v6m13 13h6m-3-3v6',
+ aiTrend:'M3 4v16h18M6 15l4-4 4 2 7-8m-5 0h5v5',
+ aiDown:'M4 9l8 7 8-7',aiBatch:'M7 3h14v14h-4M3 7h14v14H3zM7 14l2 2 4-5'
+});
+Object.assign(icons,{
+ dcImage:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8a1.3 1.3 0 1 0 .01 0',
+ dcHeat:'M12 2c1 5-5 7-5 11a4 4 0 0 1-2-3C0 19 12 26 18 19c4-4 2-10-2-13 1 4-1 5-1 5 0-4-1-7-3-9zM12 14c0 2-4 3-2 6M12 14c4 3 3 5 2 6',
+ dcMeter:'M3 5h18v14H3zM6 14a6 6 0 1 1 12 0M12 14l3-4M10 16h4',
+ dcDb:'M3 6a9 3.5 0 1 0 18 0a9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0',
+ dcUp:'M12 16V3M6 9l6-6 6 6M3 15v6h18v-6',
+ dcPlug:'M10 14l4-4M8 9l-3 3a5 5 0 0 0 7 7l3-3M9 8l3-3a5 5 0 0 1 7 7l-3 3',
+ dcDisk:'M3 4h18v6H3zM3 14h18v6H3zM6 7h2m-2 10h2m8-10h2m-2 10h2',
+ dcShare:'M18 3a3 3 0 1 0 .01 0M18 15a3 3 0 1 0 .01 0M5 9a3 3 0 1 0 .01 0M8 11l7-4M8 13l7 4',
+ dcEye:'M2 12q10-15 20 0-10 15-20 0zM12 9a3 3 0 1 0 .01 0',
+ dcRing:'M10 2v10h10a9 9 0 1 1-10-10M14 2v6h7q-1-5-7-6',
+ dcArrow:'M4 12h16m-6-6 6 6-6 6',dcMenu:'M3 5h18M3 12h18M3 19h18',dcDots:'M6 12h.2m5.8 0h.2m5.8 0h.2',
+ dcTick:'M21 12a9 9 0 1 1-5-8M9 11l3 3 9-10',
+ dcClock:'M12 3a9 9 0 1 0 .01 0M12 7v6l4 2',dcChart:'M3 4v17h18M6 15l5-6 4 3 6-8M16 4h5v5'
+});
+Object.assign(icons,{
+ lFilter:'M3 4h18l-7 8v7l-4 2v-9Z',lTime:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
+ lRun:'M6 4l13 8-13 8z',lClose:'M5 5l14 14M5 19L19 5',lPlus:'M12 4v16M4 12h16',
+ lBell:'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20q2 2 4 0M12 1v2',
+ lDoc:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h5',
+ lCheck:'M5 12l4 4L19 6',lDoor:'M9 5l7 7-7 7',lStop:'M7 6v12M17 6v12',
+ lLight:'M9 17v-1a7 7 0 1 1 6 0v1zM9 21h6M12 17v-6M9 9l3 2 3-2',
+ lList:'M3 5h1M3 12h1M3 19h1M9 5h12M9 12h12M9 19h12',
+ lUser:'M12 3a4 4 0 1 0 .01 0M3 21q1-12 18 0',
+ lAlarm:'M5 17v-6a7 7 0 0 1 14 0v6M3 20h18v-3H3zM12 1v1M2 3l2 2M22 3l-2 2M9 12v-1a3 3 0 0 1 3-3',
+ lRestart:'M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l4 2',
+ lPin:'M12 21Q4 13 4 9a8 8 0 1 1 16 0q0 4-8 12ZM12 6a3 3 0 1 0 .01 0',
+ lGauge:'M2 18a10 10 0 1 1 20 0H2zM12 15l5-6M6 12l1 1M12 7v1M12 14a1 1 0 1 0 .1 0',
+ lSignal:'M2 12h5l3-9 4 18 3-9h5',lCopy:'M3 4h14v13H3zM7 20h14V7',
+ lBook:'M2 5q5-3 10 0 5-3 10 0v15q-5-3-10 0-5-3-10 0ZM12 5v15',
+ lSmoke:'M3 9c3 2 5 2 8 0s6-2 10 0M3 14q4 3 8 0t10 0M3 19q4 3 8 0t10 0M8 5V3M16 4V2',
+ lBuzzer:'M3 9v6h4l6 5V4L7 9zM16 8q4 4 0 8M19 5q6 7 0 14',lPan:'M2 4h20v4H2ZM4 8v3a8 8 0 1 0 16 0V8M12 10a3 3 0 1 0 .01 0M7 22h10'
+});
+Object.assign(icons,{
+ fxRadar:'M12 2l9 5v10l-9 5-9-5V7zM12 2v10l9 5M12 12l-9 5m0-10 9 5 9-5M12 12v10M12 6l6 4-1 5-5 3-7-2 2-6z',
+ fxTunnel:'M2 20V12a10 10 0 0 1 20 0v8l-3-2v-6a7 7 0 0 0-14 0v6zM8 20l2-8m6 8-2-8M12 20v-2m0-3v-1',
+ fxGrid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ fxList:'M8 6h12M8 12h12M8 18h12M3 6h.4M3 12h.4M3 18h.4',
+ fxCheck:'M8 4H5v17h14V4h-3M8 2h8v5H8zM8 14l3 3 5-6',
+ fxAdd:'M14 2H5v20h14V7zM14 2v6h5M9 14h6m-3-3v6',
+ fxPin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+ fxArrow:'M9 5l7 7-7 7',fxRoll:'M3 11a9 9 0 1 1 1 6M3 4v7h7M12 7v5l3 2',
+ fxSearch:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
+ fxRule:'M4 4h16v16H4zM8 8h8m-8 4h8m-8 4h4'
+});
+Object.assign(icons,{
+ tpEye:'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M3 12Q12 1 21 12Q12 23 3 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ tpMind:'M12 2l9 5v10l-9 5-9-5V7zM12 2v5M3 7l5 3M21 7l-5 3M3 17l5-3m13 3-5-3m-4 8v-5M12 7l4 2.5v5L12 17l-4-2.5v-5zM12 7v5l4 2.5M12 12l-4 2.5',
+ tpSend:'M3 10L21 3l-7 18-3-8-8-3ZM11 13L21 3M2 18l4-4M5 22l4-4',
+ tpLink:'M9 4h6v5H9zM2 16h6v5H2zm14 0h6v5h-6zM12 9v4H5v3m7-3h7v3',
+ tpPlay:'M6 3l14 9-14 9z',
+ tpBook:'M12 6Q7 2 2 5v14q5-3 10 1 5-4 10-1V5q-5-3-10 1v14M6 9l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1',
+ tpTool:'M3 5h18M3 12h18M3 19h18M7 3v4m9 3v4m-7 3v4',
+ tpEdit:'M14 5l5 5M4 20l4-1L21 6l-4-4L4 15zM12 21h9',
+ tpUser:'M12 12a4.5 4.5 0 1 0-0.01-9 4.5 4.5 0 1 0 .01 9ZM3 21q2-12 18 0Z',
+ tpCode:'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',tpCheck:'M5 12l4 4L19 6',tpPlus:'M4 12h16m-8-8v16',
+ tpFile:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 5h5',tpSide:'M4 5h16M4 12h16M4 19h16'
+});
+Object.assign(icons,{oAccept:'M2 12l6 6L22 4M12 2H4v20h16V11',oFix:'M5 19l-2 2M6 16l9-9a5 5 0 0 1 6-5l-4 4 2 2 3-3a5 5 0 0 1-6 6l-8 9a2 2 0 1 1-3-3z',oReview:'M4 3h13v7M4 3v18h7M7 8h6M7 12h3M17 12a4 4 0 1 0 .01 0M20 19l3 3',oBack:'M9 5l-6 6 6 6M3 11h12q6 0 6 7',oBox:'M3 3h18v5H3zM5 9v12h14V9M10 12h4',oClose:'M12 22a10 10 0 1 1 .1 0M7 12l3 3 7-7',oStat:'M3 3v18h18M7 17v-6M12 17V5M17 17V8',oEye:'M2 12q10-15 20 0Q12 27 2 12ZM12 9a3 3 0 1 0 .01 0',oMove:'M12 2v20M8 8l-5 4 5 4M16 8l5 4-5 4',oPhoto:'M3 4h18v16H3zM3 17l6-7 6 6 3-3 3 3M15 8a1 1 0 1 0 .01 0'});
