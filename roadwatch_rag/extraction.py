@@ -128,8 +128,12 @@ def read_source(path):
 
 def extract(path, supplied):
     path = Path(path)
-    raw = read_source(path)
-    kind = path.suffix.lower().lstrip('.')
+    return extract_bytes(read_source(path), path.suffix.lower().lstrip('.'), supplied)
+
+
+def extract_bytes(raw, kind, supplied):
+    if not 0 < len(raw) <= MAX_FILE:
+        raise ValueError('Empty or oversized source')
     if kind == 'pdf':
         from pypdf import PdfReader, __version__
 

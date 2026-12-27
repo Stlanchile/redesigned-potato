@@ -32,6 +32,7 @@ class Store:
         self.registration = encode(self.public_source)
         self.context = encode([settings['telemetry.provider'], settings['telemetry.local_port'],
                                source['mission_id'], source['target_id']])
+        self.observer = None
         self.assignment = None
         self.archive = False
         self.writer = Lock()
@@ -54,6 +55,8 @@ class Store:
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
             with closing(sqlite3.connect(self.path, timeout=.25)) as db:
                 db.executescript(SCHEMA)
+                if self.observer:
+                    self.observer.initialize(db)
                 with db:
                     # A new assignment is not a new generation of sensor data.
                     db.execute('INSERT OR IGNORE INTO sources(scope,registration) VALUES (?,?)',
@@ -154,7 +157,7 @@ class Store:
             db.execute('INSERT INTO gaps(scope,channel,started_at,reason,sampled_at) VALUES (?,?,?,?,?)',
                        (*args, at, reason, stamp))
 
-    def record(self, data, link, now):
+    def record(self, data, link, now, *, observation=None):
         at = utc(now)
         for key in RGB:
             data['channels'][key] = self.frame(key, data['channels'][key])
@@ -170,7 +173,14 @@ class Store:
                 reason = link if link != 'connected' else row['quality'] if row['quality'] != 'ok' else (
                     'stale' if freshness == 'stale' else None)
                 self.gap(db, key, at, reason, row['sampled_at'])
-            observe(db, self.scope, self.assignment, self.source, data, link, now)
+            source = self.source
+            if self.observer and observation:
+                source = self.observer.source_at(db, observation, data, now, link)
+            if not observation or observation.get('outcome') not in (
+                    'late', 'replayed', 'switch_pending', 'time_pending'):
+                observe(db, self.scope, self.assignment, source, data, link, now)
+            if self.observer and observation:
+                self.observer.record(db, observation, data, link, now, self.interruption)
             db.execute('UPDATE sources SET last_poll=? WHERE scope=?', (at, self.scope))
             prune = self.prune_at is None or now >= self.prune_at
             if prune:

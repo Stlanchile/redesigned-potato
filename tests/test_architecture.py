@@ -15,7 +15,7 @@ from robot_gateway import RobotConfig, RobotGateway
 from server import RoadWatchServer
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'roadwatch_telemetry', 'roadwatch_work_orders', 'roadwatch_devices', 'roadwatch_app', 'roadwatch_config', 'roadwatch_rag', 'roadwatch_sensors',
+PACKAGES = {'roadwatch_records', 'roadwatch_telemetry', 'roadwatch_work_orders', 'roadwatch_devices', 'roadwatch_app', 'roadwatch_config', 'roadwatch_rag', 'roadwatch_sensors',
             'roadwatch_spatial', 'roadwatch_missions', 'agent_runtime', 'incident_agents'}
 FILES = {'server', 'robot_gateway', 'evidence_store', 'roadwatch_time'}
 
@@ -52,7 +52,7 @@ class Architecture(unittest.TestCase):
                     continue  # Lazy compatibility wrapper for live_problem only.
                 dependency = target.split('.')[0]
                 edge = f'{name} imports {target}'
-                if owner in {'roadwatch_config', 'incident_agents', 'roadwatch_time'}:
+                if owner in {'roadwatch_records', 'roadwatch_config', 'incident_agents', 'roadwatch_time'}:
                     self.assertIn(dependency, {owner, 'roadwatch_time'}, edge)
                 if owner not in {'server', 'roadwatch_app', 'agent_runtime'}:
                     self.assertNotIn(dependency, {'agent_runtime', 'roadwatch_app', 'server'}, edge)

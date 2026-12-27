@@ -50,7 +50,7 @@ def detail(db, ops, mission, store, settings):
                 hazard_verification='unverified')
 
 
-def close(db, ops, mission, store, settings, reason):
+def close(db, ops, mission, store, settings, reason, *, missing_checks=None):
     mid = mission['mission_id']
     if ops is UNAVAILABLE_JOURNAL:
         raise Conflict('运行日志暂不可用，请恢复后重试结束任务', 'STORAGE_UNAVAILABLE')
@@ -70,8 +70,11 @@ def close(db, ops, mission, store, settings, reason):
             VALUES (?,?,?,?,?,?,?,?)
         """, (identifier('FU'), mid, key, kind, now, oid, event, order))
 
-    for key in gaps:
-        require(key, 'missed')
+    if missing_checks:
+        missing_checks(db, mission)
+    else:
+        for key in gaps:
+            require(key, 'missed')
     events = {i['observation_id']: i['event_id'] for i in snapshot['incidents']}
     for item in snapshot['observations']:
         if not item['superseded_by'] and item['result'] == 'abnormal':

@@ -131,8 +131,10 @@ class Manual:
     def create(self, data):
         require(data.keys() <= EDITABLE | LINKS | {'action_id'})
         fields = editable(data)
-        links = self.links(data)
+        return self.prepare_create(data, fields, self.links(data))
 
+    @staticmethod
+    def prepare_create(data, fields, links):
         def commit(db, now):
             oid = 'WO-MAN-' + uuid4().hex
             body = dict(**fields, **links, order_id=oid, source='manual', version=1, status='draft',

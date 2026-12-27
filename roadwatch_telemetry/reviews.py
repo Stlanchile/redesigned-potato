@@ -95,7 +95,13 @@ class Reviews:
             if not self.enabled:
                 raise Problem(409, 'STATE_CONFLICT', '采集已关闭，只允许查阅原有记录')
             item = read_item(db, scope, key, data)
-        with verified(self.evidence, self.store.source, item, data.get('association')) as link:
+            source, interval = self.store.source, None
+            if self.store.observer and data.get('association'):
+                from .onboard import active
+                interval = active(db, scope, item['first_seen'])
+                match(interval and source['origin'] == 'synthetic')
+                source = dict(source, mission_id=interval['mission_id'], target_id=interval['target_id'])
+        with verified(self.evidence, source, item, data.get('association'), interval) as link:
             return write(self._commit, scope, key, data, raw, link)
 
     def _commit(self, scope, key, data, raw, link):

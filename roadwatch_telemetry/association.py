@@ -3,7 +3,7 @@ from contextlib import closing, contextmanager
 import json
 import sqlite3
 
-from roadwatch_missions.store import OPERATOR, VERSION, binding, catalog
+from roadwatch_missions.store import EXERCISE, OPERATOR, VERSION, binding, catalog, exercise_targets
 
 from .common import Problem, require, valid
 from .snapshot import instant
@@ -29,15 +29,19 @@ def match(ok):
         raise Problem(409, 'EVIDENCE_CONFLICT', '无法核验同一任务、来源、点位、时间及上报原图，请保留待复核')
 
 
-def verify(db, evidence, source, item, selected):
+def verify(db, evidence, source, item, selected, interval=None):
     mid, target, mode = selected['mission_id'], selected['target_id'], selected['mode']
     event, oid, eid = selected['incident_id'], selected['observation_id'], selected['evidence_id']
     physical = source['origin'] == 'physical'
     match(item['source'] == source and source['robot_id'] and source['mission_id'] == mid and
           source['target_id'] == target and source['purpose'] == mode and physical == (mode == 'field'))
-    match(target in catalog(mode))
     bound = binding(db, event)
-    match(bound and bound['catalog_version'] == VERSION and
+    version = VERSION
+    if interval and not physical and mode == 'exercise' and target in {t['target_id'] for t in exercise_targets()}:
+        version = EXERCISE
+    else:
+        match(target in catalog(mode))
+    match(bound and bound['catalog_version'] == version and
           all(bound[k] == v for k, v in selected.items() if k != 'incident_id'))
     mission = db.execute('SELECT * FROM missions_v1 WHERE mission_id=?', (mid,)).fetchone()
     match(mission and mission['status'] in ('active', 'closed') and mission['activated_at'])
@@ -76,18 +80,21 @@ def verify(db, evidence, source, item, selected):
         times.append(instant(basis['sampled_at']))
     else:
         match(item['basis'] is None)
+    if interval:
+        match(min(times) >= instant(interval['start']) and
+              (not interval['end'] or max(times) < instant(interval['end'])))
     match(min(times) >= start and (not end or max(times) <= end) and
           (max(times) - min(times)).total_seconds() <= 300)
     try:
         evidence._read_original(photo)
     except OSError:
         match(False)
-    return dict(selected, robot_id=photo['robot_id'], sha256=photo['sha256'], catalog_version=VERSION,
+    return dict(selected, robot_id=photo['robot_id'], sha256=photo['sha256'], catalog_version=version,
                 photo_at=photo[clock], photo_clock=clock)
 
 
 @contextmanager
-def verified(evidence, source, item, selected):
+def verified(evidence, source, item, selected, interval=None):
     if selected is None:
         yield None
         return
@@ -99,7 +106,7 @@ def verified(evidence, source, item, selected):
         db.execute('BEGIN IMMEDIATE')
         db.execute('PRAGMA query_only=ON')
         try:
-            link = verify(db, evidence, source, item, selected)
+            link = verify(db, evidence, source, item, selected, interval)
         except (ValueError, TypeError, LookupError, OverflowError) as exc:
             raise Problem(409, 'EVIDENCE_CONFLICT', '任务证据不一致') from exc
         yield link

@@ -57,6 +57,7 @@ class Telemetry:
         delay = interval
         while not self.client.stopped.is_set():
             started = monotonic()
+            observation = self.store.observer.begin(self.clock()) if self.store.observer else None
             try:
                 if self.store.assignment is None:
                     self.store.start()
@@ -71,7 +72,11 @@ class Telemetry:
             data = normalize(payload, now, self.settings)
             try:
                 if link != 'storage_error':
-                    self.store.record(data, link, now)
+                    if observation is None:
+                        self.store.record(data, link, now)
+                    else:
+                        self.store.observer.feedback(observation, payload)
+                        self.store.record(data, link, now, observation=observation)
             except (sqlite3.Error, OSError, ValueError, LookupError, TypeError, OverflowError, RecursionError):
                 data, link = normalize({}, now, self.settings), 'storage_error'
             # A standby may have waited for a healthy writer. Only report

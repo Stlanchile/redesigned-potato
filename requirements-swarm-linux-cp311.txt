@@ -1,6 +1,6 @@
 # CPython 3.11, Linux x86_64. Public PyPI wheels only.
 # Direct imports: langgraph, langgraph-checkpoint, langgraph-checkpoint-sqlite,
-# langsmith, pypdf, python-dotenv. Other pins are transitive dependencies.
+# langsmith, pillow, pypdf, python-dotenv. Other pins are transitive dependencies.
 --only-binary=:all:
 --require-hashes
 aiosqlite==0.22.1 --hash=sha256:21c002eb13823fad740196c5a2e9d8e62f6243bd9e7e4a1f87fb5e44ecb4fceb
@@ -28,6 +28,7 @@ langsmith==0.16.12 --hash=sha256:ec50cb512c089998425dd9fc44940929e4621dc85d8205f
 meteorjson==3.13.0 --hash=sha256:62dfcf868156abecb888c5123353232f6bf8758b2e2a5bb38efff00660100a27
 ormsgpack==1.13.1 --hash=sha256:69dcbde4fca8c01f0934cee00a1c21f49bdc1c8b6b0eb3ca8d811ceddea26902
 packaging==26.4 --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+pillow==13.0.0 --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c
 pydantic==2.14.4 --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc
 pydantic-core==2.50.5 --hash=sha256:488319076ec92908b91fc6265ce761f1d78748f69f85518564fd16bf333e1b70
 pypdf==7.3.1 --hash=sha256:2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3

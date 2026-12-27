@@ -23,6 +23,7 @@ langsmith==0.16.12
 meteorjson==3.13.0
 ormsgpack==1.13.1
 packaging==26.4
+pillow==13.0.0
 pydantic==2.14.4
 pydantic-core==2.50.5
 pypdf==7.3.1

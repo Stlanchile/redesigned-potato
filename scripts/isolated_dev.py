@@ -295,6 +295,14 @@ def run(args, state):
             port = args.backend_port if dev else args.port
             command = [str(python), 'server.py', '--port', str(port)]
             settings = backend_env(ROOT, state, env, auth, dashboard_mode)
+            if args.backend_next:
+                if auth != 'session':
+                    raise LaunchError('候选能力只允许本机会话演练。')
+                command.append('--backend-next')
+            if args.allow_shared_closure:
+                if not args.backend_next:
+                    raise LaunchError('共享席销号须显式启用候选演练。')
+                command.append('--allow-shared-closure')
             if simulation:
                 # Keep simulated samples, mission data and receipts out of
                 # both regular development and device exercise databases.
@@ -370,6 +378,8 @@ def main(*, state=None):
         scope.add_argument('--port', type=port_number, required=True)
         if command in ('dev', 'backend'):
             scope.add_argument('--simulate-devices', action='store_true')
+            scope.add_argument('--backend-next', action='store_true')
+            scope.add_argument('--allow-shared-closure', action='store_true')
         if command == 'dev':
             scope.add_argument('--backend-port', type=port_number, required=True)
         if command == 'backend':

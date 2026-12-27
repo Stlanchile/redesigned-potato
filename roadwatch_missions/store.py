@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from roadwatch_spatial.exercise import VERSION as EXERCISE, targets as exercise_targets
 from roadwatch_spatial.catalog import ASSETS, CATALOG, POINTS, semantic
 
 OPERATOR = '部署授权操作席'
@@ -75,6 +76,11 @@ def catalog(mode):
 
 
 def target(mission, key):
+    if mission['catalog_version'] == EXERCISE and mission['mode'] == 'exercise':
+        item = {v['target_id']: v for v in exercise_targets()}.get(text(key))
+        if not item:
+            raise InvalidRequest('目标不属于此演练模板')
+        return item
     if mission['catalog_version'] != VERSION:
         raise Conflict('巡检目录版本已变化', 'REVISION_CONFLICT')
     item = catalog(mission['mode']).get(text(key))

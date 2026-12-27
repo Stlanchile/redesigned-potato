@@ -1,0 +1,2354 @@
+[
+  {
+    "operationId": "nextGetCapabilities",
+    "name": "nextGetCapabilities-1-valid",
+    "schema": "NextGetCapabilitiesQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetCapabilities",
+    "name": "nextGetCapabilities-1-invalid",
+    "schema": "NextGetCapabilitiesQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetCatalog",
+    "name": "nextGetCatalog-1-valid",
+    "schema": "NextGetCatalogQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetCatalog",
+    "name": "nextGetCatalog-1-invalid",
+    "schema": "NextGetCatalogQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetOverview",
+    "name": "nextGetOverview-1-valid",
+    "schema": "NextGetOverviewQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetOverview",
+    "name": "nextGetOverview-1-invalid",
+    "schema": "NextGetOverviewQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetReceipts",
+    "name": "nextGetReceipts-1-valid",
+    "schema": "NextGetReceiptsQuery",
+    "valid": true,
+    "value": {
+      "action_id": "nextGetReceipts-1"
+    }
+  },
+  {
+    "operationId": "nextGetReceipts",
+    "name": "nextGetReceipts-1-invalid",
+    "schema": "NextGetReceiptsQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetPlans",
+    "name": "nextGetPlans-1-valid",
+    "schema": "NextGetPlansQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetPlans",
+    "name": "nextGetPlans-1-invalid",
+    "schema": "NextGetPlansQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetDispatches",
+    "name": "nextGetDispatches-1-valid",
+    "schema": "NextGetDispatchesQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetDispatches",
+    "name": "nextGetDispatches-1-invalid",
+    "schema": "NextGetDispatchesQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetFiles",
+    "name": "nextGetFiles-1-valid",
+    "schema": "NextGetFilesQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetFiles",
+    "name": "nextGetFiles-1-invalid",
+    "schema": "NextGetFilesQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetTimeline",
+    "name": "nextGetTimeline-1-valid",
+    "schema": "NextGetTimelineQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetTimeline",
+    "name": "nextGetTimeline-1-invalid",
+    "schema": "NextGetTimelineQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetFilesContent",
+    "name": "nextGetFilesContent-1-valid",
+    "schema": "NextGetFilesContentQuery",
+    "valid": true,
+    "value": {
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextGetFilesContent",
+    "name": "nextGetFilesContent-1-invalid",
+    "schema": "NextGetFilesContentQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetBindings",
+    "name": "nextGetBindings-1-valid",
+    "schema": "NextGetBindingsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetBindings",
+    "name": "nextGetBindings-1-invalid",
+    "schema": "NextGetBindingsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetAlarms",
+    "name": "nextGetAlarms-1-valid",
+    "schema": "NextGetAlarmsQuery",
+    "valid": true,
+    "value": {
+      "mission_id": "MIS-00000000000000000000000000000000"
+    }
+  },
+  {
+    "operationId": "nextGetAlarms",
+    "name": "nextGetAlarms-1-invalid",
+    "schema": "NextGetAlarmsQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetGasCsv",
+    "name": "nextGetGasCsv-1-valid",
+    "schema": "NextGetGasCsvQuery",
+    "valid": true,
+    "value": {
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "source_id": "TRON1-SIM"
+    }
+  },
+  {
+    "operationId": "nextGetGasCsv",
+    "name": "nextGetGasCsv-1-invalid",
+    "schema": "NextGetGasCsvQuery",
+    "valid": false,
+    "value": {
+      "source_id": "TRON1-SIM"
+    }
+  },
+  {
+    "operationId": "nextGetChecks",
+    "name": "nextGetChecks-1-valid",
+    "schema": "NextGetChecksQuery",
+    "valid": true,
+    "value": {
+      "mission_id": "MIS-00000000000000000000000000000000"
+    }
+  },
+  {
+    "operationId": "nextGetChecks",
+    "name": "nextGetChecks-1-invalid",
+    "schema": "NextGetChecksQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetReports",
+    "name": "nextGetReports-1-valid",
+    "schema": "NextGetReportsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetReports",
+    "name": "nextGetReports-1-invalid",
+    "schema": "NextGetReportsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetReportsExport",
+    "name": "nextGetReportsExport-1-valid",
+    "schema": "NextGetReportsExportQuery",
+    "valid": true,
+    "value": {
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextGetReportsExport",
+    "name": "nextGetReportsExport-1-invalid",
+    "schema": "NextGetReportsExportQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetDetections",
+    "name": "nextGetDetections-1-valid",
+    "schema": "NextGetDetectionsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetDetections",
+    "name": "nextGetDetections-1-invalid",
+    "schema": "NextGetDetectionsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetEvaluate",
+    "name": "nextGetEvaluate-1-valid",
+    "schema": "NextGetEvaluateQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetEvaluate",
+    "name": "nextGetEvaluate-1-invalid",
+    "schema": "NextGetEvaluateQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetAssessments",
+    "name": "nextGetAssessments-1-valid",
+    "schema": "NextGetAssessmentsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetAssessments",
+    "name": "nextGetAssessments-1-invalid",
+    "schema": "NextGetAssessmentsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetRepairs",
+    "name": "nextGetRepairs-1-valid",
+    "schema": "NextGetRepairsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetRepairs",
+    "name": "nextGetRepairs-1-invalid",
+    "schema": "NextGetRepairsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetVerifications",
+    "name": "nextGetVerifications-1-valid",
+    "schema": "NextGetVerificationsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetVerifications",
+    "name": "nextGetVerifications-1-invalid",
+    "schema": "NextGetVerificationsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetMaterials",
+    "name": "nextGetMaterials-1-valid",
+    "schema": "NextGetMaterialsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetMaterials",
+    "name": "nextGetMaterials-1-invalid",
+    "schema": "NextGetMaterialsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetCitations",
+    "name": "nextGetCitations-1-valid",
+    "schema": "NextGetCitationsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetCitations",
+    "name": "nextGetCitations-1-invalid",
+    "schema": "NextGetCitationsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetAnswers",
+    "name": "nextGetAnswers-1-valid",
+    "schema": "NextGetAnswersQuery",
+    "valid": true,
+    "value": {
+      "q": "复核原件"
+    }
+  },
+  {
+    "operationId": "nextGetAnswers",
+    "name": "nextGetAnswers-1-invalid",
+    "schema": "NextGetAnswersQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetRunsStream",
+    "name": "nextGetRunsStream-1-valid",
+    "schema": "NextGetRunsStreamQuery",
+    "valid": true,
+    "value": {
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextGetRunsStream",
+    "name": "nextGetRunsStream-1-invalid",
+    "schema": "NextGetRunsStreamQuery",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetWorkflows",
+    "name": "nextGetWorkflows-1-valid",
+    "schema": "NextGetWorkflowsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetWorkflows",
+    "name": "nextGetWorkflows-1-invalid",
+    "schema": "NextGetWorkflowsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetRuns",
+    "name": "nextGetRuns-1-valid",
+    "schema": "NextGetRunsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetRuns",
+    "name": "nextGetRuns-1-invalid",
+    "schema": "NextGetRunsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetProcedures",
+    "name": "nextGetProcedures-1-valid",
+    "schema": "NextGetProceduresQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetProcedures",
+    "name": "nextGetProcedures-1-invalid",
+    "schema": "NextGetProceduresQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetDrills",
+    "name": "nextGetDrills-1-valid",
+    "schema": "NextGetDrillsQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetDrills",
+    "name": "nextGetDrills-1-invalid",
+    "schema": "NextGetDrillsQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextGetManualDevices",
+    "name": "nextGetManualDevices-1-valid",
+    "schema": "NextGetManualDevicesQuery",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "operationId": "nextGetManualDevices",
+    "name": "nextGetManualDevices-1-invalid",
+    "schema": "NextGetManualDevicesQuery",
+    "valid": false,
+    "value": {
+      "unexpected": "blocked"
+    }
+  },
+  {
+    "operationId": "nextPostPlans",
+    "name": "nextPostPlans-1-valid",
+    "schema": "NextPostPlansBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostPlans-1",
+      "expected_version": 0,
+      "action": "create",
+      "title": "演练任务",
+      "template": "exercise-five-v1",
+      "terminal_id": "TRON1-SIM",
+      "start": "2026-01-02T03:00:00Z",
+      "frequency": "once"
+    }
+  },
+  {
+    "operationId": "nextPostPlans",
+    "name": "nextPostPlans-1-invalid",
+    "schema": "NextPostPlansBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "create",
+      "title": "演练任务",
+      "template": "exercise-five-v1",
+      "terminal_id": "TRON1-SIM",
+      "start": "2026-01-02T03:00:00Z",
+      "frequency": "once"
+    }
+  },
+  {
+    "operationId": "nextPostPlans",
+    "name": "nextPostPlans-2-valid",
+    "schema": "NextPostPlansBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostPlans-2",
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "title": "演练任务",
+      "template": "exercise-five-v1",
+      "terminal_id": "TRON1-SIM",
+      "start": "2026-01-02T03:00:00Z",
+      "frequency": "once"
+    }
+  },
+  {
+    "operationId": "nextPostPlans",
+    "name": "nextPostPlans-2-invalid",
+    "schema": "NextPostPlansBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "title": "演练任务",
+      "template": "exercise-five-v1",
+      "terminal_id": "TRON1-SIM",
+      "start": "2026-01-02T03:00:00Z",
+      "frequency": "once"
+    }
+  },
+  {
+    "operationId": "nextPostPlans",
+    "name": "nextPostPlans-3-valid",
+    "schema": "NextPostPlansBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostPlans-3",
+      "expected_version": 1,
+      "action": "pause",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostPlans",
+    "name": "nextPostPlans-3-invalid",
+    "schema": "NextPostPlansBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "pause",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostSchedule",
+    "name": "nextPostSchedule-1-valid",
+    "schema": "NextPostScheduleBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostSchedule-1",
+      "expected_version": 1,
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostSchedule",
+    "name": "nextPostSchedule-1-invalid",
+    "schema": "NextPostScheduleBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-1-valid",
+    "schema": "NextPostDispatchesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDispatches-1",
+      "expected_version": 0,
+      "action": "online",
+      "terminal_id": "TRON1-SIM"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-1-invalid",
+    "schema": "NextPostDispatchesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "online",
+      "terminal_id": "TRON1-SIM"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-2-valid",
+    "schema": "NextPostDispatchesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDispatches-2",
+      "expected_version": 0,
+      "action": "send",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "terminal_id": "TRON1-SIM"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-2-invalid",
+    "schema": "NextPostDispatchesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "send",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "terminal_id": "TRON1-SIM"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-3-valid",
+    "schema": "NextPostDispatchesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDispatches-3",
+      "expected_version": 1,
+      "action": "acknowledge",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-3-invalid",
+    "schema": "NextPostDispatchesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "acknowledge",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-4-valid",
+    "schema": "NextPostDispatchesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDispatches-4",
+      "expected_version": 1,
+      "action": "progress",
+      "id": "example",
+      "progress": 1
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-4-invalid",
+    "schema": "NextPostDispatchesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "progress",
+      "id": "example",
+      "progress": 1
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-5-valid",
+    "schema": "NextPostDispatchesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDispatches-5",
+      "expected_version": 1,
+      "action": "fail",
+      "id": "example",
+      "note": "人工核对"
+    }
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "name": "nextPostDispatches-5-invalid",
+    "schema": "NextPostDispatchesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "fail",
+      "id": "example",
+      "note": "人工核对"
+    }
+  },
+  {
+    "operationId": "nextPostFiles",
+    "name": "nextPostFiles-1-valid",
+    "schema": "NextPostFilesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostFiles-1",
+      "expected_version": 0,
+      "action": "upload",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "kind": "attachment",
+      "source_id": "TRON1-SIM",
+      "sampled_at": "2026-01-02T03:00:00Z",
+      "name": "sample.txt",
+      "content": "b2s=",
+      "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+    }
+  },
+  {
+    "operationId": "nextPostFiles",
+    "name": "nextPostFiles-1-invalid",
+    "schema": "NextPostFilesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "upload",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "kind": "attachment",
+      "source_id": "TRON1-SIM",
+      "sampled_at": "2026-01-02T03:00:00Z",
+      "name": "sample.txt",
+      "content": "b2s=",
+      "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+    }
+  },
+  {
+    "operationId": "nextPostFiles",
+    "name": "nextPostFiles-2-valid",
+    "schema": "NextPostFilesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostFiles-2",
+      "expected_version": 1,
+      "action": "retry",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "kind": "attachment",
+      "source_id": "TRON1-SIM",
+      "sampled_at": "2026-01-02T03:00:00Z",
+      "name": "sample.txt",
+      "id": "example",
+      "content": "b2s=",
+      "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+    }
+  },
+  {
+    "operationId": "nextPostFiles",
+    "name": "nextPostFiles-2-invalid",
+    "schema": "NextPostFilesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "retry",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "kind": "attachment",
+      "source_id": "TRON1-SIM",
+      "sampled_at": "2026-01-02T03:00:00Z",
+      "name": "sample.txt",
+      "id": "example",
+      "content": "b2s=",
+      "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+    }
+  },
+  {
+    "operationId": "nextPostFiles",
+    "name": "nextPostFiles-3-valid",
+    "schema": "NextPostFilesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostFiles-3",
+      "expected_version": 0,
+      "action": "missing",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "kind": "attachment",
+      "source_id": "TRON1-SIM",
+      "sampled_at": "2026-01-02T03:00:00Z",
+      "name": "sample.txt",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostFiles",
+    "name": "nextPostFiles-3-invalid",
+    "schema": "NextPostFilesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "missing",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "kind": "attachment",
+      "source_id": "TRON1-SIM",
+      "sampled_at": "2026-01-02T03:00:00Z",
+      "name": "sample.txt",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostBindings",
+    "name": "nextPostBindings-1-valid",
+    "schema": "NextPostBindingsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostBindings-1",
+      "expected_version": 0,
+      "action": "bind",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "source_id": "TRON1-SIM",
+      "generation": "exercise-1"
+    }
+  },
+  {
+    "operationId": "nextPostBindings",
+    "name": "nextPostBindings-1-invalid",
+    "schema": "NextPostBindingsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "bind",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "target_id": "EX-ENV",
+      "source_id": "TRON1-SIM",
+      "generation": "exercise-1"
+    }
+  },
+  {
+    "operationId": "nextPostBindings",
+    "name": "nextPostBindings-2-valid",
+    "schema": "NextPostBindingsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostBindings-2",
+      "expected_version": 1,
+      "action": "unbind",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostBindings",
+    "name": "nextPostBindings-2-invalid",
+    "schema": "NextPostBindingsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "unbind",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-1-valid",
+    "schema": "NextPostDetectionsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDetections-1",
+      "expected_version": 0,
+      "action": "create",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "input_id": "example",
+      "adapter": "model"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-1-invalid",
+    "schema": "NextPostDetectionsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "create",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "input_id": "example",
+      "adapter": "model"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-2-valid",
+    "schema": "NextPostDetectionsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDetections-2",
+      "expected_version": 0,
+      "action": "batch",
+      "items": [
+        {
+          "mission_id": "MIS-00000000000000000000000000000000",
+          "input_id": "example",
+          "adapter": "model"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-2-invalid",
+    "schema": "NextPostDetectionsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "batch",
+      "items": [
+        {
+          "mission_id": "MIS-00000000000000000000000000000000",
+          "input_id": "example",
+          "adapter": "model"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-3-valid",
+    "schema": "NextPostDetectionsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDetections-3",
+      "expected_version": 1,
+      "action": "receive",
+      "id": "example",
+      "result": {
+        "coordinates": "pixel-xywh",
+        "boxes": []
+      },
+      "model_version": "example",
+      "parameters": {},
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-3-invalid",
+    "schema": "NextPostDetectionsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "receive",
+      "id": "example",
+      "result": {
+        "coordinates": "pixel-xywh",
+        "boxes": []
+      },
+      "model_version": "example",
+      "parameters": {},
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-4-valid",
+    "schema": "NextPostDetectionsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDetections-4",
+      "expected_version": 1,
+      "action": "review",
+      "id": "example",
+      "result": {
+        "coordinates": "pixel-xywh",
+        "boxes": []
+      },
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-4-invalid",
+    "schema": "NextPostDetectionsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "review",
+      "id": "example",
+      "result": {
+        "coordinates": "pixel-xywh",
+        "boxes": []
+      },
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-5-valid",
+    "schema": "NextPostDetectionsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDetections-5",
+      "expected_version": 1,
+      "action": "retry",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDetections",
+    "name": "nextPostDetections-5-invalid",
+    "schema": "NextPostDetectionsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "retry",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostEvaluate",
+    "name": "nextPostEvaluate-1-valid",
+    "schema": "NextPostEvaluateBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostEvaluate-1",
+      "expected_version": 0,
+      "annotation_set": "example",
+      "label": "example",
+      "cases": [
+        {
+          "site_id": "example",
+          "truth": true,
+          "single": "example",
+          "enhanced": "example"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "nextPostEvaluate",
+    "name": "nextPostEvaluate-1-invalid",
+    "schema": "NextPostEvaluateBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "annotation_set": "example",
+      "label": "example",
+      "cases": [
+        {
+          "site_id": "example",
+          "truth": true,
+          "single": "example",
+          "enhanced": "example"
+        }
+      ]
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-1-valid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostAssessments-1",
+      "expected_version": 0,
+      "action": "create",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "observation_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-1-invalid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "create",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "observation_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-2-valid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostAssessments-2",
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "reason": "复核证据和材料",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "observation_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-2-invalid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "reason": "复核证据和材料",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "observation_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-3-valid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostAssessments-3",
+      "expected_version": 1,
+      "action": "supplement",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-3-invalid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "supplement",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-4-valid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostAssessments-4",
+      "expected_version": 1,
+      "action": "confirm",
+      "id": "example",
+      "reason": "复核证据和材料",
+      "expected_revision": 1
+    }
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "name": "nextPostAssessments-4-invalid",
+    "schema": "NextPostAssessmentsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "confirm",
+      "id": "example",
+      "reason": "复核证据和材料",
+      "expected_revision": 1
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-1-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-1",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "road",
+      "observation_id": "example",
+      "facts": {
+        "obstacle": "example",
+        "response": "detour",
+        "result": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-1-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "road",
+      "observation_id": "example",
+      "facts": {
+        "obstacle": "example",
+        "response": "detour",
+        "result": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-2-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-2",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "steps",
+      "observation_id": "example",
+      "facts": {
+        "control": "example",
+        "passage": "through",
+        "parking": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-2-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "steps",
+      "observation_id": "example",
+      "facts": {
+        "control": "example",
+        "passage": "through",
+        "parking": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-3-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-3",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "crack",
+      "observation_id": "example",
+      "facts": {
+        "evidence_id": "example",
+        "annotated_id": "example",
+        "review": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-3-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "crack",
+      "observation_id": "example",
+      "facts": {
+        "evidence_id": "example",
+        "annotated_id": "example",
+        "review": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-4-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-4",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "cabinet",
+      "observation_id": "example",
+      "facts": {
+        "evidence_id": "example",
+        "meters": {
+          "temperature": {
+            "value": 0,
+            "unit": "°C"
+          },
+          "voltage": {
+            "value": 0,
+            "unit": "V"
+          },
+          "current": {
+            "value": 0,
+            "unit": "A"
+          }
+        },
+        "lamps": {
+          "green": "on",
+          "red": "on",
+          "spare": "on"
+        },
+        "review": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-4-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "cabinet",
+      "observation_id": "example",
+      "facts": {
+        "evidence_id": "example",
+        "meters": {
+          "temperature": {
+            "value": 0,
+            "unit": "°C"
+          },
+          "voltage": {
+            "value": 0,
+            "unit": "V"
+          },
+          "current": {
+            "value": 0,
+            "unit": "A"
+          }
+        },
+        "lamps": {
+          "green": "on",
+          "red": "on",
+          "spare": "on"
+        },
+        "review": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-5-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-5",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "gas",
+      "observation_id": "example",
+      "facts": {
+        "event_id": "example",
+        "buzzer_id": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-5-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "gas",
+      "observation_id": "example",
+      "facts": {
+        "event_id": "example",
+        "buzzer_id": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-6-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-6",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "heat",
+      "observation_id": "example",
+      "facts": {
+        "event_id": "example",
+        "evidence_id": "example",
+        "matrix_id": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-6-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "heat",
+      "observation_id": "example",
+      "facts": {
+        "event_id": "example",
+        "evidence_id": "example",
+        "matrix_id": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-7-valid",
+    "schema": "NextPostChecksBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostChecks-7",
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "smoke",
+      "observation_id": "example",
+      "facts": {
+        "event_id": "example",
+        "buzzer_id": "example",
+        "evidence_id": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostChecks",
+    "name": "nextPostChecks-7-invalid",
+    "schema": "NextPostChecksBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "code": "smoke",
+      "observation_id": "example",
+      "facts": {
+        "event_id": "example",
+        "buzzer_id": "example",
+        "evidence_id": "example"
+      },
+      "conclusion": "example"
+    }
+  },
+  {
+    "operationId": "nextPostReports",
+    "name": "nextPostReports-1-valid",
+    "schema": "NextPostReportsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostReports-1",
+      "expected_version": 0,
+      "action": "create",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "title": "演练任务"
+    }
+  },
+  {
+    "operationId": "nextPostReports",
+    "name": "nextPostReports-1-invalid",
+    "schema": "NextPostReportsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "create",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "title": "演练任务"
+    }
+  },
+  {
+    "operationId": "nextPostReports",
+    "name": "nextPostReports-2-valid",
+    "schema": "NextPostReportsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostReports-2",
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostReports",
+    "name": "nextPostReports-2-invalid",
+    "schema": "NextPostReportsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostReports",
+    "name": "nextPostReports-3-valid",
+    "schema": "NextPostReportsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostReports-3",
+      "expected_version": 1,
+      "action": "submit",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostReports",
+    "name": "nextPostReports-3-invalid",
+    "schema": "NextPostReportsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "submit",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostRepairs",
+    "name": "nextPostRepairs-1-valid",
+    "schema": "NextPostRepairsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostRepairs-1",
+      "expected_version": 0,
+      "action": "transfer",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "order_version": 1,
+      "title": "演练任务",
+      "requirements": "example",
+      "owner_role": "example"
+    }
+  },
+  {
+    "operationId": "nextPostRepairs",
+    "name": "nextPostRepairs-1-invalid",
+    "schema": "NextPostRepairsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "transfer",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "order_version": 1,
+      "title": "演练任务",
+      "requirements": "example",
+      "owner_role": "example"
+    }
+  },
+  {
+    "operationId": "nextPostRepairs",
+    "name": "nextPostRepairs-2-valid",
+    "schema": "NextPostRepairsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostRepairs-2",
+      "expected_version": 0,
+      "action": "feedback",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "order_version": 1,
+      "after_id": "example",
+      "attachment_ids": []
+    }
+  },
+  {
+    "operationId": "nextPostRepairs",
+    "name": "nextPostRepairs-2-invalid",
+    "schema": "NextPostRepairsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "feedback",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "order_version": 1,
+      "after_id": "example",
+      "attachment_ids": []
+    }
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "name": "nextPostVerifications-1-valid",
+    "schema": "NextPostVerificationsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostVerifications-1",
+      "expected_version": 0,
+      "action": "inspect",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "after_id": "example",
+      "passed": true
+    }
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "name": "nextPostVerifications-1-invalid",
+    "schema": "NextPostVerificationsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "inspect",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "after_id": "example",
+      "passed": true
+    }
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "name": "nextPostVerifications-2-valid",
+    "schema": "NextPostVerificationsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostVerifications-2",
+      "expected_version": 1,
+      "action": "rectify",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "after_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "name": "nextPostVerifications-2-invalid",
+    "schema": "NextPostVerificationsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "rectify",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料",
+      "after_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "name": "nextPostVerifications-3-valid",
+    "schema": "NextPostVerificationsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostVerifications-3",
+      "expected_version": 1,
+      "action": "close",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "name": "nextPostVerifications-3-invalid",
+    "schema": "NextPostVerificationsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "close",
+      "order_id": "example",
+      "event_id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-1-valid",
+    "schema": "NextPostMaterialsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostMaterials-1",
+      "expected_version": 0,
+      "action": "case",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "body": "example",
+      "verification_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-1-invalid",
+    "schema": "NextPostMaterialsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "case",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "body": "example",
+      "verification_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-2-valid",
+    "schema": "NextPostMaterialsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostMaterials-2",
+      "expected_version": 0,
+      "action": "register",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "body": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-2-invalid",
+    "schema": "NextPostMaterialsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "register",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "body": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-3-valid",
+    "schema": "NextPostMaterialsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostMaterials-3",
+      "expected_version": 1,
+      "action": "revise",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "body": "example",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-3-invalid",
+    "schema": "NextPostMaterialsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "body": "example",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-4-valid",
+    "schema": "NextPostMaterialsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostMaterials-4",
+      "expected_version": 0,
+      "action": "case",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "file_id": "example",
+      "verification_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-4-invalid",
+    "schema": "NextPostMaterialsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "case",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "file_id": "example",
+      "verification_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-5-valid",
+    "schema": "NextPostMaterialsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostMaterials-5",
+      "expected_version": 0,
+      "action": "register",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "file_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-5-invalid",
+    "schema": "NextPostMaterialsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "register",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "file_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-6-valid",
+    "schema": "NextPostMaterialsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostMaterials-6",
+      "expected_version": 1,
+      "action": "revise",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "file_id": "example",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "name": "nextPostMaterials-6-invalid",
+    "schema": "NextPostMaterialsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "title": "演练任务",
+      "scope": {
+        "asset_ids": [
+          "EX-CRACK"
+        ]
+      },
+      "file_id": "example",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostCitations",
+    "name": "nextPostCitations-1-valid",
+    "schema": "NextPostCitationsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostCitations-1",
+      "expected_version": 0,
+      "action": "link",
+      "target_type": "order",
+      "target_id": "EX-ENV",
+      "target_version": 1,
+      "chunk_id": "ENG-Example@1#s1",
+      "revision_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostCitations",
+    "name": "nextPostCitations-1-invalid",
+    "schema": "NextPostCitationsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "link",
+      "target_type": "order",
+      "target_id": "EX-ENV",
+      "target_version": 1,
+      "chunk_id": "ENG-Example@1#s1",
+      "revision_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostWorkflows",
+    "name": "nextPostWorkflows-1-valid",
+    "schema": "NextPostWorkflowsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostWorkflows-1",
+      "expected_version": 0,
+      "action": "create",
+      "name": "review.jpg",
+      "steps": [
+        {
+          "role": "sense",
+          "tool": "original.read",
+          "checkpoint": true
+        }
+      ],
+      "retries": 0
+    }
+  },
+  {
+    "operationId": "nextPostWorkflows",
+    "name": "nextPostWorkflows-1-invalid",
+    "schema": "NextPostWorkflowsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "create",
+      "name": "review.jpg",
+      "steps": [
+        {
+          "role": "sense",
+          "tool": "original.read",
+          "checkpoint": true
+        }
+      ],
+      "retries": 0
+    }
+  },
+  {
+    "operationId": "nextPostWorkflows",
+    "name": "nextPostWorkflows-2-valid",
+    "schema": "NextPostWorkflowsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostWorkflows-2",
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "name": "review.jpg",
+      "steps": [
+        {
+          "role": "sense",
+          "tool": "original.read",
+          "checkpoint": true
+        }
+      ],
+      "retries": 0,
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostWorkflows",
+    "name": "nextPostWorkflows-2-invalid",
+    "schema": "NextPostWorkflowsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "name": "review.jpg",
+      "steps": [
+        {
+          "role": "sense",
+          "tool": "original.read",
+          "checkpoint": true
+        }
+      ],
+      "retries": 0,
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostRuns",
+    "name": "nextPostRuns-1-valid",
+    "schema": "NextPostRunsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostRuns-1",
+      "expected_version": 0,
+      "action": "start",
+      "workflow_id": "example",
+      "workflow_version": 1,
+      "assessment_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostRuns",
+    "name": "nextPostRuns-1-invalid",
+    "schema": "NextPostRunsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "start",
+      "workflow_id": "example",
+      "workflow_version": 1,
+      "assessment_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostRuns",
+    "name": "nextPostRuns-2-valid",
+    "schema": "NextPostRunsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostRuns-2",
+      "expected_version": 1,
+      "action": "approve",
+      "id": "example",
+      "checkpoint_id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostRuns",
+    "name": "nextPostRuns-2-invalid",
+    "schema": "NextPostRunsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "approve",
+      "id": "example",
+      "checkpoint_id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostRuns",
+    "name": "nextPostRuns-3-valid",
+    "schema": "NextPostRunsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostRuns-3",
+      "expected_version": 0,
+      "action": "fork",
+      "id": "example",
+      "checkpoint_id": "example",
+      "from_version": 1,
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostRuns",
+    "name": "nextPostRuns-3-invalid",
+    "schema": "NextPostRunsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "fork",
+      "id": "example",
+      "checkpoint_id": "example",
+      "from_version": 1,
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostProcedures",
+    "name": "nextPostProcedures-1-valid",
+    "schema": "NextPostProceduresBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostProcedures-1",
+      "expected_version": 0,
+      "action": "create",
+      "title": "演练任务",
+      "steps": [
+        {
+          "device_id": "sim-success",
+          "indicator": "off"
+        }
+      ],
+      "timeout_seconds": 1
+    }
+  },
+  {
+    "operationId": "nextPostProcedures",
+    "name": "nextPostProcedures-1-invalid",
+    "schema": "NextPostProceduresBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "create",
+      "title": "演练任务",
+      "steps": [
+        {
+          "device_id": "sim-success",
+          "indicator": "off"
+        }
+      ],
+      "timeout_seconds": 1
+    }
+  },
+  {
+    "operationId": "nextPostProcedures",
+    "name": "nextPostProcedures-2-valid",
+    "schema": "NextPostProceduresBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostProcedures-2",
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "title": "演练任务",
+      "steps": [
+        {
+          "device_id": "sim-success",
+          "indicator": "off"
+        }
+      ],
+      "timeout_seconds": 1,
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostProcedures",
+    "name": "nextPostProcedures-2-invalid",
+    "schema": "NextPostProceduresBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "revise",
+      "id": "example",
+      "title": "演练任务",
+      "steps": [
+        {
+          "device_id": "sim-success",
+          "indicator": "off"
+        }
+      ],
+      "timeout_seconds": 1,
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostDrills",
+    "name": "nextPostDrills-1-valid",
+    "schema": "NextPostDrillsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDrills-1",
+      "expected_version": 0,
+      "action": "start",
+      "procedure_id": "example",
+      "procedure_version": 1,
+      "incident_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDrills",
+    "name": "nextPostDrills-1-invalid",
+    "schema": "NextPostDrillsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "start",
+      "procedure_id": "example",
+      "procedure_version": 1,
+      "incident_id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostDrills",
+    "name": "nextPostDrills-2-valid",
+    "schema": "NextPostDrillsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDrills-2",
+      "expected_version": 1,
+      "action": "authorize",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostDrills",
+    "name": "nextPostDrills-2-invalid",
+    "schema": "NextPostDrillsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "authorize",
+      "id": "example",
+      "reason": "复核证据和材料"
+    }
+  },
+  {
+    "operationId": "nextPostDrills",
+    "name": "nextPostDrills-3-valid",
+    "schema": "NextPostDrillsBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostDrills-3",
+      "expected_version": 1,
+      "action": "dispatch",
+      "id": "example",
+      "operation_id": "example",
+      "operation_revision": 1
+    }
+  },
+  {
+    "operationId": "nextPostDrills",
+    "name": "nextPostDrills-3-invalid",
+    "schema": "NextPostDrillsBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "dispatch",
+      "id": "example",
+      "operation_id": "example",
+      "operation_revision": 1
+    }
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "name": "nextPostManualDevices-1-valid",
+    "schema": "NextPostManualDevicesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostManualDevices-1",
+      "expected_version": 0,
+      "action": "light",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "device_id": "escape_light_6",
+      "method": "visual",
+      "note": "人工核对"
+    }
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "name": "nextPostManualDevices-1-invalid",
+    "schema": "NextPostManualDevicesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 0,
+      "action": "light",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "device_id": "escape_light_6",
+      "method": "visual",
+      "note": "人工核对"
+    }
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "name": "nextPostManualDevices-2-valid",
+    "schema": "NextPostManualDevicesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostManualDevices-2",
+      "expected_version": 1,
+      "action": "verify_direction",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "device_id": "escape_light_6",
+      "method": "visual",
+      "note": "人工核对",
+      "id": "example",
+      "direction": "example"
+    }
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "name": "nextPostManualDevices-2-invalid",
+    "schema": "NextPostManualDevicesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "verify_direction",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "device_id": "escape_light_6",
+      "method": "visual",
+      "note": "人工核对",
+      "id": "example",
+      "direction": "example"
+    }
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "name": "nextPostManualDevices-3-valid",
+    "schema": "NextPostManualDevicesBody",
+    "valid": true,
+    "value": {
+      "action_id": "nextPostManualDevices-3",
+      "expected_version": 1,
+      "action": "restore",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "device_id": "escape_light_6",
+      "method": "visual",
+      "note": "人工核对",
+      "id": "example"
+    }
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "name": "nextPostManualDevices-3-invalid",
+    "schema": "NextPostManualDevicesBody",
+    "valid": false,
+    "value": {
+      "expected_version": 1,
+      "action": "restore",
+      "mission_id": "MIS-00000000000000000000000000000000",
+      "device_id": "escape_light_6",
+      "method": "visual",
+      "note": "人工核对",
+      "id": "example"
+    }
+  }
+]

@@ -264,11 +264,11 @@ class Operations:
             db.execute('INSERT INTO receipts VALUES (?,?,?)', (aid, request, body))
             return review
 
-    def mutate(self, oid, data):
+    def mutate(self, oid, data, *, enlist=None):
         with self._using_store():
-            return self._mutate(oid, data)
+            return self._mutate(oid, data, enlist=enlist)
 
-    def _mutate(self, oid, data):
+    def _mutate(self, oid, data, *, enlist=None):
         validate(data, oid is None)
         data = dict(data, expected_revision=int(data['expected_revision']))
         request = canonical([oid, data])
@@ -340,6 +340,9 @@ class Operations:
                 db.execute('INSERT INTO commands VALUES (?,?)', (cid, canonical(op['command'])))
                 device.update(desired=proposal['parameters'], outstanding=cid)
                 project(db, device)
+            if enlist is not None:
+                require(state == 'dispatched')
+                enlist(db, op, now)
             record(db, op, state, now, OPERATOR, aid)
             db.execute('INSERT INTO receipts VALUES (?,?,?)', (aid, request, canonical(op)))
         if state == 'dispatched':

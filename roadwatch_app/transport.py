@@ -106,7 +106,15 @@ class Handler(CameraRoutes, DashboardRoutes, EvidenceRoutes, StaticRoutes, Trace
         else:
             self.serve_static(url)
 
+    def consultation_stream(self, source, key, cursor, events):
+        from agent_runtime.api import stream
+        return stream(self, source, key, cursor, events, 5)
+
     def feature_route(self, path):
+        if path.startswith('/api/backend-next/') and self.server.candidate:
+            from .candidate_http import serve
+            serve(self, self.server.candidate)
+            return True
         if path.startswith('/api/telemetry/'):
             telemetry.serve(self, self.server.telemetry)
             return True

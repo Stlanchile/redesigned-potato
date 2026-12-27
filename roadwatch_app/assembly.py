@@ -27,13 +27,20 @@ from .transport import Handler
 
 
 class RoadWatchServer(ThreadingHTTPServer):
-    def __init__(self, address, robot_config, evidence_root=None, rag_store=None, settings=None, *, simulate_devices=False):
+    def __init__(self, address, robot_config, evidence_root=None, rag_store=None, settings=None, *,
+                 simulate_devices=False, backend_next=False, allow_shared_closure=False):
         self.settings = settings or load(overrides={'server.host': address[0], 'server.port': address[1]})
         s = self.settings
         if s['security.mode'] == 'local_trusted' and address[0] not in ('localhost', '127.0.0.1'):
             raise ValueError('local_trusted requires loopback binding')
         if simulate_devices and (s.profile != 'development' or address[0] not in ('127.0.0.1', 'localhost')):
             raise ValueError('Device simulation requires loopback development')
+        if allow_shared_closure and not backend_next:
+            raise ValueError('Shared closure requires the local candidate')
+        self.candidate = None
+        if backend_next:
+            from .candidate import validate_local
+            validate_local(address, robot_config, s)
         self.devices = None
         self.dashboard = Dashboard()
         self.sessions = auth.Sessions(s)
@@ -73,8 +80,13 @@ class RoadWatchServer(ThreadingHTTPServer):
                     recover_links(self.evidence, ops)
             self.readiness = Readiness(self, initial)
             self.telemetry = Telemetry(s, self.evidence)
+            if backend_next:
+                from .candidate import Candidate
+                self.candidate = Candidate(self, allow_shared_closure)
             self.robot.start()
             self.telemetry.start()
+            if self.candidate:
+                self.candidate.start()
         except BaseException as error:
             try:
                 self.server_close()
@@ -115,7 +127,8 @@ class RoadWatchServer(ThreadingHTTPServer):
     def missions(self):
         runtime = self.swarm
         return Missions(self.evidence, runtime.settings if runtime else self.settings,
-                        self.robot, runtime.path if runtime else None, knowledge=self.knowledge_store)
+                        self.robot, runtime.path if runtime else None, knowledge=self.knowledge_store,
+                        exercise_close=self.candidate.close_checks if self.candidate else None)
 
     def knowledge_store(self):
         with self.rag_lock:
@@ -144,3 +157,5 @@ class RoadWatchServer(ThreadingHTTPServer):
                 resources.callback(self.readiness.close)
             if hasattr(self, 'telemetry'):
                 resources.callback(self.telemetry.close)
+            if self.candidate:
+                resources.callback(self.candidate.close)

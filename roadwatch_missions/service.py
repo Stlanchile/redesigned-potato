@@ -7,6 +7,7 @@ from uuid import uuid4
 from evidence_store import CATEGORIES, RISKS
 from roadwatch_time import utc_now
 from robot_gateway import Camera
+from roadwatch_spatial.exercise import VERSION as EXERCISE
 from . import reports
 from .operations import journal
 from .store import (MODES, InvalidRequest, OPERATOR, VERSION, Conflict, binding, canonical, catalog, coverage,
@@ -14,7 +15,9 @@ from .store import (MODES, InvalidRequest, OPERATOR, VERSION, Conflict, binding,
 
 
 class Missions:
-    def __init__(self, evidence, settings, robot: Camera | None = None, operations=None, clock=utc_now, *, knowledge=None):
+    def __init__(self, evidence, settings, robot: Camera | None = None, operations=None, clock=utc_now, *,
+                 knowledge=None, exercise_close=None):
+        self.exercise_close = exercise_close
         self.knowledge = knowledge
         self.store = evidence
         self.settings = settings
@@ -134,16 +137,21 @@ class Missions:
                 result = self._incident(db, mission, body, now)
             else:
                 raise InvalidRequest('未知任务操作')
-            db.execute("""
-                UPDATE missions_v1 SET title=:title,status=:status,activated_at=:activated_at,
-                ended_at=:ended_at,revision=:revision WHERE mission_id=:mission_id
-            """, mission)
-            result.update(mission_id=mid, revision=mission['revision'], status=mission['status'],
-                          coverage=coverage(db, mid))
-            db.execute('INSERT INTO mission_audit_v1 VALUES (?,?,?,?,?,?,?,?)',
-                       (aid, mid, OPERATOR, now, mission['revision'], body.get('action', resource),
-                        request, canonical(result)))
-            return result
+            return self.record_action(db, mission, now, result, aid, expected, request, body.get('action', resource))
+
+    @staticmethod
+    def record_action(db, mission, now, result, aid, expected, request, transition):
+        mid = mission['mission_id']
+        db.execute("""
+            UPDATE missions_v1 SET title=:title,status=:status,activated_at=:activated_at,
+            ended_at=:ended_at,revision=:revision WHERE mission_id=:mission_id
+        """, mission)
+        result.update(mission_id=mid, revision=mission['revision'], status=mission['status'],
+                      coverage=coverage(db, mid))
+        db.execute('INSERT INTO mission_audit_v1 VALUES (?,?,?,?,?,?,?,?)',
+                   (aid, mid, OPERATOR, now, mission['revision'], transition,
+                    request, canonical(result)))
+        return result
 
     @staticmethod
     def _plan(db, mission, body, now):
@@ -176,6 +184,10 @@ class Missions:
     def _action(self, db, ops, mission, body, now):
         action = body.get('action')
         if mission['status'] == 'planned' and action in ('activate', 'cancel', 'edit'):
+            if action == 'edit' and (mission['catalog_version'] == EXERCISE or
+                    (self.exercise_close and db.execute('SELECT 1 FROM next_instances WHERE mission_id=?',
+                                                        (mission['mission_id'],)).fetchone())):
+                raise Conflict('周期实例已固定，请修订未来计划')
             if action == 'edit':
                 fields(body, 'action', 'title', 'targets', 'follow_up_ids')
                 mission['title'] = text(body.get('title', mission['title']))
@@ -183,7 +195,7 @@ class Missions:
             else:
                 fields(body, 'action')
                 if action == 'activate':
-                    if mission['catalog_version'] != VERSION:
+                    if mission['catalog_version'] not in (VERSION, EXERCISE):
                         raise Conflict('巡检目录已更新，请重新计划', 'REVISION_CONFLICT')
                     mission.update(status='active', activated_at=now)
                 else:
@@ -195,7 +207,11 @@ class Missions:
         if mission['status'] == 'active' and action == 'close':
             fields(body, 'action', 'reason')
             mission.update(status='closed', ended_at=now)
-            return reports.close(db, ops, mission, self.store, self.settings, body.get('reason'))
+            special = mission['catalog_version'] == EXERCISE
+            if special and not self.exercise_close:
+                raise Conflict('请启用演练服务后结束该模板任务')
+            return reports.close(db, ops, mission, self.store, self.settings, body.get('reason'),
+                                 missing_checks=self.exercise_close if special else None)
         raise Conflict('当前任务状态不允许此操作')
 
     @staticmethod

@@ -18,7 +18,11 @@ if __name__ == '__main__':
     parser.add_argument('--host', default=None)
     parser.add_argument('--port', type=int, default=None)
     parser.add_argument('--simulate-devices', action='store_true')
+    parser.add_argument('--backend-next', action='store_true')
+    parser.add_argument('--allow-shared-closure', action='store_true')
     args = parser.parse_args()
+    candidate = vars(args).pop('backend_next')
+    closure = vars(args).pop('allow_shared_closure')
     simulate = vars(args).pop('simulate_devices')
     try:
         settings = load(overrides={'server.' + k: v for k,v in vars(args).items() if v is not None})
@@ -31,7 +35,8 @@ if __name__ == '__main__':
         print('WARNING: demo server has no authentication or TLS. Use an isolated trusted LAN only.')
     if settings.conflicts:
         logging.info('Configuration overrides: %s', ', '.join(settings.conflicts))
-    server = RoadWatchServer((args.host, args.port), robot_config, settings=settings, simulate_devices=simulate)
+    server = RoadWatchServer((args.host, args.port), robot_config, settings=settings, simulate_devices=simulate,
+                             backend_next=candidate, allow_shared_closure=closure)
     logging.info('profile=%s auth=%s live=%s', settings.profile, settings['security.mode'], server.live_error or 'enabled')
     signal.signal(signal.SIGTERM, stop_on_sigterm)
     if settings['server.dashboard_mode'] == 'external':

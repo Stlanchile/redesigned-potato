@@ -1,0 +1,580 @@
+[
+  {
+    "operationId": "nextGetCapabilities",
+    "method": "GET",
+    "path": "/api/backend-next/capabilities",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetCapabilitiesQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetCatalog",
+    "method": "GET",
+    "path": "/api/backend-next/catalog",
+    "level": "python-http",
+    "tests": [
+      "B01"
+    ],
+    "schema": "NextGetCatalogQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetOverview",
+    "method": "GET",
+    "path": "/api/backend-next/overview",
+    "level": "python-http",
+    "tests": [
+      "B11"
+    ],
+    "schema": "NextGetOverviewQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetReceipts",
+    "method": "GET",
+    "path": "/api/backend-next/receipts",
+    "level": "python-http",
+    "tests": [
+      "B12"
+    ],
+    "schema": "NextGetReceiptsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetPlans",
+    "method": "GET",
+    "path": "/api/backend-next/plans",
+    "level": "python-http",
+    "tests": [
+      "B01"
+    ],
+    "schema": "NextGetPlansQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetDispatches",
+    "method": "GET",
+    "path": "/api/backend-next/dispatches",
+    "level": "python-http",
+    "tests": [
+      "B01"
+    ],
+    "schema": "NextGetDispatchesQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetFiles",
+    "method": "GET",
+    "path": "/api/backend-next/files",
+    "level": "python-http",
+    "tests": [
+      "B06"
+    ],
+    "schema": "NextGetFilesQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetTimeline",
+    "method": "GET",
+    "path": "/api/backend-next/timeline",
+    "level": "python-http",
+    "tests": [
+      "B06"
+    ],
+    "schema": "NextGetTimelineQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetFilesContent",
+    "method": "GET",
+    "path": "/api/backend-next/files/content",
+    "level": "python-http",
+    "tests": [
+      "B06"
+    ],
+    "schema": "NextGetFilesContentQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetBindings",
+    "method": "GET",
+    "path": "/api/backend-next/bindings",
+    "level": "python-http",
+    "tests": [
+      "B02"
+    ],
+    "schema": "NextGetBindingsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetAlarms",
+    "method": "GET",
+    "path": "/api/backend-next/alarms",
+    "level": "python-http",
+    "tests": [
+      "B03",
+      "B04"
+    ],
+    "schema": "NextGetAlarmsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetGasCsv",
+    "method": "GET",
+    "path": "/api/backend-next/gas.csv",
+    "level": "python-http",
+    "tests": [
+      "B03",
+      "B06"
+    ],
+    "schema": "NextGetGasCsvQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetChecks",
+    "method": "GET",
+    "path": "/api/backend-next/checks",
+    "level": "python-http",
+    "tests": [
+      "B05"
+    ],
+    "schema": "NextGetChecksQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetReports",
+    "method": "GET",
+    "path": "/api/backend-next/reports",
+    "level": "python-http",
+    "tests": [
+      "B05"
+    ],
+    "schema": "NextGetReportsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetReportsExport",
+    "method": "GET",
+    "path": "/api/backend-next/reports/export",
+    "level": "python-http",
+    "tests": [
+      "B05"
+    ],
+    "schema": "NextGetReportsExportQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetDetections",
+    "method": "GET",
+    "path": "/api/backend-next/detections",
+    "level": "python-http",
+    "tests": [
+      "B07"
+    ],
+    "schema": "NextGetDetectionsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetEvaluate",
+    "method": "GET",
+    "path": "/api/backend-next/evaluate",
+    "level": "python-http",
+    "tests": [
+      "B07"
+    ],
+    "schema": "NextGetEvaluateQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetAssessments",
+    "method": "GET",
+    "path": "/api/backend-next/assessments",
+    "level": "python-http",
+    "tests": [
+      "B07"
+    ],
+    "schema": "NextGetAssessmentsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetRepairs",
+    "method": "GET",
+    "path": "/api/backend-next/repairs",
+    "level": "python-http",
+    "tests": [
+      "B08"
+    ],
+    "schema": "NextGetRepairsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetVerifications",
+    "method": "GET",
+    "path": "/api/backend-next/verifications",
+    "level": "python-http",
+    "tests": [
+      "B08"
+    ],
+    "schema": "NextGetVerificationsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetMaterials",
+    "method": "GET",
+    "path": "/api/backend-next/materials",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetMaterialsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetCitations",
+    "method": "GET",
+    "path": "/api/backend-next/citations",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetCitationsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetAnswers",
+    "method": "GET",
+    "path": "/api/backend-next/answers",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetAnswersQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetRunsStream",
+    "method": "GET",
+    "path": "/api/backend-next/runs/stream",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetRunsStreamQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetWorkflows",
+    "method": "GET",
+    "path": "/api/backend-next/workflows",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetWorkflowsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetRuns",
+    "method": "GET",
+    "path": "/api/backend-next/runs",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextGetRunsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetProcedures",
+    "method": "GET",
+    "path": "/api/backend-next/procedures",
+    "level": "python-http",
+    "tests": [
+      "B10"
+    ],
+    "schema": "NextGetProceduresQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetDrills",
+    "method": "GET",
+    "path": "/api/backend-next/drills",
+    "level": "python-http",
+    "tests": [
+      "B10"
+    ],
+    "schema": "NextGetDrillsQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextGetManualDevices",
+    "method": "GET",
+    "path": "/api/backend-next/manual-devices",
+    "level": "python-http",
+    "tests": [
+      "B10"
+    ],
+    "schema": "NextGetManualDevicesQuery",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostPlans",
+    "method": "POST",
+    "path": "/api/backend-next/plans",
+    "level": "python-http",
+    "tests": [
+      "B01"
+    ],
+    "schema": "NextPostPlansBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostSchedule",
+    "method": "POST",
+    "path": "/api/backend-next/schedule",
+    "level": "python-http",
+    "tests": [
+      "B01"
+    ],
+    "schema": "NextPostScheduleBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostDispatches",
+    "method": "POST",
+    "path": "/api/backend-next/dispatches",
+    "level": "python-http",
+    "tests": [
+      "B01"
+    ],
+    "schema": "NextPostDispatchesBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostFiles",
+    "method": "POST",
+    "path": "/api/backend-next/files",
+    "level": "python-http",
+    "tests": [
+      "B06"
+    ],
+    "schema": "NextPostFilesBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostBindings",
+    "method": "POST",
+    "path": "/api/backend-next/bindings",
+    "level": "python-http",
+    "tests": [
+      "B02"
+    ],
+    "schema": "NextPostBindingsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostDetections",
+    "method": "POST",
+    "path": "/api/backend-next/detections",
+    "level": "python-http",
+    "tests": [
+      "B07"
+    ],
+    "schema": "NextPostDetectionsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostEvaluate",
+    "method": "POST",
+    "path": "/api/backend-next/evaluate",
+    "level": "python-http",
+    "tests": [
+      "B07"
+    ],
+    "schema": "NextPostEvaluateBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostAssessments",
+    "method": "POST",
+    "path": "/api/backend-next/assessments",
+    "level": "python-http",
+    "tests": [
+      "B07"
+    ],
+    "schema": "NextPostAssessmentsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostChecks",
+    "method": "POST",
+    "path": "/api/backend-next/checks",
+    "level": "python-http",
+    "tests": [
+      "B05"
+    ],
+    "schema": "NextPostChecksBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostReports",
+    "method": "POST",
+    "path": "/api/backend-next/reports",
+    "level": "python-http",
+    "tests": [
+      "B05"
+    ],
+    "schema": "NextPostReportsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostRepairs",
+    "method": "POST",
+    "path": "/api/backend-next/repairs",
+    "level": "python-http",
+    "tests": [
+      "B08"
+    ],
+    "schema": "NextPostRepairsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostVerifications",
+    "method": "POST",
+    "path": "/api/backend-next/verifications",
+    "level": "python-http",
+    "tests": [
+      "B08"
+    ],
+    "schema": "NextPostVerificationsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostMaterials",
+    "method": "POST",
+    "path": "/api/backend-next/materials",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextPostMaterialsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostCitations",
+    "method": "POST",
+    "path": "/api/backend-next/citations",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextPostCitationsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostWorkflows",
+    "method": "POST",
+    "path": "/api/backend-next/workflows",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextPostWorkflowsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostRuns",
+    "method": "POST",
+    "path": "/api/backend-next/runs",
+    "level": "python-http",
+    "tests": [
+      "B09"
+    ],
+    "schema": "NextPostRunsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostProcedures",
+    "method": "POST",
+    "path": "/api/backend-next/procedures",
+    "level": "python-http",
+    "tests": [
+      "B10"
+    ],
+    "schema": "NextPostProceduresBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostDrills",
+    "method": "POST",
+    "path": "/api/backend-next/drills",
+    "level": "python-http",
+    "tests": [
+      "B10"
+    ],
+    "schema": "NextPostDrillsBody",
+    "node_mock": false,
+    "browser": false
+  },
+  {
+    "operationId": "nextPostManualDevices",
+    "method": "POST",
+    "path": "/api/backend-next/manual-devices",
+    "level": "python-http",
+    "tests": [
+      "B10"
+    ],
+    "schema": "NextPostManualDevicesBody",
+    "node_mock": false,
+    "browser": false
+  }
+]
